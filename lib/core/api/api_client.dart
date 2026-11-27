@@ -1,0 +1,456 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import '../errors/api_exception.dart';
+import '../storage/session_storage.dart';
+import 'api_endpoints.dart';
+import '../../models/user_model.dart';
+import '../../models/runner_model.dart';
+import '../../models/volunteer_model.dart';
+import '../../models/registration_models.dart';
+
+/// Centralized API Client targeting the NestJS backend
+class ApiClient {
+  static final ApiClient _instance = ApiClient._internal();
+  factory ApiClient() => _instance;
+  ApiClient._internal();
+
+  final http.Client _httpClient = http.Client();
+
+  Future<Map<String, String>> _buildHeaders({bool requiresAuth = true}) async {
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    if (requiresAuth) {
+      final token = await SessionStorage.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    return headers;
+  }
+
+  Future<Uri> _buildUri(String path, [Map<String, dynamic>? queryParameters]) async {
+    final baseUrl = await SessionStorage.getApiBaseUrl();
+    final cleanBase = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    final fullUrl = '$cleanBase/$cleanPath';
+    return Uri.parse(fullUrl).replace(
+      queryParameters: queryParameters?.map((k, v) => MapEntry(k, v.toString())),
+    );
+  }
+
+  Future<dynamic> _handleResponse(http.Response response, {bool retryOnAuth = true, bool authed = true}) async {
+    dynamic responseBody;
+    try {
+      if (response.body.isNotEmpty) {
+        responseBody = jsonDecode(response.body);
+      }
+    } catch (_) {
+      responseBody = response.body;
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return responseBody;
+    }
+
+    // Handle 401 Unauthorized token refresh (only for expired sessions; suspended/deleted
+    // accounts also return 401 but refreshing cannot fix them).
+    final authCode = responseBody is Map<String, dynamic> ? responseBody['code'] : null;
+    final refreshable = authCode == null || authCode == 'SESSION_EXPIRED' || authCode == 'AUTH_REQUIRED';
+    if (response.statusCode == 401 && retryOnAuth && refreshable) {
+      final refreshed = await _attemptTokenRefresh();
+      if (refreshed) {
+        // Token refreshed successfully; caller can retry
+        throw ApiException(
+          message: 'SESSION_REFRESHED',
+          statusCode: 401,
+          code: 'SESSION_REFRESHED',
+        );
+      }
+    }
+
+    // Extract error message
+    String errorMessage = 'Request failed with status ${response.statusCode}';
+    String? code;
+
+    // An API 401 ends the session (same rule as the website). Other errors keep it.
+    if (response.statusCode == 401 && authed && await SessionStorage.getRefreshToken() != null) {
+      await SessionStorage.clearSession();
+    }
+
+    if (responseBody is Map<String, dynamic>) {
+      final msg = responseBody['message'];
+      if (msg is List) {
+        errorMessage = msg.join(', ');
+      } else if (msg is String) {
+        errorMessage = msg;
+      } else if (responseBody['error'] is String) {
+        errorMessage = responseBody['error'];
+      }
+      if (responseBody['code'] is String) {
+        code = responseBody['code'];
+      }
+    }
+
+    throw ApiException(
+      message: errorMessage,
+      statusCode: response.statusCode,
+      code: code,
+      data: responseBody is Map<String, dynamic> ? responseBody : null,
+    );
+  }
+
+  Future<bool> _attemptTokenRefresh() async {
+    try {
+      final refreshToken = await SessionStorage.getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) return false;
+
+      final uri = await _buildUri(ApiEndpoints.authRefresh);
+      final res = await _httpClient.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'refreshToken': refreshToken}),
+      );
+
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final session = ApiSession.fromJson(body['session'] as Map<String, dynamic>);
+        await SessionStorage.saveSession(
+          accessToken: session.accessToken,
+          refreshToken: session.refreshToken,
+        );
+        return true;
+      }
+    } catch (_) {
+      // Failed to refresh
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Base HTTP Methods
+  // ---------------------------------------------------------------------------
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, bool requiresAuth = true, bool retried = false}) async {
+    try {
+      final uri = await _buildUri(path, query);
+      final headers = await _buildHeaders(requiresAuth: requiresAuth);
+      final response = await _httpClient.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
+    } on SocketException {
+      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+    } catch (e) {
+      if (e is ApiException && e.code == 'SESSION_REFRESHED') {
+        return get(path, query: query, requiresAuth: requiresAuth, retried: true);
+      }
+      rethrow;
+    }
+  }
+
+  Future<dynamic> post(String path, {dynamic body, bool requiresAuth = true, bool retried = false}) async {
+    try {
+      final uri = await _buildUri(path);
+      final headers = await _buildHeaders(requiresAuth: requiresAuth);
+      final response = await _httpClient
+          .post(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+          .timeout(const Duration(seconds: 25));
+      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
+    } on SocketException {
+      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+    } catch (e) {
+      if (e is ApiException && e.code == 'SESSION_REFRESHED') {
+        return post(path, body: body, requiresAuth: requiresAuth, retried: true);
+      }
+      rethrow;
+    }
+  }
+
+  Future<dynamic> patch(String path, {dynamic body, bool requiresAuth = true, bool retried = false}) async {
+    try {
+      final uri = await _buildUri(path);
+      final headers = await _buildHeaders(requiresAuth: requiresAuth);
+      final response = await _httpClient
+          .patch(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+          .timeout(const Duration(seconds: 25));
+      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
+    } on SocketException {
+      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+    } catch (e) {
+      if (e is ApiException && e.code == 'SESSION_REFRESHED') {
+        return patch(path, body: body, requiresAuth: requiresAuth, retried: true);
+      }
+      rethrow;
+    }
+  }
+
+  Future<dynamic> delete(String path, {dynamic body, bool requiresAuth = true, bool retried = false}) async {
+    try {
+      final uri = await _buildUri(path);
+      final headers = await _buildHeaders(requiresAuth: requiresAuth);
+      final response = await _httpClient
+          .delete(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+          .timeout(const Duration(seconds: 20));
+      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
+    } on SocketException {
+      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+    } catch (e) {
+      if (e is ApiException && e.code == 'SESSION_REFRESHED') {
+        return delete(path, body: body, requiresAuth: requiresAuth, retried: true);
+      }
+      rethrow;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dedicated Service APIs
+  // ---------------------------------------------------------------------------
+
+  // Health
+  Future<bool> checkHealth() async {
+    try {
+      final data = await get(ApiEndpoints.health, requiresAuth: false);
+      return data != null && data['status'] == 'ok';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Auth
+  Future<Map<String, dynamic>> login({required String identifier, required String password}) async {
+    final data = await post(
+      ApiEndpoints.authLogin,
+      body: {'identifier': identifier, 'password': password},
+      requiresAuth: false,
+    );
+
+    final session = ApiSession.fromJson(data['session'] as Map<String, dynamic>);
+    final user = ApiUser.fromJson(data['user'] as Map<String, dynamic>);
+
+    await SessionStorage.saveSession(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      user: user,
+    );
+
+    return {'session': session, 'user': user};
+  }
+
+  Future<Map<String, dynamic>> signup({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String mobile,
+    required String password,
+  }) async {
+    final data = await post(
+      ApiEndpoints.authSignup,
+      body: {'firstName': firstName, 'lastName': lastName, 'email': email, 'mobile': mobile, 'password': password},
+      requiresAuth: false,
+    );
+
+    final needsVerification = data['needsVerification'] as bool? ?? false;
+    final user = ApiUser.fromJson(data['user'] as Map<String, dynamic>);
+
+    if (data['session'] != null) {
+      final session = ApiSession.fromJson(data['session'] as Map<String, dynamic>);
+      await SessionStorage.saveSession(
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        user: user,
+      );
+      return {'needsVerification': needsVerification, 'session': session, 'user': user};
+    }
+
+    return {'needsVerification': needsVerification, 'session': null, 'user': user};
+  }
+
+  Future<ApiUser> getMe() async {
+    final data = await get(ApiEndpoints.authMe);
+    final user = ApiUser.fromJson(data as Map<String, dynamic>);
+    await SessionStorage.saveUser(user);
+    return user;
+  }
+
+  Future<void> logout() async {
+    try {
+      await post(ApiEndpoints.authLogout);
+    } catch (_) {}
+    await SessionStorage.clearSession();
+  }
+
+  Future<void> forgotPassword(String email) async {
+    await post(ApiEndpoints.authForgotPassword, body: {'email': email}, requiresAuth: false);
+  }
+
+  Future<void> resendVerification(String email) async {
+    await post(ApiEndpoints.authResendVerification, body: {'email': email}, requiresAuth: false);
+  }
+
+  /// Backend requires the current password; other devices are signed out.
+  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    await post(ApiEndpoints.authChangePassword, body: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
+  /// Permanently deletes the account and all registrations (required by App Store / Play policy).
+  Future<void> deleteAccount() async {
+    await delete(ApiEndpoints.authDeleteAccount);
+    await SessionStorage.clearSession();
+  }
+
+  // Runner
+  Future<Map<String, dynamic>> registerRunner(Map<String, dynamic> runnerData) async {
+    final data = await post(ApiEndpoints.runnerRegister, body: runnerData);
+    return data as Map<String, dynamic>;
+  }
+
+  Future<RunnerRegistration?> getRunnerMe() async {
+    try {
+      final data = await get(ApiEndpoints.runnerMe);
+      if (data == null) return null;
+      return RunnerRegistration.fromJson(data as Map<String, dynamic>);
+    } catch (e) {
+      if (e is ApiException && e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<RunnerRegistration> updateRunnerMedical(Map<String, dynamic> medicalData) async {
+    final data = await patch(ApiEndpoints.runnerUpdateMedical, body: medicalData);
+    return RunnerRegistration.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<RunnerRegistration> updateRunnerProfile(Map<String, dynamic> profileData) async {
+    final data = await patch(ApiEndpoints.runnerUpdateProfile, body: profileData);
+    return RunnerRegistration.fromJson(data as Map<String, dynamic>);
+  }
+
+  // Volunteer
+  Future<Map<String, dynamic>> registerVolunteer(Map<String, dynamic> volunteerData) async {
+    final data = await post(ApiEndpoints.volunteerRegister, body: volunteerData);
+    return data as Map<String, dynamic>;
+  }
+
+  Future<ApiVolunteerDashboard?> getVolunteerMe() async {
+    try {
+      final data = await get(ApiEndpoints.volunteerMe);
+      if (data == null) return null;
+      return ApiVolunteerDashboard.fromJson(data as Map<String, dynamic>);
+    } catch (e) {
+      if (e is ApiException && e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<ApiAttendance> volunteerCheckIn({double? latitude, double? longitude}) async {
+    final data = await post(
+      ApiEndpoints.volunteerCheckIn,
+      body: {
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+      },
+    );
+    return ApiAttendance.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ApiAttendance> volunteerCheckOut() async {
+    final data = await post(ApiEndpoints.volunteerCheckOut, body: {});
+    return ApiAttendance.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ApiVolunteer> setVolunteerDutyStatus(String status) async {
+    final data = await patch(ApiEndpoints.volunteerStatus, body: {'status': status});
+    return ApiVolunteer.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> updateVolunteerChecklist(String itemId, bool done) async {
+    final data = await patch(ApiEndpoints.volunteerChecklist, body: {'itemId': itemId, 'done': done});
+    return data as Map<String, dynamic>;
+  }
+
+  Future<List<ApiIncident>> getVolunteerIncidents() async {
+    final data = await get(ApiEndpoints.volunteerIncidents);
+    if (data is! List) return [];
+    return data.map((e) => ApiIncident.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<ApiIncident> reportVolunteerIncident(Map<String, dynamic> incidentData) async {
+    final data = await post(ApiEndpoints.volunteerIncidents, body: incidentData);
+    return ApiIncident.fromJson(data as Map<String, dynamic>);
+  }
+
+  // Influencer
+  Future<Map<String, dynamic>> registerInfluencer(InfluencerRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.influencerRegister, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  // Registrations (My Registration Status)
+  Future<MyRegistration> getMyRegistration() async {
+    final data = await get(ApiEndpoints.registrationMe);
+    return MyRegistration.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> withdrawRegistration() async {
+    await delete(ApiEndpoints.registrationMe);
+  }
+
+  // Group / Partner Tracks
+  Future<Map<String, dynamic>> registerTeam(TeamRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerTeam, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerCorporate(CorporateRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerCorporate, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerSchool(SchoolRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerSchool, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerSponsor(SponsorRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerSponsor, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerVendor(VendorRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerVendor, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerTourism(TourismRegistrationDto dto) async {
+    final data = await post(ApiEndpoints.registerTourism, body: dto.toJson());
+    return data as Map<String, dynamic>;
+  }
+
+  // Group portal (Team Captain / Corporate Manager / School Coordinator)
+  Future<Map<String, dynamic>> getGroupDashboard() async {
+    final data = await get(ApiEndpoints.groupDashboard);
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> addManagedRunner(Map<String, dynamic> runner) async {
+    final data = await post(ApiEndpoints.groupRunners, body: runner);
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> submitQuotaAppeal({required int requestedQuota, required String reason}) async {
+    final data = await post(ApiEndpoints.groupQuotaAppeal, body: {'requestedQuota': requestedQuota, 'reason': reason});
+    return data as Map<String, dynamic>;
+  }
+
+  // Partner portal (Sponsor / Vendor / Tourism Partner)
+  Future<Map<String, dynamic>> getPartnerDashboard() async {
+    final data = await get(ApiEndpoints.partnerDashboard);
+    return data as Map<String, dynamic>;
+  }
+}

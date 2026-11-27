@@ -1,0 +1,53 @@
+/// Backend API Endpoints (target NestJS /api/v1)
+class ApiEndpoints {
+  // Health
+  static const String health = 'health';
+
+  // Auth
+  static const String authConfig = 'auth/config';
+  static const String authSignup = 'auth/signup';
+  static const String authLogin = 'auth/login';
+  static const String authRefresh = 'auth/refresh';
+  static const String authLogout = 'auth/logout';
+  static const String authMe = 'auth/me';
+  static const String authResendVerification = 'auth/resend-verification';
+  static const String authVerifyEmail = 'auth/verify-email';
+  static const String authForgotPassword = 'auth/forgot-password';
+  static const String authResetPassword = 'auth/reset-password';
+  static const String authChangePassword = 'auth/change-password';
+  static const String authDeleteAccount = 'auth/account';
+
+  // Runners
+  static const String runnerRegister = 'runners/register';
+  static const String runnerMe = 'runners/me';
+  static const String runnerUpdateMedical = 'runners/me/medical';
+  static const String runnerUpdateProfile = 'runners/me/profile';
+  static String runnerDetails(String regNumber) => 'runners/$regNumber';
+
+  // Volunteers
+  static const String volunteerRegister = 'volunteers/register';
+  static const String volunteerMe = 'volunteers/me';
+  static const String volunteerCheckIn = 'volunteers/me/check-in';
+  static const String volunteerCheckOut = 'volunteers/me/check-out';
+  static const String volunteerStatus = 'volunteers/me/status';
+  static const String volunteerChecklist = 'volunteers/me/checklist';
+  static const String volunteerIncidents = 'volunteers/me/incidents';
+
+  // Influencers
+  static const String influencerRegister = 'influencers/register';
+
+  // Registrations (Group / Partner)
+  static const String registrationMe = 'registrations/me';
+  static const String registerTeam = 'registrations/team';
+  static const String registerCorporate = 'registrations/corporate';
+  static const String registerSchool = 'registrations/school';
+  static const String registerSponsor = 'registrations/sponsor';
+  static const String registerVendor = 'registrations/vendor';
+  static const String registerTourism = 'registrations/tourism';
+
+  // Group / Partner portals
+  static const String groupDashboard = 'groups/dashboard';
+  static const String groupRunners = 'groups/runners';
+  static const String groupQuotaAppeal = 'groups/quota-appeal';
+  static const String partnerDashboard = 'partners/dashboard';
+}

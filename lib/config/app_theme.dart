@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Rajgir Marathon Official Design System (Version 2.0 - Light / White Canvas Mode)
+/// Extracted from design.md:
+/// - Marathon Crimson: #E51922
+/// - Stupa Ochre Gold: #D9822B / #C47D18
+/// - Deep Obsidian: #111827
+/// - Pure Canvas White: #FFFFFF
+/// - Base Canvas: #F8F9FA
+/// - Warm Section: #FAF7F2
+/// - Subtle Surface: #F1F5F9
+/// - Divider / Border: #E2E8F0
+class AppTheme {
+  // Brand Palette Constants
+  static const Color crimsonPrimary = Color(0xFFE51922);
+  static const Color crimsonHover = Color(0xFFC8141C);
+  static const Color crimsonSoft = Color(0xFFFEF2F2);
+  static const Color crimsonBorder = Color(0xFFFEE2E2);
+
+  static const Color stupaGold = Color(0xFFD9822B);
+  static const Color stupaGoldDark = Color(0xFFC47D18);
+  static const Color stupaGoldLight = Color(0xFFFFFBEB);
+  static const Color stupaGoldBorder = Color(0xFFFEF3C7);
+
+  static const Color obsidianHeadings = Color(0xFF111827);
+  static const Color charcoalBody = Color(0xFF1F2937);
+  static const Color slateMuted = Color(0xFF4B5563);
+  static const Color coolGrey = Color(0xFF9CA3AF);
+  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color inputFill = Color(0xFFF8F9FA);
+  static const Color baseCanvas = Color(0xFFF8F9FA);
+  static const Color warmHeritage = Color(0xFFFAF7F2);
+  static const Color surfaceElevated = Color(0xFFFFFFFF);
+
+  // Status colors
+  static const Color successGreen = Color(0xFF16A34A);
+  static const Color warningOrange = Color(0xFFF59E0B);
+  static const Color errorRed = Color(0xFFDC2626);
+
+  static ThemeData get lightTheme {
+    final fontFamily = GoogleFonts.plusJakartaSans().fontFamily;
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      fontFamily: fontFamily,
+      primaryColor: crimsonPrimary,
+      scaffoldBackgroundColor: baseCanvas,
+      canvasColor: baseCanvas,
+      colorScheme: const ColorScheme.light(
+        primary: crimsonPrimary,
+        onPrimary: Colors.white,
+        secondary: stupaGold,
+        onSecondary: Colors.white,
+        surface: surfaceElevated,
+        onSurface: obsidianHeadings,
+        error: errorRed,
+        onError: Colors.white,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: surfaceElevated,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        shadowColor: Colors.black.withValues(alpha: 0.05),
+        centerTitle: false,
+        iconTheme: const IconThemeData(color: obsidianHeadings),
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: obsidianHeadings,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: surfaceElevated,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: borderLight, width: 1),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceElevated,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: borderLight, width: 1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: borderLight, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: crimsonPrimary, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: errorRed, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: errorRed, width: 1.5),
+        ),
+        hintStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 14,
+          color: coolGrey,
+        ),
+        labelStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: slateMuted,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: crimsonPrimary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: obsidianHeadings,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          side: const BorderSide(color: borderLight, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: borderLight,
+        thickness: 1,
+        space: 24,
+      ),
+    );
+  }
+}

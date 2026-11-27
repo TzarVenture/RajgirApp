@@ -1,0 +1,22 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+  errors:
+    constant_identifier_names: ignore
+    dangling_library_doc_comments: ignore
+    use_null_aware_elements: ignore
+    deprecated_member_use: ignore
+    use_build_context_synchronously: ignore
+    unnecessary_underscores: ignore
+
+linter:
+  rules:
+    constant_identifier_names: false
