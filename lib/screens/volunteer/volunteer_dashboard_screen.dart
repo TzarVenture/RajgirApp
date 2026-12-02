@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../models/user_model.dart';
 import '../../models/volunteer_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+import '../support/support_tickets_screen.dart';
 import 'report_incident_screen.dart';
 
 class VolunteerDashboardScreen extends StatefulWidget {
@@ -92,6 +94,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
       appBar: AppBar(
         title: const Text('Volunteer Command Hub'),
         actions: [
+          IconButton(
+            tooltip: 'Help & Support',
+            icon: const Icon(Icons.support_agent_rounded),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SupportTicketsScreen(userRole: ApiRole.VOLUNTEER)),
+              );
+            },
+          ),
           IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _fetchDashboard),
         ],
       ),

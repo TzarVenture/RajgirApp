@@ -10,6 +10,7 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/labeled_dropdown.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+import '../support/support_tickets_screen.dart';
 
 const _groupRoles = {ApiRole.TEAM_CAPTAIN, ApiRole.CORPORATE_MANAGER, ApiRole.SCHOOL_COORDINATOR};
 const _partnerRoles = {ApiRole.SPONSOR, ApiRole.VENDOR, ApiRole.TOURISM_PARTNER};
@@ -93,7 +94,27 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
     final remaining = (_quota['remaining'] as num?)?.toInt() ?? 0;
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: Text(_isGroup ? 'Group Dashboard' : 'Partner Dashboard')),
+      appBar: AppBar(
+        title: Text(_isGroup ? 'Group Dashboard' : 'Partner Dashboard'),
+        actions: [
+          IconButton(
+            tooltip: 'Help & Support',
+            icon: const Icon(Icons.support_agent_rounded),
+            onPressed: () {
+              final roleStr = _data?['role'] as String?;
+              ApiRole? parsedRole;
+              if (roleStr != null) {
+                try {
+                  parsedRole = ApiRole.values.firstWhere((e) => e.name == roleStr);
+                } catch (_) {}
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: parsedRole)),
+              );
+            },
+          ),
+        ],
+      ),
       floatingActionButton: !_loading && _isGroup && _error == null && remaining > 0
           ? FloatingActionButton.extended(
               backgroundColor: AppTheme.crimsonPrimary,
@@ -130,7 +151,18 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_orgName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(_orgName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings)),
+              ),
+              IconButton(
+                tooltip: 'Edit Profile',
+                icon: const Icon(Icons.edit_outlined, size: 20, color: AppTheme.obsidianHeadings),
+                onPressed: _openEditProfile,
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text('Contact: ${identity['fullName'] ?? ''}', style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted)),
           const SizedBox(height: 10),
@@ -208,7 +240,24 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
                       style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
                 ]),
               ),
-              if (r['bibNumber'] != null) MetricBadge(label: 'BIB ${r['bibNumber']}', variant: BadgeVariant.success),
+              if (r['bibNumber'] != null) ...[
+                MetricBadge(label: 'BIB ${r['bibNumber']}', variant: BadgeVariant.success),
+                const SizedBox(width: 4),
+              ],
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded, size: 20, color: AppTheme.slateMuted),
+                onSelected: (action) {
+                  if (action == 'edit') _openEditRunner(r);
+                  if (action == 'delete') _confirmDeleteRunner(r);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit Runner')),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Remove Runner', style: TextStyle(color: AppTheme.errorRed)),
+                  ),
+                ],
+              ),
             ]),
           ),
         ),
@@ -310,6 +359,124 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
     await _run(() => _api.addManagedRunner(payload), 'Runner added.');
   }
 
+  Future<void> _openEditRunner(Map<String, dynamic> runner) async {
+    final runnerUserId = runner['userId'] as String? ?? '';
+    if (runnerUserId.isEmpty) return;
+    final payload = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _AddRunnerSheet(existingRunner: runner),
+    );
+    if (payload == null) return;
+    await _run(() => _api.updateManagedRunner(runnerUserId, payload), 'Runner updated.');
+  }
+
+  Future<void> _confirmDeleteRunner(Map<String, dynamic> runner) async {
+    final runnerUserId = runner['userId'] as String? ?? '';
+    if (runnerUserId.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Runner?'),
+        content: Text(
+          'Remove ${runner['fullName'] ?? 'this runner'} (${runner['registrationNumber'] ?? ''}) from your roster? This is blocked if a bib or kit has already been issued.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.errorRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() => _api.deleteManagedRunner(runnerUserId), 'Runner removed from roster.');
+  }
+
+  Future<void> _openEditProfile() async {
+    final identity = (_data?['identity'] as Map?)?.cast<String, dynamic>() ?? {};
+    final firstCtrl = TextEditingController(text: (identity['firstName'] ?? '').toString());
+    final lastCtrl = TextEditingController(text: (identity['lastName'] ?? '').toString());
+    final phoneCtrl = TextEditingController(text: (identity['phone'] ?? '').toString());
+    final orgCtrl = TextEditingController(text: _orgName == 'Your Organization' ? '' : _orgName);
+    final formKey = GlobalKey<FormState>();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_isGroup ? 'Edit Group Profile' : 'Edit Partner Profile'),
+        content: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CustomTextField(
+                  controller: firstCtrl,
+                  label: 'Coordinator First Name',
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: lastCtrl,
+                  label: 'Coordinator Last Name',
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: phoneCtrl,
+                  label: 'Contact Mobile',
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: orgCtrl,
+                  label: _isGroup ? 'Organization / Team Name' : 'Business / Brand Name',
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+    if (_isGroup) {
+      await _run(
+        () => _api.updateGroupProfile({
+          'firstName': firstCtrl.text.trim(),
+          'lastName': lastCtrl.text.trim(),
+          if (phoneCtrl.text.trim().isNotEmpty) 'phone': phoneCtrl.text.trim(),
+          if (orgCtrl.text.trim().isNotEmpty) 'organizationName': orgCtrl.text.trim(),
+        }),
+        'Group profile updated.',
+      );
+    } else {
+      await _run(
+        () => _api.updatePartnerProfile({
+          'firstName': firstCtrl.text.trim(),
+          'lastName': lastCtrl.text.trim(),
+          if (phoneCtrl.text.trim().isNotEmpty) 'phone': phoneCtrl.text.trim(),
+          if (orgCtrl.text.trim().isNotEmpty) 'businessName': orgCtrl.text.trim(),
+        }),
+        'Partner profile updated.',
+      );
+    }
+  }
+
   Future<void> _run(Future<dynamic> Function() action, String success) async {
     try {
       await action();
@@ -326,9 +493,10 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
   }
 }
 
-/// Single managed-runner form (POST groups/runners). Fields follow AddManagedRunnerDto.
+/// Single managed-runner form (POST groups/runners or PATCH groups/runners/:runnerUserId).
 class _AddRunnerSheet extends StatefulWidget {
-  const _AddRunnerSheet();
+  final Map<String, dynamic>? existingRunner;
+  const _AddRunnerSheet({this.existingRunner});
 
   @override
   State<_AddRunnerSheet> createState() => _AddRunnerSheetState();
@@ -347,6 +515,32 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
   String _gender = 'Male';
   String _blood = AppConstants.bloodGroups.first;
   String _tshirt = 'M';
+
+  bool get _isEditing => widget.existingRunner != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.existingRunner;
+    if (r != null) {
+      _first.text = (r['firstName'] ?? '').toString();
+      _last.text = (r['lastName'] ?? '').toString();
+      _email.text = (r['email'] ?? '').toString();
+      _phone.text = (r['phone'] ?? '').toString();
+      final dobRaw = (r['dateOfBirth'] ?? '').toString();
+      _dob.text = dobRaw.length >= 10 ? dobRaw.substring(0, 10) : dobRaw;
+      _emName.text = (r['emergencyName'] ?? '').toString();
+      _emPhone.text = (r['emergencyPhone'] ?? '').toString();
+      final d = (r['distance'] ?? '').toString();
+      if (kRaceCategories.any((c) => c.distance == d)) _distance = d;
+      final g = (r['gender'] ?? '').toString();
+      if (const ['Male', 'Female', 'Other'].contains(g)) _gender = g;
+      final b = (r['bloodGroup'] ?? '').toString();
+      if (AppConstants.bloodGroups.contains(b)) _blood = b;
+      final t = (r['tshirtSize'] ?? '').toString();
+      if (AppConstants.tshirtSizes.contains(t)) _tshirt = t;
+    }
+  }
 
   @override
   void dispose() {
@@ -375,7 +569,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
         key: _formKey,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Add Runner', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(_isEditing ? 'Edit Runner' : 'Add Runner', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             gap,
             Row(children: [
               Expanded(child: CustomTextField(controller: _first, label: 'First Name', validator: _req)),
@@ -425,14 +619,14 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                 controller: _emPhone, label: 'Emergency Mobile', keyboardType: TextInputType.phone, validator: _mobile),
             const SizedBox(height: 18),
             CustomButton(
-              text: 'Add Runner',
+              text: _isEditing ? 'Save Changes' : 'Add Runner',
               width: double.infinity,
               onPressed: () {
                 if (!_formKey.currentState!.validate()) return;
                 Navigator.pop(context, {
                   'firstName': _first.text.trim(),
                   'lastName': _last.text.trim(),
-                  if (_email.text.trim().isNotEmpty) 'email': _email.text.trim().toLowerCase(),
+                  if (!_isEditing && _email.text.trim().isNotEmpty) 'email': _email.text.trim().toLowerCase(),
                   if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
                   'categoryDistance': _distance,
                   'dateOfBirth': _dob.text.trim(),

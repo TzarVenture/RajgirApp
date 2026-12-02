@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
-import 'home/home_screen.dart';
+import 'main_shell.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -56,12 +56,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     if (token != null && token.isNotEmpty) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
       );
     } else {
       // Allow user to explore home screen or sign in
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
       );
     }
   }

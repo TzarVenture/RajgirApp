@@ -48,6 +48,17 @@ class ApiEndpoints {
   // Group / Partner portals
   static const String groupDashboard = 'groups/dashboard';
   static const String groupRunners = 'groups/runners';
+  static String groupRunnerById(String runnerUserId) => 'groups/runners/$runnerUserId';
   static const String groupQuotaAppeal = 'groups/quota-appeal';
+  static const String groupProfile = 'groups/profile';
   static const String partnerDashboard = 'partners/dashboard';
+  static const String partnerProfile = 'partners/profile';
+
+  // Payments (Razorpay)
+  static const String paymentsRunnerOrder = 'payments/runner/order';
+  static const String paymentsRunnerVerify = 'payments/runner/verify';
+
+  // Support Tickets
+  static const String supportTickets = 'support/tickets';
+  static const String supportTicketsMe = 'support/tickets/me';
 }

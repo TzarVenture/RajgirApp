@@ -443,8 +443,22 @@ class ApiClient {
     return data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> updateManagedRunner(String runnerUserId, Map<String, dynamic> runner) async {
+    final data = await patch(ApiEndpoints.groupRunnerById(runnerUserId), body: runner);
+    return data as Map<String, dynamic>;
+  }
+
+  Future<void> deleteManagedRunner(String runnerUserId) async {
+    await delete(ApiEndpoints.groupRunnerById(runnerUserId));
+  }
+
   Future<Map<String, dynamic>> submitQuotaAppeal({required int requestedQuota, required String reason}) async {
     final data = await post(ApiEndpoints.groupQuotaAppeal, body: {'requestedQuota': requestedQuota, 'reason': reason});
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateGroupProfile(Map<String, dynamic> profile) async {
+    final data = await patch(ApiEndpoints.groupProfile, body: profile);
     return data as Map<String, dynamic>;
   }
 
@@ -452,5 +466,56 @@ class ApiClient {
   Future<Map<String, dynamic>> getPartnerDashboard() async {
     final data = await get(ApiEndpoints.partnerDashboard);
     return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updatePartnerProfile(Map<String, dynamic> profile) async {
+    final data = await patch(ApiEndpoints.partnerProfile, body: profile);
+    return data as Map<String, dynamic>;
+  }
+
+  // Runner Payments (Razorpay)
+  Future<Map<String, dynamic>> createRunnerPaymentOrder() async {
+    final data = await post(ApiEndpoints.paymentsRunnerOrder, body: {});
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> verifyRunnerPayment({
+    required String razorpayOrderId,
+    required String razorpayPaymentId,
+    required String razorpaySignature,
+  }) async {
+    final data = await post(
+      ApiEndpoints.paymentsRunnerVerify,
+      body: {
+        'razorpay_order_id': razorpayOrderId,
+        'razorpay_payment_id': razorpayPaymentId,
+        'razorpay_signature': razorpaySignature,
+      },
+    );
+    return data as Map<String, dynamic>;
+  }
+
+  // Support Tickets
+  Future<Map<String, dynamic>> createSupportTicket({
+    required String topic,
+    String priority = 'NORMAL',
+    required String subject,
+    required String message,
+  }) async {
+    final data = await post(
+      ApiEndpoints.supportTickets,
+      body: {
+        'topic': topic,
+        'priority': priority,
+        'subject': subject,
+        'message': message,
+      },
+    );
+    return data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getMySupportTickets() async {
+    final data = await get(ApiEndpoints.supportTicketsMe);
+    return (data as List<dynamic>?) ?? [];
   }
 }

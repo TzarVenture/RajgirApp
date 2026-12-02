@@ -4,7 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
-import '../home/home_screen.dart';
+import '../main_shell.dart';
 import 'signup_screen.dart';
 import 'forgot_password_screen.dart';
 
@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
         widget.onLoginSuccess!();
       } else {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(builder: (_) => const MainShellScreen()),
           (route) => false,
         );
       }

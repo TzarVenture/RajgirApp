@@ -9,6 +9,7 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import '../auth/login_screen.dart';
+import '../support/support_tickets_screen.dart';
 
 class ProfileHubScreen extends StatefulWidget {
   const ProfileHubScreen({super.key});
@@ -316,6 +317,16 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                   const SizedBox(height: 10),
 
                   if (_user != null) ...[
+                    _buildSettingsTile(
+                      icon: Icons.support_agent_rounded,
+                      title: 'Help & Support Desk',
+                      subtitle: 'Raise a ticket or track your existing requests',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: _user?.role)),
+                        );
+                      },
+                    ),
                     _buildSettingsTile(
                       icon: Icons.lock_reset_rounded,
                       title: 'Change Password',

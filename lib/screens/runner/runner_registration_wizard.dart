@@ -9,6 +9,7 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import 'runner_dashboard_screen.dart';
+import 'runner_payment_screen.dart';
 
 class RunnerRegistrationWizard extends StatefulWidget {
   final String? initialDistance;
@@ -196,9 +197,21 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         'waiverAgreed': true,
       };
 
-      await ApiClient().registerRunner(payload);
+      final res = await ApiClient().registerRunner(payload);
+      final paymentStatus = res['paymentStatus'] as String? ?? 'PENDING';
 
       if (!mounted) return;
+
+      if (paymentStatus != 'CONFIRMED') {
+        final fullReg = await ApiClient().getRunnerMe();
+        if (!mounted) return;
+        if (fullReg != null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: fullReg)),
+          );
+          return;
+        }
+      }
 
       // Navigate to Runner Dashboard
       Navigator.of(context).pushReplacement(

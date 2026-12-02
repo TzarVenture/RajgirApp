@@ -3,10 +3,13 @@ import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../models/runner_model.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+import '../support/support_tickets_screen.dart';
 import 'digital_bib_screen.dart';
+import 'runner_payment_screen.dart';
 import 'runner_registration_wizard.dart';
 
 class RunnerDashboardScreen extends StatefulWidget {
@@ -62,6 +65,15 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
       appBar: AppBar(
         title: const Text('Runner Hub'),
         actions: [
+          IconButton(
+            tooltip: 'Help & Support',
+            icon: const Icon(Icons.support_agent_rounded),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SupportTicketsScreen(userRole: ApiRole.RUNNER)),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _fetchRunnerProfile,
@@ -129,12 +141,64 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     final reg = _registration!;
     final bibDisplay = reg.bibNumber ?? 'PENDING ALLOTMENT';
     final hasKit = reg.kitCollectedAt != null;
+    final isPaid = reg.paymentStatus == 'CONFIRMED';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Payment Pending Action Card (when registration is awaiting payment)
+          if (!isPaid) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppTheme.crimsonSoft,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppTheme.crimsonBorder, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.payment_rounded, color: AppTheme.crimsonPrimary, size: 22),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Payment Pending — Action Required',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.crimsonPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Complete your payment of ₹${reg.netAmount} (GST inclusive) via Razorpay to confirm your race entry and unlock your Expo QR Pass.',
+                    style: const TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  CustomButton(
+                    text: 'Pay ₹${reg.netAmount} Now',
+                    icon: Icons.lock_open_rounded,
+                    width: double.infinity,
+                    onPressed: () async {
+                      final paid = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
+                      );
+                      if (paid == true) _fetchRunnerProfile();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           // Official Digital Bib Showcase Card
           Container(
             width: double.infinity,
@@ -203,16 +267,17 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                 ),
                 const SizedBox(height: 20),
                 CustomButton(
-                  text: 'View Official Digital Bib & QR',
-                  icon: Icons.qr_code_2_rounded,
+                  text: isPaid ? 'View Official Digital Bib & QR' : 'View Digital Bib (QR Locked)',
+                  icon: isPaid ? Icons.qr_code_2_rounded : Icons.lock_outline_rounded,
                   variant: ButtonVariant.secondary,
                   width: double.infinity,
-                  onPressed: () {
-                    Navigator.of(context).push(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => DigitalBibScreen(registration: reg),
                       ),
                     );
+                    _fetchRunnerProfile();
                   },
                 ),
               ],
