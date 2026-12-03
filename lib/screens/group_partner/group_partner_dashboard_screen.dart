@@ -31,6 +31,7 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
   bool _loading = true;
   String? _error;
   bool _isGroup = false;
+  ApiUser? _user;
   Map<String, dynamic>? _data;
 
   @override
@@ -46,6 +47,7 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
     });
     try {
       final user = await _api.getMe();
+      _user = user;
       if (_groupRoles.contains(user.role)) {
         _isGroup = true;
         _data = await _api.getGroupDashboard();
@@ -115,7 +117,11 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
           ),
         ],
       ),
-      floatingActionButton: !_loading && _isGroup && _error == null && remaining > 0
+      floatingActionButton: !_loading &&
+              _isGroup &&
+              _error == null &&
+              remaining > 0 &&
+              (_user?.status == AccountStatus.ACTIVE || _user?.role == ApiRole.TEAM_CAPTAIN)
           ? FloatingActionButton.extended(
               backgroundColor: AppTheme.crimsonPrimary,
               foregroundColor: Colors.white,
@@ -181,7 +187,28 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
     final used = (_quota['used'] as num?)?.toInt() ?? 0;
     final max = (_quota['maxRunnerQuota'] as num?)?.toInt() ?? 50;
     final appeal = (_quota['appealStatus'] ?? 'NONE').toString();
+    final isPendingOrg = _user?.status != AccountStatus.ACTIVE && _user?.role != ApiRole.TEAM_CAPTAIN;
     return [
+      if (isPendingOrg) ...[
+        StatusCard(
+          backgroundColor: const Color(0xFFFFFBEB),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.hourglass_top_rounded, color: AppTheme.stupaGoldDark),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Your organization is pending admin approval. You can add runners once your account is approved.',
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.charcoalBody, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       StatusCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

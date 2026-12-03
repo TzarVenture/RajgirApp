@@ -113,25 +113,38 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
+                Center(
+                  child: Image.asset(
+                    'assets/images/rajgir_new_logo.png',
+                    height: 64,
+                    cacheWidth: 260,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.directions_run_rounded,
+                      color: AppTheme.crimsonPrimary,
+                      size: 48,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 const Text(
-                  'Welcome to Rajgir Marathon',
+                  'Welcome back',
                   style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
                     color: AppTheme.obsidianHeadings,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 const Text(
-                  'Access your runner bib, race timing, volunteer dashboard, and partner passes.',
+                  'One account for every role — registration, bib and schedule in one place.',
                   style: TextStyle(
                     fontSize: 14,
                     color: AppTheme.slateMuted,
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
 
                 if (_errorMessage != null) ...[
                   Container(

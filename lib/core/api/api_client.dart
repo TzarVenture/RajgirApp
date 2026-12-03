@@ -8,6 +8,7 @@ import '../../models/user_model.dart';
 import '../../models/runner_model.dart';
 import '../../models/volunteer_model.dart';
 import '../../models/registration_models.dart';
+import '../../providers/auth_provider.dart';
 
 /// Centralized API Client targeting the NestJS backend
 class ApiClient {
@@ -80,6 +81,7 @@ class ApiClient {
     // An API 401 ends the session (same rule as the website). Other errors keep it.
     if (response.statusCode == 401 && authed && await SessionStorage.getRefreshToken() != null) {
       await SessionStorage.clearSession();
+      AuthProvider().syncUser(null);
     }
 
     if (responseBody is Map<String, dynamic>) {
@@ -235,6 +237,7 @@ class ApiClient {
       refreshToken: session.refreshToken,
       user: user,
     );
+    AuthProvider().syncUser(user);
 
     return {'session': session, 'user': user};
   }
@@ -262,6 +265,7 @@ class ApiClient {
         refreshToken: session.refreshToken,
         user: user,
       );
+      AuthProvider().syncUser(user);
       return {'needsVerification': needsVerification, 'session': session, 'user': user};
     }
 
@@ -272,6 +276,7 @@ class ApiClient {
     final data = await get(ApiEndpoints.authMe);
     final user = ApiUser.fromJson(data as Map<String, dynamic>);
     await SessionStorage.saveUser(user);
+    AuthProvider().syncUser(user);
     return user;
   }
 
@@ -280,6 +285,7 @@ class ApiClient {
       await post(ApiEndpoints.authLogout);
     } catch (_) {}
     await SessionStorage.clearSession();
+    AuthProvider().syncUser(null);
   }
 
   Future<void> forgotPassword(String email) async {
@@ -302,6 +308,7 @@ class ApiClient {
   Future<void> deleteAccount() async {
     await delete(ApiEndpoints.authDeleteAccount);
     await SessionStorage.clearSession();
+    AuthProvider().syncUser(null);
   }
 
   // Runner
@@ -395,10 +402,6 @@ class ApiClient {
   Future<MyRegistration> getMyRegistration() async {
     final data = await get(ApiEndpoints.registrationMe);
     return MyRegistration.fromJson(data as Map<String, dynamic>);
-  }
-
-  Future<void> withdrawRegistration() async {
-    await delete(ApiEndpoints.registrationMe);
   }
 
   // Group / Partner Tracks
@@ -516,6 +519,34 @@ class ApiClient {
 
   Future<List<dynamic>> getMySupportTickets() async {
     final data = await get(ApiEndpoints.supportTicketsMe);
+    return (data as List<dynamic>?) ?? [];
+  }
+
+  // Admin / Staff (ORGANIZER & SUPER_ADMIN)
+  Future<Map<String, dynamic>> getAdminOverview() async {
+    final data = await get(ApiEndpoints.adminOverview);
+    return (data as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  Future<Map<String, dynamic>> getAdminApplications() async {
+    final data = await get(ApiEndpoints.adminApplications);
+    return (data as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  Future<Map<String, dynamic>> reviewAdminApplication({
+    required String type,
+    required String id,
+    required String decision,
+  }) async {
+    final data = await post(
+      ApiEndpoints.adminReviewApplication(type, id),
+      body: {'decision': decision},
+    );
+    return (data as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  Future<List<dynamic>> getAdminIncidents() async {
+    final data = await get(ApiEndpoints.adminIncidents);
     return (data as List<dynamic>?) ?? [];
   }
 }

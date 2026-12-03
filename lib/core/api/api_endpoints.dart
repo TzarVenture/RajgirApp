@@ -61,4 +61,10 @@ class ApiEndpoints {
   // Support Tickets
   static const String supportTickets = 'support/tickets';
   static const String supportTicketsMe = 'support/tickets/me';
+
+  // Admin / Staff (ORGANIZER & SUPER_ADMIN)
+  static const String adminOverview = 'admin/overview';
+  static const String adminApplications = 'admin/applications';
+  static String adminReviewApplication(String type, String id) => 'admin/applications/$type/$id/review';
+  static const String adminIncidents = 'incidents';
 }

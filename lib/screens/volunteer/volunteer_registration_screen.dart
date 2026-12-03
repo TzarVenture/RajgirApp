@@ -3,6 +3,8 @@ import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/registration_guard.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/status_card.dart';
@@ -42,6 +44,13 @@ class _VolunteerRegistrationScreenState extends State<VolunteerRegistrationScree
   }
 
   Future<void> _prefill() async {
+    final blocked = await RegistrationGuard.enforceScreenAccess(
+      context,
+      matchesTarget: (r) => r == ApiRole.VOLUNTEER,
+      attemptedRoleLabel: 'Volunteer',
+      dashboardBuilder: (_) => const VolunteerDashboardScreen(),
+    );
+    if (blocked || !mounted) return;
     try {
       final user = await ApiClient().getMe();
       if (mounted) {

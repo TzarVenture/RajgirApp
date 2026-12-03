@@ -3,10 +3,10 @@
 /// & backend/src/modules/runners/pricing.ts)
 class AppConstants {
   // Default Backend URL:
-  // On real Android devices / Play Store production: https://api.rajgirmarathon.com/api/v1
+  // On real Android devices / Play Store production: https://api.rajgir.org/api/v1
   // On local Android emulator: http://10.0.2.2:4000/api/v1
   // On Windows/Desktop/Web: http://localhost:4000/api/v1
-  static const String defaultApiUrl = 'https://api.rajgirmarathon.com/api/v1';
+  static const String defaultApiUrl = 'https://api.rajgir.org/api/v1';
   static const String localApiUrl = 'http://10.0.2.2:4000/api/v1';
   static const String desktopApiUrl = 'http://localhost:4000/api/v1';
 

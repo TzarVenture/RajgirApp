@@ -7,6 +7,10 @@ import '../models/user_model.dart';
 enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
 
 class AuthProvider extends ChangeNotifier {
+  static final AuthProvider instance = AuthProvider._internal();
+  factory AuthProvider() => instance;
+  AuthProvider._internal();
+
   final ApiClient _api = ApiClient();
 
   AuthStatus _status = AuthStatus.initial;
@@ -19,6 +23,14 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get needsEmailVerification => _needsEmailVerification;
   bool get isAuthenticated => _status == AuthStatus.authenticated && _currentUser != null;
+
+  /// Synchronizes singleton auth state when [ApiClient] updates or clears session.
+  void syncUser(ApiUser? user) {
+    _currentUser = user;
+    _status = user != null ? AuthStatus.authenticated : AuthStatus.unauthenticated;
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   Future<void> restoreSession() async {
     _status = AuthStatus.loading;

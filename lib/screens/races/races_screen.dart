@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
-import '../../core/storage/session_storage.dart';
+import '../../core/utils/registration_guard.dart';
 import '../../models/runner_model.dart';
+import '../../widgets/animated_reveal.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
-import '../auth/login_screen.dart';
-import '../runner/runner_registration_wizard.dart';
 
 class _CategoryOpsInfo {
   final String distance;
@@ -74,26 +73,7 @@ class RacesScreen extends StatelessWidget {
   const RacesScreen({super.key});
 
   Future<void> _openRegistration(BuildContext context, String distance) async {
-    final token = await SessionStorage.getAccessToken();
-    if (!context.mounted) return;
-    if (token != null && token.isNotEmpty) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => RunnerRegistrationWizard(initialDistance: distance)),
-      );
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LoginScreen(
-            onLoginSuccess: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => RunnerRegistrationWizard(initialDistance: distance)),
-              );
-            },
-          ),
-        ),
-      );
-    }
+    await RegistrationGuard.openRunnerRegistration(context, initialDistance: distance);
   }
 
   @override
@@ -107,38 +87,41 @@ class RacesScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           // Venue & Expo Schedule Card
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFF9EF), Color(0xFFFBF3E0)],
+          FadeSlideIn(
+            index: 0,
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFF9EF), Color(0xFFFBF3E0)],
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppTheme.stupaGoldBorder, width: 1.2),
               ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.stupaGoldBorder, width: 1.2),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const MetricBadge(label: 'RACE WEEKEND • NOV 19–21, 2027', variant: BadgeVariant.gold),
-                const SizedBox(height: 10),
-                const Text(
-                  'Vishwa Shanti Stupa, Ratnagiri Hills',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Start & Finish Line in Rajgir, Nalanda, Bihar. Expo & Bib Collection runs Nov 19–20 at Kund Ground, Rajgir.',
-                  style: TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _expoChip('Nov 19 Expo', '10 AM – 8 PM'),
-                    const SizedBox(width: 10),
-                    _expoChip('Nov 20 Expo', '10 AM – 6 PM'),
-                  ],
-                ),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const MetricBadge(label: 'RACE WEEKEND • NOV 19–21, 2027', variant: BadgeVariant.gold),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Vishwa Shanti Stupa, Ratnagiri Hills',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Start & Finish Line in Rajgir, Nalanda, Bihar. Expo & Bib Collection runs Nov 19–20 at Kund Ground, Rajgir.',
+                    style: TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _expoChip('Nov 19 Expo', '10 AM – 8 PM'),
+                      const SizedBox(width: 10),
+                      _expoChip('Nov 20 Expo', '10 AM – 6 PM'),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -154,13 +137,17 @@ class RacesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          ...kRaceCategories.map((cat) {
+          ...kRaceCategories.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final cat = entry.value;
             final ops = _kCategoryOps.firstWhere(
               (o) => o.distance == cat.distance,
               orElse: () => _kCategoryOps[1],
             );
-            return Container(
-              margin: const EdgeInsets.only(bottom: 14),
+            return FadeSlideIn(
+              index: idx + 1,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 14),
               child: StatusCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -234,6 +221,7 @@ class RacesScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             );
           }),
 

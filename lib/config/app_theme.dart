@@ -48,6 +48,27 @@ class AppTheme {
       primaryColor: crimsonPrimary,
       scaffoldBackgroundColor: baseCanvas,
       canvasColor: baseCanvas,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaceElevated,
+        indicatorColor: crimsonSoft,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: selected ? crimsonPrimary : slateMuted,
+          );
+        }),
+      ),
       colorScheme: const ColorScheme.light(
         primary: crimsonPrimary,
         onPrimary: Colors.white,

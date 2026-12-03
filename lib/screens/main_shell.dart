@@ -1,25 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
+import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/metric_badge.dart';
 import '../widgets/status_card.dart';
+import 'admin/admin_dashboard_screen.dart';
 import 'auth/login_screen.dart';
 import 'auth/signup_screen.dart';
 import 'explore/explore_screen.dart';
 import 'group_partner/group_partner_dashboard_screen.dart';
-import 'group_partner/group_partner_registration_screen.dart';
 import 'home/home_screen.dart';
-import 'influencer/influencer_registration_screen.dart';
+import 'influencer/influencer_dashboard_screen.dart';
 import 'profile/profile_hub_screen.dart';
 import 'races/races_screen.dart';
 import 'runner/runner_dashboard_screen.dart';
-import 'runner/runner_registration_wizard.dart';
 import 'support/support_tickets_screen.dart';
 import 'volunteer/volunteer_dashboard_screen.dart';
-import 'volunteer/volunteer_registration_screen.dart';
 
 class MainShellScreen extends StatefulWidget {
   final int initialIndex;
@@ -39,6 +40,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _switchTab(int index) {
+    if (index == _currentIndex) return;
+    HapticFeedback.selectionClick();
     setState(() => _currentIndex = index);
   }
 
@@ -53,9 +56,24 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
+      body: Stack(
+        children: List.generate(pages.length, (i) {
+          final active = i == _currentIndex;
+          return IgnorePointer(
+            ignoring: !active,
+            child: AnimatedOpacity(
+              opacity: active ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: AnimatedScale(
+                scale: active ? 1.0 : 0.985,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: pages[i],
+              ),
+            ),
+          );
+        }),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -117,7 +135,21 @@ class _MyHubTabState extends State<_MyHubTab> {
   @override
   void initState() {
     super.initState();
+    _user = AuthProvider().currentUser;
+    AuthProvider().addListener(_onAuthChanged);
     _load();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) {
+      setState(() => _user = AuthProvider().currentUser);
+    }
+  }
+
+  @override
+  void dispose() {
+    AuthProvider().removeListener(_onAuthChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -259,6 +291,22 @@ class _MyHubTabState extends State<_MyHubTab> {
               subtitle: 'Check-in, duty status, station checklist, and SOS alerts',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VolunteerDashboardScreen())),
             )
+          else if (user.role == ApiRole.INFLUENCER)
+            _hubActionTile(
+              icon: Icons.campaign_rounded,
+              color: const Color(0xFFB45309),
+              title: 'Creator & Media Hub',
+              subtitle: 'Check media accreditation status, profile, and support',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfluencerDashboardScreen())),
+            )
+          else if (RegistrationGuard.isStaffRole(user.role))
+            _hubActionTile(
+              icon: Icons.admin_panel_settings_rounded,
+              color: const Color(0xFF111827),
+              title: user.role == ApiRole.SUPER_ADMIN ? 'Super Admin Console' : 'Organizer Console',
+              subtitle: 'Review pending applications, platform KPIs, and incidents',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen())),
+            )
           else if (isGroupOrPartnerRole(user.role))
             _hubActionTile(
               icon: Icons.groups_rounded,
@@ -274,32 +322,28 @@ class _MyHubTabState extends State<_MyHubTab> {
               color: AppTheme.crimsonPrimary,
               title: 'Register as a Runner',
               subtitle: 'Pick 42.2K, 21.1K, 10K, 5K, or 3K & get your bib',
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RunnerRegistrationWizard())),
+              onTap: () => RegistrationGuard.openRunnerRegistration(context, knownUser: user),
             ),
             _hubActionTile(
               icon: Icons.volunteer_activism_rounded,
               color: AppTheme.stupaGoldDark,
               title: 'Apply as a Volunteer',
               subtitle: 'Join the official Rajgir Marathon race crew',
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VolunteerRegistrationScreen())),
+              onTap: () => RegistrationGuard.openVolunteerRegistration(context, knownUser: user),
             ),
             _hubActionTile(
               icon: Icons.campaign_rounded,
               color: const Color(0xFF7C3AED),
               title: 'Creator & Media Accreditation',
               subtitle: 'Apply for influencer and media zone passes',
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfluencerRegistrationScreen())),
+              onTap: () => RegistrationGuard.openInfluencerRegistration(context, knownUser: user),
             ),
             _hubActionTile(
               icon: Icons.business_center_rounded,
               color: const Color(0xFF0284C7),
               title: 'Group, Corporate, School & Partners',
               subtitle: 'Onboard teams, companies, schools, sponsors, or stalls',
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const GroupPartnerRegistrationScreen())),
+              onTap: () => RegistrationGuard.openGroupPartnerRegistration(context, knownUser: user),
             ),
           ],
 

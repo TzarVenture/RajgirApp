@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
-import '../core/storage/session_storage.dart';
+import '../providers/auth_provider.dart';
 import 'main_shell.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -48,22 +48,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       _backendOnline = false;
     }
 
-    // Check existing session
-    final token = await SessionStorage.getAccessToken();
-    await Future.delayed(const Duration(milliseconds: 700));
+    // Restore existing session into shared AuthProvider
+    await AuthProvider().restoreSession();
+    await Future.delayed(const Duration(milliseconds: 500));
 
     if (!mounted) return;
 
-    if (token != null && token.isNotEmpty) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShellScreen()),
-      );
-    } else {
-      // Allow user to explore home screen or sign in
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShellScreen()),
-      );
-    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const MainShellScreen()),
+    );
   }
 
   @override
@@ -83,6 +76,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   Image.asset(
                     'assets/images/mainLogo.png',
                     height: 120,
+                    cacheWidth: 360,
                     errorBuilder: (context, error, stackTrace) => Container(
                       width: 90,
                       height: 90,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/registration_guard.dart';
 import '../../models/registration_models.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
@@ -106,7 +107,8 @@ const _tracks = <_Track>[
 ];
 
 class GroupPartnerRegistrationScreen extends StatefulWidget {
-  const GroupPartnerRegistrationScreen({super.key});
+  final String? initialTrack;
+  const GroupPartnerRegistrationScreen({super.key, this.initialTrack});
 
   @override
   State<GroupPartnerRegistrationScreen> createState() => _GroupPartnerRegistrationScreenState();
@@ -126,7 +128,20 @@ class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistratio
   @override
   void initState() {
     super.initState();
+    if (widget.initialTrack != null) {
+      final idx = _tracks.indexWhere((t) => t.type == widget.initialTrack);
+      if (idx >= 0) _trackIndex = idx;
+    }
     _initFields();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      RegistrationGuard.enforceScreenAccess(
+        context,
+        matchesTarget: isGroupOrPartnerRole,
+        attemptedRoleLabel: 'Group or Partner',
+        dashboardBuilder: (_) => const GroupPartnerDashboardScreen(),
+      );
+    });
   }
 
   void _initFields() {

@@ -3,7 +3,9 @@ import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/registration_guard.dart';
 import '../../models/runner_model.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
@@ -67,8 +69,23 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   Future<void> _prefillFromUser() async {
     try {
       final user = await ApiClient().getMe();
-      if (mounted) {
-        final names = user.fullName.split(' ');
+      if (!mounted) return;
+      if (user.role != null && user.role != ApiRole.RUNNER) {
+        await RegistrationGuard.showAlreadyRegisteredDialog(
+          context,
+          user: user,
+          attemptedRoleLabel: 'Runner',
+        );
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      if (user.role == ApiRole.RUNNER) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()),
+        );
+        return;
+      }
+      final names = user.fullName.split(' ');
         _firstNameController.text = user.firstName.isNotEmpty ? user.firstName : names.first;
         _lastNameController.text =
             user.lastName.isNotEmpty ? user.lastName : (names.length > 1 ? names.sublist(1).join(' ') : '');
@@ -76,7 +93,6 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         if (user.phone != null) _phoneController.text = user.phone!;
         final bib = (user.firstName.isNotEmpty ? user.firstName : user.fullName).toUpperCase();
         _bibNameController.text = bib.length > 20 ? bib.substring(0, 20) : bib;
-      }
     } catch (_) {}
   }
 

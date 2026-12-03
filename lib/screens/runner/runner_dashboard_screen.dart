@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/custom_text_field.dart';
+import '../../widgets/labeled_dropdown.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
@@ -200,15 +203,19 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             const SizedBox(height: 16),
           ],
           // Official Digital Bib Showcase Card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF111827), Color(0xFF1F2937)],
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
+          Hero(
+            tag: 'runner_bib_card_${reg.registrationNumber}',
+            child: Material(
+              type: MaterialType.transparency,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF111827), Color(0xFF1F2937)],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -283,6 +290,8 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               ],
             ),
           ),
+            ),
+          ),
           const SizedBox(height: 16),
 
           // Race Day Operations Status
@@ -290,13 +299,27 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Race Day Logistics',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.obsidianHeadings,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Race Day Logistics',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.obsidianHeadings,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _openEditProfileDialog(reg),
+                      icon: const Icon(Icons.edit_outlined, size: 16, color: AppTheme.crimsonPrimary),
+                      label: const Text(
+                        'Edit Profile',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                      ),
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -350,10 +373,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
+                    const Text(
                       'Emergency Contact',
                       style: TextStyle(
                         fontSize: 15,
@@ -361,7 +384,15 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
-                    MetricBadge(label: 'Verified', variant: BadgeVariant.success),
+                    TextButton.icon(
+                      onPressed: () => _openEditMedicalDialog(reg),
+                      icon: const Icon(Icons.edit_outlined, size: 16, color: AppTheme.crimsonPrimary),
+                      label: const Text(
+                        'Edit Medical',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                      ),
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -421,6 +452,32 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       _buildRankBadge('Category', '#${reg.result!.categoryRank ?? '--'}'),
                     ],
                   ),
+                  if (reg.result!.splits.isNotEmpty) ...[
+                    const Divider(height: 24),
+                    const Text(
+                      'Checkpoint Splits',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    ),
+                    const SizedBox(height: 8),
+                    ...reg.result!.splits.map(
+                      (s) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${s.label} (${s.distanceKm.toStringAsFixed(1)} km)',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.charcoalBody),
+                            ),
+                            Text(
+                              s.formattedTime,
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -519,6 +576,289 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         Text(rank, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
       ],
+    );
+  }
+
+  Future<void> _openEditProfileDialog(RunnerRegistration reg) async {
+    final firstCtrl = TextEditingController(text: reg.firstName);
+    final lastCtrl = TextEditingController(text: reg.lastName);
+    final phoneCtrl = TextEditingController(text: reg.phone);
+    final bibCtrl = TextEditingController(text: reg.bibName);
+    final cityCtrl = TextEditingController(text: reg.city);
+    final stateCtrl = TextEditingController(text: reg.state);
+    final pinCtrl = TextEditingController(text: reg.pincode);
+    final clubCtrl = TextEditingController(text: reg.runningClub ?? '');
+    const sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+    String tshirt = sizes.contains(reg.tshirtSize) ? reg.tshirtSize : 'L';
+    final formKey = GlobalKey<FormState>();
+    String? err;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Edit Athlete Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (err != null) ...[
+                    Text(err!, style: const TextStyle(color: AppTheme.errorRed, fontSize: 12)),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          controller: firstCtrl,
+                          label: 'First Name',
+                          validator: (v) => (v ?? '').trim().length < 2 ? 'Min 2 chars' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomTextField(
+                          controller: lastCtrl,
+                          label: 'Last Name',
+                          validator: (v) => (v ?? '').trim().length < 2 ? 'Min 2 chars' : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  CustomTextField(
+                    controller: phoneCtrl,
+                    label: 'Mobile (10 digits)',
+                    keyboardType: TextInputType.phone,
+                    validator: (v) => RegExp(r'^\d{10}$').hasMatch((v ?? '').trim()) ? null : '10 digits required',
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          controller: bibCtrl,
+                          label: 'Bib Name',
+                          validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LabeledDropdown(
+                          label: 'T-Shirt Size',
+                          value: tshirt,
+                          items: sizes,
+                          onChanged: (v) => setSheetState(() => tshirt = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          controller: cityCtrl,
+                          label: 'City',
+                          validator: (v) => (v ?? '').trim().length < 2 ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomTextField(
+                          controller: stateCtrl,
+                          label: 'State',
+                          validator: (v) => (v ?? '').trim().length < 2 ? 'Required' : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          controller: pinCtrl,
+                          label: 'Pincode',
+                          keyboardType: TextInputType.number,
+                          validator: (v) => RegExp(r'^\d{6}$').hasMatch((v ?? '').trim()) ? null : '6 digits',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomTextField(
+                          controller: clubCtrl,
+                          label: 'Running Club (Optional)',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  CustomButton(
+                    text: 'Save Athlete Profile',
+                    isLoading: saving,
+                    width: double.infinity,
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setSheetState(() {
+                        saving = true;
+                        err = null;
+                      });
+                      try {
+                        final updated = await ApiClient().updateRunnerProfile({
+                          'firstName': firstCtrl.text.trim(),
+                          'lastName': lastCtrl.text.trim(),
+                          'phone': phoneCtrl.text.trim(),
+                          'bibName': bibCtrl.text.trim().toUpperCase(),
+                          'tshirtSize': tshirt,
+                          'city': cityCtrl.text.trim(),
+                          'state': stateCtrl.text.trim(),
+                          'pincode': pinCtrl.text.trim(),
+                          if (clubCtrl.text.trim().isNotEmpty) 'runningClub': clubCtrl.text.trim(),
+                        });
+                        if (mounted) {
+                          setState(() => _registration = updated);
+                          Navigator.of(ctx).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Athlete profile updated!')),
+                          );
+                        }
+                      } catch (e) {
+                        setSheetState(() {
+                          saving = false;
+                          err = e.toString();
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openEditMedicalDialog(RunnerRegistration reg) async {
+    final nameCtrl = TextEditingController(text: reg.emergencyName);
+    final relCtrl = TextEditingController(text: reg.emergencyRelation);
+    final phoneCtrl = TextEditingController(text: reg.emergencyPhone);
+    final notesCtrl = TextEditingController(text: reg.medicalNotes ?? '');
+    String blood = AppConstants.bloodGroups.contains(reg.bloodGroup) ? reg.bloodGroup : 'B+';
+    final formKey = GlobalKey<FormState>();
+    String? err;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Edit Emergency & Medical', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (err != null) ...[
+                    Text(err!, style: const TextStyle(color: AppTheme.errorRed, fontSize: 12)),
+                    const SizedBox(height: 8),
+                  ],
+                  CustomTextField(
+                    controller: nameCtrl,
+                    label: 'Emergency Contact Name',
+                    validator: (v) => (v ?? '').trim().length < 2 ? 'Min 2 chars' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                          controller: relCtrl,
+                          label: 'Relation',
+                          validator: (v) => (v ?? '').trim().length < 2 ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LabeledDropdown(
+                          label: 'Blood Group',
+                          value: blood,
+                          items: AppConstants.bloodGroups,
+                          onChanged: (v) => setSheetState(() => blood = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  CustomTextField(
+                    controller: phoneCtrl,
+                    label: 'Emergency Phone (10 digits)',
+                    keyboardType: TextInputType.phone,
+                    validator: (v) => RegExp(r'^\d{10}$').hasMatch((v ?? '').trim()) ? null : '10 digits required',
+                  ),
+                  const SizedBox(height: 10),
+                  CustomTextField(
+                    controller: notesCtrl,
+                    label: 'Medical Notes / Allergies (Optional)',
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 18),
+                  CustomButton(
+                    text: 'Save Medical Info',
+                    isLoading: saving,
+                    width: double.infinity,
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setSheetState(() {
+                        saving = true;
+                        err = null;
+                      });
+                      try {
+                        final updated = await ApiClient().updateRunnerMedical({
+                          'emergencyName': nameCtrl.text.trim(),
+                          'emergencyRelation': relCtrl.text.trim(),
+                          'emergencyPhone': phoneCtrl.text.trim(),
+                          'bloodGroup': blood,
+                          if (notesCtrl.text.trim().isNotEmpty) 'medicalNotes': notesCtrl.text.trim(),
+                        });
+                        if (mounted) {
+                          setState(() => _registration = updated);
+                          Navigator.of(ctx).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Medical & emergency details updated!')),
+                          );
+                        }
+                      } catch (e) {
+                        setSheetState(() {
+                          saving = false;
+                          err = e.toString();
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

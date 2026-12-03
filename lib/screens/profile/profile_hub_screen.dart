@@ -4,6 +4,7 @@ import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/storage/session_storage.dart';
 import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
@@ -26,7 +27,21 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
   @override
   void initState() {
     super.initState();
+    _user = AuthProvider().currentUser;
+    AuthProvider().addListener(_onAuthChanged);
     _loadProfile();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) {
+      setState(() => _user = AuthProvider().currentUser);
+    }
+  }
+
+  @override
+  void dispose() {
+    AuthProvider().removeListener(_onAuthChanged);
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -53,6 +68,8 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
     final newPassController = TextEditingController();
     String? dialogError;
     bool isSaving = false;
+    bool obscureCurrent = true;
+    bool obscureNew = true;
 
     showDialog(
       context: context,
@@ -70,13 +87,29 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
               CustomTextField(
                 controller: currentPassController,
                 label: 'Current Password',
-                obscureText: true,
+                obscureText: obscureCurrent,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 18,
+                    color: AppTheme.coolGrey,
+                  ),
+                  onPressed: () => setDialogState(() => obscureCurrent = !obscureCurrent),
+                ),
               ),
               const SizedBox(height: 12),
               CustomTextField(
                 controller: newPassController,
                 label: 'New Password (min 8 chars)',
-                obscureText: true,
+                obscureText: obscureNew,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 18,
+                    color: AppTheme.coolGrey,
+                  ),
+                  onPressed: () => setDialogState(() => obscureNew = !obscureNew),
+                ),
               ),
             ],
           ),
@@ -174,7 +207,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
             CustomTextField(
               controller: urlController,
               label: 'Base URL',
-              hint: 'https://api.rajgirmarathon.com/api/v1',
+              hint: 'https://api.rajgir.org/api/v1',
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -258,13 +291,14 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                                   style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
                                 ),
                                 const SizedBox(height: 8),
-                                Row(
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
                                   children: [
                                     MetricBadge(
                                       label: _user!.role?.name ?? 'MEMBER',
                                       variant: BadgeVariant.primary,
                                     ),
-                                    const SizedBox(width: 6),
                                     MetricBadge(
                                       label: _user!.status.name,
                                       variant: _user!.status == AccountStatus.ACTIVE

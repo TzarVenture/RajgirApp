@@ -59,7 +59,11 @@ class SessionStorage {
 
   static Future<String> getApiBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyApiUrl) ?? AppConstants.defaultApiUrl;
+    final saved = prefs.getString(_keyApiUrl);
+    if (saved == null || saved.isEmpty || saved == 'https://api.rajgirmarathon.com/api/v1') {
+      return AppConstants.defaultApiUrl;
+    }
+    return saved;
   }
 
   static Future<void> setApiBaseUrl(String url) async {

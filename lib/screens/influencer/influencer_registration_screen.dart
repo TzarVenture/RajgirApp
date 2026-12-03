@@ -3,10 +3,13 @@ import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/registration_guard.dart';
 import '../../models/registration_models.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/status_card.dart';
+import 'influencer_dashboard_screen.dart';
 
 class InfluencerRegistrationScreen extends StatefulWidget {
   const InfluencerRegistrationScreen({super.key});
@@ -31,7 +34,6 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
   final _deliverablesController = TextEditingController();
 
   bool _isLoading = false;
-  bool _submitted = false;
   String? _errorMessage;
 
   @override
@@ -41,6 +43,13 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
   }
 
   Future<void> _prefill() async {
+    final blocked = await RegistrationGuard.enforceScreenAccess(
+      context,
+      matchesTarget: (r) => r == ApiRole.INFLUENCER,
+      attemptedRoleLabel: 'Influencer',
+      dashboardBuilder: (_) => const InfluencerDashboardScreen(),
+    );
+    if (blocked || !mounted) return;
     try {
       final user = await ApiClient().getMe();
       if (mounted) {
@@ -87,8 +96,11 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
       );
 
       await ApiClient().registerInfluencer(dto);
-
-      setState(() => _submitted = true);
+      await ApiClient().getMe();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const InfluencerDashboardScreen()),
+      );
     } on ApiException catch (e) {
       setState(() => _errorMessage = e.message);
     } catch (_) {
@@ -100,44 +112,6 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
 
   @override
   Widget build(BuildContext context) {
-    if (_submitted) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(color: Color(0xFFF0FDF4), shape: BoxShape.circle),
-                  child: const Icon(Icons.verified_rounded, color: AppTheme.successGreen, size: 54),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Application Submitted!',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Our media relations team is reviewing your profile. Once approved, your VIP Creator Accreditation Pass and Official Media Kit will be accessible.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: AppTheme.slateMuted, height: 1.4),
-                ),
-                const SizedBox(height: 32),
-                CustomButton(
-                  text: 'Return Home',
-                  width: double.infinity,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(

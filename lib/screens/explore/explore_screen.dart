@@ -93,6 +93,7 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                 'assets/images/tile-heritage.jpg',
                 height: 170,
                 width: double.infinity,
+                cacheWidth: 900,
                 fit: BoxFit.cover,
               ),
               Positioned.fill(
@@ -326,9 +327,13 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                       children: [
                         const Text('REQUIRED PACE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.stupaGoldDark)),
                         const SizedBox(height: 2),
-                        Text(
-                          paceMinPerKm > 0 ? '$paceWholeMin:${paceSec.toString().padLeft(2, '0')} /km' : '--:--',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: Text(
+                            paceMinPerKm > 0 ? '$paceWholeMin:${paceSec.toString().padLeft(2, '0')} /km' : '--:--',
+                            key: ValueKey('pace_${paceWholeMin}_$paceSec'),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                          ),
                         ),
                       ],
                     ),
@@ -336,9 +341,13 @@ class _ExploreScreenState extends State<ExploreScreen> with SingleTickerProvider
                       children: [
                         const Text('AVG SPEED', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.stupaGoldDark)),
                         const SizedBox(height: 2),
-                        Text(
-                          speedKmh > 0 ? '${speedKmh.toStringAsFixed(1)} km/h' : '--',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: Text(
+                            speedKmh > 0 ? '${speedKmh.toStringAsFixed(1)} km/h' : '--',
+                            key: ValueKey('speed_${speedKmh.toStringAsFixed(1)}'),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                          ),
                         ),
                       ],
                     ),

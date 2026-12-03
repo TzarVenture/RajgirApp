@@ -19,12 +19,22 @@ class StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget content = Container(
+    Widget body = Padding(
       padding: padding ?? const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: backgroundColor ?? AppTheme.surfaceElevated,
+      child: child,
+    );
+
+    if (onTap != null) {
+      body = InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        border: border ?? Border.all(color: AppTheme.borderLight, width: 1),
+        child: body,
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -33,17 +43,15 @@ class StatusCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
+      child: Material(
+        color: backgroundColor ?? AppTheme.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: border?.top ?? const BorderSide(color: AppTheme.borderLight, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: body,
+      ),
     );
-
-    if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: content,
-      );
-    }
-
-    return content;
   }
 }

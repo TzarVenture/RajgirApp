@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
+import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
+import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
-import '../screens/group_partner/group_partner_registration_screen.dart';
-import '../screens/influencer/influencer_registration_screen.dart';
+import '../screens/influencer/influencer_dashboard_screen.dart';
 import '../screens/runner/runner_dashboard_screen.dart';
-import '../screens/runner/runner_registration_wizard.dart';
 import '../screens/support/support_tickets_screen.dart';
+import '../screens/volunteer/report_incident_screen.dart';
 import '../screens/volunteer/volunteer_dashboard_screen.dart';
-import '../screens/volunteer/volunteer_registration_screen.dart';
 import 'metric_badge.dart';
 
 class RajgirDrawer extends StatelessWidget {
@@ -74,6 +74,7 @@ class RajgirDrawer extends StatelessWidget {
                       Image.asset(
                         'assets/images/mainLogo.png',
                         height: 40,
+                        cacheWidth: 200,
                         errorBuilder: (_, __, ___) => const Icon(
                           Icons.directions_run_rounded,
                           color: AppTheme.crimsonPrimary,
@@ -195,91 +196,89 @@ class RajgirDrawer extends StatelessWidget {
               ),
             ),
 
-            // Navigation Items
+            // Navigation Items (role-aware portal menu when registered, public menu otherwise)
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 children: [
-                  _sectionHeader('EXPLORE'),
-                  _drawerItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    onTap: () => _selectTab(context, 0),
-                  ),
-                  _drawerItem(
-                    icon: Icons.flag_rounded,
-                    label: 'Races & Course Guide',
-                    onTap: () => _selectTab(context, 1),
-                  ),
-                  _drawerItem(
-                    icon: Icons.explore_rounded,
-                    label: 'Tourism & Training Tools',
-                    onTap: () => _selectTab(context, 2),
-                  ),
-                  _drawerItem(
-                    icon: Icons.dashboard_rounded,
-                    label: 'My Hub',
-                    onTap: () => _selectTab(context, 3),
-                  ),
-
-                  const Divider(height: 24),
-                  _sectionHeader('PARTICIPATE'),
-                  _drawerItem(
-                    icon: Icons.directions_run_rounded,
-                    iconColor: AppTheme.crimsonPrimary,
-                    label: 'Runner Registration & Bib',
-                    onTap: () => _navigateRequiresAuth(context, () {
-                      if (currentUser?.role == ApiRole.RUNNER) {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()));
-                      } else {
-                        Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const RunnerRegistrationWizard()));
-                      }
-                    }),
-                  ),
-                  _drawerItem(
-                    icon: Icons.volunteer_activism_rounded,
-                    iconColor: AppTheme.stupaGoldDark,
-                    label: 'Volunteer Crew',
-                    onTap: () => _navigateRequiresAuth(context, () {
-                      if (currentUser?.role == ApiRole.VOLUNTEER) {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VolunteerDashboardScreen()));
-                      } else {
-                        Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const VolunteerRegistrationScreen()));
-                      }
-                    }),
-                  ),
-                  _drawerItem(
-                    icon: Icons.campaign_rounded,
-                    iconColor: const Color(0xFF7C3AED),
-                    label: 'Creator & Media Pass',
-                    onTap: () => _navigateRequiresAuth(context, () {
-                      Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const InfluencerRegistrationScreen()));
-                    }),
-                  ),
-                  _drawerItem(
-                    icon: Icons.groups_rounded,
-                    iconColor: const Color(0xFF0284C7),
-                    label: 'Teams, Corporate & Partners',
-                    onTap: () => _navigateRequiresAuth(context, () {
-                      if (isGroupOrPartnerRole(currentUser?.role)) {
-                        Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const GroupPartnerDashboardScreen()));
-                      } else {
-                        Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const GroupPartnerRegistrationScreen()));
-                      }
-                    }),
-                  ),
+                  if (currentUser?.role != null) ...[
+                    ..._buildRoleMenu(context, currentUser!.role!),
+                  ] else ...[
+                    _sectionHeader('EXPLORE'),
+                    _drawerItem(
+                      icon: Icons.home_rounded,
+                      label: 'Home',
+                      onTap: () => _selectTab(context, 0),
+                    ),
+                    _drawerItem(
+                      icon: Icons.flag_rounded,
+                      label: 'Races & Course Guide',
+                      onTap: () => _selectTab(context, 1),
+                    ),
+                    _drawerItem(
+                      icon: Icons.explore_rounded,
+                      label: 'Tourism & Training Tools',
+                      onTap: () => _selectTab(context, 2),
+                    ),
+                    _drawerItem(
+                      icon: Icons.dashboard_rounded,
+                      label: 'My Hub',
+                      onTap: () => _selectTab(context, 3),
+                    ),
+                    const Divider(height: 24),
+                    _sectionHeader('PARTICIPATE'),
+                    _drawerItem(
+                      icon: Icons.directions_run_rounded,
+                      iconColor: AppTheme.crimsonPrimary,
+                      label: 'Runner Registration & Bib',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        RegistrationGuard.openRunnerRegistration(context, knownUser: currentUser).then((_) {
+                          onUserChanged?.call();
+                        });
+                      },
+                    ),
+                    _drawerItem(
+                      icon: Icons.volunteer_activism_rounded,
+                      iconColor: AppTheme.stupaGoldDark,
+                      label: 'Volunteer Crew',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        RegistrationGuard.openVolunteerRegistration(context, knownUser: currentUser).then((_) {
+                          onUserChanged?.call();
+                        });
+                      },
+                    ),
+                    _drawerItem(
+                      icon: Icons.campaign_rounded,
+                      iconColor: const Color(0xFF7C3AED),
+                      label: 'Creator & Media Pass',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        RegistrationGuard.openInfluencerRegistration(context, knownUser: currentUser).then((_) {
+                          onUserChanged?.call();
+                        });
+                      },
+                    ),
+                    _drawerItem(
+                      icon: Icons.groups_rounded,
+                      iconColor: const Color(0xFF0284C7),
+                      label: 'Teams, Corporate & Partners',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        RegistrationGuard.openGroupPartnerRegistration(context, knownUser: currentUser).then((_) {
+                          onUserChanged?.call();
+                        });
+                      },
+                    ),
+                  ],
 
                   const Divider(height: 24),
                   _sectionHeader('SUPPORT & ACCOUNT'),
                   _drawerItem(
                     icon: Icons.support_agent_rounded,
                     iconColor: AppTheme.successGreen,
-                    label: 'Help & Support Desk',
+                    label: 'Support & Helpdesk',
                     onTap: () => _navigateRequiresAuth(context, () {
                       Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: currentUser?.role)),
@@ -288,9 +287,15 @@ class RajgirDrawer extends StatelessWidget {
                   ),
                   _drawerItem(
                     icon: Icons.person_rounded,
-                    label: 'Account Profile & Settings',
+                    label: 'Profile & Account',
                     onTap: () => _selectTab(context, 4),
                   ),
+                  if (currentUser?.role != null)
+                    _drawerItem(
+                      icon: Icons.home_outlined,
+                      label: 'Marathon Home',
+                      onTap: () => _selectTab(context, 0),
+                    ),
                   if (currentUser != null)
                     _drawerItem(
                       icon: Icons.logout_rounded,
@@ -309,6 +314,137 @@ class RajgirDrawer extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildRoleMenu(BuildContext context, ApiRole role) {
+    void pushPage(Widget page) {
+      Navigator.of(context).pop();
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    }
+
+    switch (role) {
+      case ApiRole.VOLUNTEER:
+        return [
+          _sectionHeader('VOLUNTEER PORTAL'),
+          _drawerItem(
+            icon: Icons.dashboard_rounded,
+            iconColor: AppTheme.crimsonPrimary,
+            label: 'Overview Hub',
+            onTap: () => pushPage(const VolunteerDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.schedule_rounded,
+            label: 'Duty & Shift Control',
+            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'duty')),
+          ),
+          _drawerItem(
+            icon: Icons.badge_outlined,
+            label: 'Accreditation Badge',
+            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'badge')),
+          ),
+          _drawerItem(
+            icon: Icons.fact_check_outlined,
+            label: 'Station Checklist',
+            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'checklist')),
+          ),
+          _drawerItem(
+            icon: Icons.shield_outlined,
+            iconColor: AppTheme.crimsonPrimary,
+            label: 'Incident Desk',
+            onTap: () => pushPage(const ReportIncidentScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.menu_book_rounded,
+            label: 'Field SOP Manual',
+            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'sops')),
+          ),
+        ];
+      case ApiRole.RUNNER:
+        return [
+          _sectionHeader('RUNNER PORTAL'),
+          _drawerItem(
+            icon: Icons.dashboard_rounded,
+            iconColor: AppTheme.crimsonPrimary,
+            label: 'Overview Hub & Bib',
+            onTap: () => pushPage(const RunnerDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.flag_rounded,
+            label: 'Races & Course Guide',
+            onTap: () => _selectTab(context, 1),
+          ),
+          _drawerItem(
+            icon: Icons.explore_rounded,
+            label: 'Explore Rajgir',
+            onTap: () => _selectTab(context, 2),
+          ),
+        ];
+      case ApiRole.INFLUENCER:
+        return [
+          _sectionHeader('CREATOR & MEDIA'),
+          _drawerItem(
+            icon: Icons.campaign_rounded,
+            iconColor: const Color(0xFFB45309),
+            label: 'Creator & Media Hub',
+            onTap: () => pushPage(const InfluencerDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.flag_rounded,
+            label: 'Races & Course Guide',
+            onTap: () => _selectTab(context, 1),
+          ),
+        ];
+      case ApiRole.TEAM_CAPTAIN:
+      case ApiRole.CORPORATE_MANAGER:
+      case ApiRole.SCHOOL_COORDINATOR:
+        return [
+          _sectionHeader('GROUP PORTAL'),
+          _drawerItem(
+            icon: Icons.groups_rounded,
+            iconColor: const Color(0xFF0284C7),
+            label: 'Group Overview & Roster',
+            onTap: () => pushPage(const GroupPartnerDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.flag_rounded,
+            label: 'Races & Course Guide',
+            onTap: () => _selectTab(context, 1),
+          ),
+        ];
+      case ApiRole.SPONSOR:
+      case ApiRole.VENDOR:
+      case ApiRole.TOURISM_PARTNER:
+        return [
+          _sectionHeader('PARTNER PORTAL'),
+          _drawerItem(
+            icon: Icons.business_center_rounded,
+            iconColor: const Color(0xFF0F766E),
+            label: 'Partner Overview',
+            onTap: () => pushPage(const GroupPartnerDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.explore_rounded,
+            label: 'Explore Rajgir',
+            onTap: () => _selectTab(context, 2),
+          ),
+        ];
+      case ApiRole.ORGANIZER:
+      case ApiRole.SUPER_ADMIN:
+        return [
+          _sectionHeader('STAFF OPERATIONS'),
+          _drawerItem(
+            icon: Icons.admin_panel_settings_rounded,
+            iconColor: AppTheme.crimsonPrimary,
+            label: role == ApiRole.SUPER_ADMIN ? 'Super Admin Console' : 'Organizer Console',
+            onTap: () => pushPage(const AdminDashboardScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.flag_rounded,
+            label: 'Races & Course Guide',
+            onTap: () => _selectTab(context, 1),
+          ),
+        ];
+    }
   }
 
   Widget _sectionHeader(String title) {
@@ -332,15 +468,18 @@ class RajgirDrawer extends StatelessWidget {
     required String label,
     required VoidCallback onTap,
   }) {
-    return ListTile(
-      dense: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      leading: Icon(icon, size: 22, color: iconColor ?? AppTheme.obsidianHeadings),
-      title: Text(
-        label,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings),
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        leading: Icon(icon, size: 22, color: iconColor ?? AppTheme.obsidianHeadings),
+        title: Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings),
+        ),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 }

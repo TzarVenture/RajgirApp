@@ -152,24 +152,38 @@ class _SignupScreenState extends State<SignupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
+                Center(
+                  child: Image.asset(
+                    'assets/images/rajgir_new_logo.png',
+                    height: 60,
+                    cacheWidth: 260,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.directions_run_rounded,
+                      color: AppTheme.crimsonPrimary,
+                      size: 46,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 const Text(
-                  'Join Rajgir Marathon',
+                  'Create your account',
                   style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
                     color: AppTheme.obsidianHeadings,
                   ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'One unified profile for runners, volunteers, influencers, and corporate partners.',
+                  'One account for every role — runner, volunteer, club, company, school or partner.',
                   style: TextStyle(
                     fontSize: 14,
                     color: AppTheme.slateMuted,
+                    height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
 
                 if (_errorMessage != null) ...[
                   Container(
