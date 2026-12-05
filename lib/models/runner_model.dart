@@ -1,19 +1,84 @@
 /// Runner and Race Models matching backend DTOs & Schema
 
 class RaceCategory {
+  final String? id;
   final String distance;
   final String title;
   final int fee;
   final int minAge;
   final String description;
+  final String startTime;
+  final int cutoffMinutes;
+  final int capacity;
+  final bool isTimed;
+  final bool isActive;
+  final int? spotsLeft;
 
   const RaceCategory({
+    this.id,
     required this.distance,
     required this.title,
     required this.fee,
     required this.minAge,
-    required this.description,
+    this.description = '',
+    this.startTime = '05:30',
+    this.cutoffMinutes = 180,
+    this.capacity = 1000,
+    this.isTimed = true,
+    this.isActive = true,
+    this.spotsLeft,
   });
+
+  factory RaceCategory.fromJson(Map<String, dynamic> json) {
+    final distance = json['distance'] as String? ?? '';
+    final isTimed = json['isTimed'] as bool? ?? true;
+    return RaceCategory(
+      id: json['id'] as String?,
+      distance: distance,
+      title: json['title'] as String? ?? distance,
+      fee: (json['fee'] as num?)?.toInt() ?? 0,
+      minAge: (json['minAge'] as num?)?.toInt() ?? 18,
+      description: json['description'] as String? ??
+          (isTimed
+              ? 'RFID chip-timed race through the heritage hills of Rajgir.'
+              : 'Scenic community fun run celebrating Rajgir heritage.'),
+      startTime: json['startTime'] as String? ?? '05:30',
+      cutoffMinutes: (json['cutoffMinutes'] as num?)?.toInt() ?? 180,
+      capacity: (json['capacity'] as num?)?.toInt() ?? 1000,
+      isTimed: isTimed,
+      isActive: json['isActive'] as bool? ?? true,
+      spotsLeft: (json['spotsLeft'] as num?)?.toInt(),
+    );
+  }
+
+  String get formattedCutoff {
+    if (cutoffMinutes < 60) return '${cutoffMinutes}m';
+    final h = cutoffMinutes ~/ 60;
+    final m = cutoffMinutes % 60;
+    return m == 0 ? '${h}h 00m' : '${h}h ${m}m';
+  }
+
+  String get formattedStartTime {
+    final parts = startTime.split(':');
+    if (parts.length != 2) return startTime;
+    final h = int.tryParse(parts[0]) ?? 5;
+    final m = parts[1];
+    final suffix = h >= 12 ? 'PM' : 'AM';
+    final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+    return '${h12.toString().padLeft(2, '0')}:$m $suffix';
+  }
+}
+
+/// Holds the live backend race categories from GET /api/v1/events with
+/// [kRaceCategories] as the initial/offline fallback.
+class RaceCategoryCatalog {
+  static List<RaceCategory> current = List<RaceCategory>.from(kRaceCategories);
+
+  static void update(List<RaceCategory> live) {
+    if (live.isNotEmpty) {
+      current = List<RaceCategory>.from(live);
+    }
+  }
 }
 
 const List<RaceCategory> kRaceCategories = [
@@ -118,12 +183,14 @@ class PriceQuote {
 
   static PriceQuote calculate(
     String distance, {
+    List<RaceCategory>? categories,
     List<String> selectedAddonIds = const [],
     String? couponCode,
   }) {
-    final cat = kRaceCategories.firstWhere(
+    final pool = (categories != null && categories.isNotEmpty) ? categories : RaceCategoryCatalog.current;
+    final cat = pool.firstWhere(
       (c) => c.distance == distance,
-      orElse: () => kRaceCategories[1],
+      orElse: () => pool.first,
     );
 
     final selected = kAvailableAddons
@@ -275,6 +342,8 @@ class RunnerRegistration {
   final String? startWave;
   final String? kitCollectedAt;
   final String? kitCollectedBy;
+  final String? medicalUpdatedAt;
+  final RaceCategory? raceCategory;
   final RaceResult? result;
 
   RunnerRegistration({
@@ -316,6 +385,8 @@ class RunnerRegistration {
     this.startWave,
     this.kitCollectedAt,
     this.kitCollectedBy,
+    this.medicalUpdatedAt,
+    this.raceCategory,
     this.result,
   });
 
@@ -366,6 +437,10 @@ class RunnerRegistration {
       startWave: json['startWave'] as String?,
       kitCollectedAt: json['kitCollectedAt'] as String?,
       kitCollectedBy: json['kitCollectedBy'] as String?,
+      medicalUpdatedAt: json['medicalUpdatedAt'] as String?,
+      raceCategory: json['raceCategory'] != null
+          ? RaceCategory.fromJson(json['raceCategory'] as Map<String, dynamic>)
+          : null,
       result: json['result'] != null ? RaceResult.fromJson(json['result'] as Map<String, dynamic>) : null,
     );
   }

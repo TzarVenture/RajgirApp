@@ -25,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   ApiUser? _currentUser;
   bool _backendOnline = true;
+  List<RaceCategory> _categories = RaceCategoryCatalog.current;
 
   @override
   void initState() {
@@ -33,6 +34,16 @@ class _HomeScreenState extends State<HomeScreen> {
     AuthProvider().addListener(_onAuthChanged);
     _loadUser();
     _checkBackend();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    try {
+      final live = await ApiClient().getPublicEvents();
+      if (mounted && live.isNotEmpty) {
+        setState(() => _categories = live);
+      }
+    } catch (_) {}
   }
 
   void _onAuthChanged() {
@@ -187,6 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: () async {
           await _loadUser();
           await _checkBackend();
+          await _loadEvents();
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -227,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            ...kRaceCategories.map(_buildRaceCategoryCard),
+            ..._categories.map(_buildRaceCategoryCard),
 
             const SizedBox(height: 20),
 
@@ -488,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onPressed: () {
                               RegistrationGuard.openRunnerRegistration(
                                 context,
-                                initialDistance: '21.1 KM',
+                                initialDistance: _categories.isNotEmpty ? _categories.first.distance : null,
                                 knownUser: _currentUser,
                               ).then((_) => _loadUser());
                             },
@@ -515,7 +527,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             spacing: 6,
                             runSpacing: 6,
                             alignment: WrapAlignment.spaceBetween,
-                            children: kRaceCategories.map((c) {
+                            children: _categories.map((c) {
                             return GestureDetector(
                               onTap: () {
                                 RegistrationGuard.openRunnerRegistration(

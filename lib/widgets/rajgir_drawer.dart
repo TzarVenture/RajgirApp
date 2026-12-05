@@ -4,7 +4,6 @@ import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
-import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
@@ -426,22 +425,6 @@ class RajgirDrawer extends StatelessWidget {
             icon: Icons.explore_rounded,
             label: 'Explore Rajgir',
             onTap: () => _selectTab(context, 2),
-          ),
-        ];
-      case ApiRole.ORGANIZER:
-      case ApiRole.SUPER_ADMIN:
-        return [
-          _sectionHeader('STAFF OPERATIONS'),
-          _drawerItem(
-            icon: Icons.admin_panel_settings_rounded,
-            iconColor: AppTheme.crimsonPrimary,
-            label: role == ApiRole.SUPER_ADMIN ? 'Super Admin Console' : 'Organizer Console',
-            onTap: () => pushPage(const AdminDashboardScreen()),
-          ),
-          _drawerItem(
-            icon: Icons.flag_rounded,
-            label: 'Races & Course Guide',
-            onTap: () => _selectTab(context, 1),
           ),
         ];
     }

@@ -95,6 +95,23 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
     } catch (_) {}
   }
 
+  Future<void> _handleReappeal() async {
+    setState(() => _isLoading = true);
+    try {
+      await ApiClient().reappealVolunteer();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your volunteer application has been resubmitted for review.')),
+      );
+      await _fetchDashboard();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
+      if (mounted) setState(() => _isLoading = false);
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -231,7 +248,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
 
   Widget _buildContent() {
     final v = _dashboard!.volunteer;
-    final isApproved = v.status?.toLowerCase() == 'approved';
+    final statusLower = (v.status ?? 'pending').toLowerCase();
+    final isApproved = statusLower == 'approved';
+    final isRejected = statusLower == 'rejected';
     final isCheckedIn = _dashboard!.attendance.isNotEmpty &&
         _dashboard!.attendance.any((a) => a.checkOutAt == null);
     final checkInOpen = _dashboard!.checkInOpen;
@@ -291,8 +310,16 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                             runSpacing: 4,
                             children: [
                               MetricBadge(
-                                label: isApproved ? 'Approved' : 'Application Under Review',
-                                variant: isApproved ? BadgeVariant.success : BadgeVariant.warning,
+                                label: isApproved
+                                    ? 'Approved'
+                                    : isRejected
+                                        ? 'Application Rejected'
+                                        : 'Application Under Review',
+                                variant: isApproved
+                                    ? BadgeVariant.success
+                                    : isRejected
+                                        ? BadgeVariant.primary
+                                        : BadgeVariant.warning,
                               ),
                               MetricBadge(label: v.rolePreference, variant: BadgeVariant.primary),
                               MetricBadge(label: dutyText, variant: BadgeVariant.neutral),
@@ -327,6 +354,40 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ],
             ),
           ),
+          if (isRejected) ...[
+            const SizedBox(height: 12),
+            StatusCard(
+              backgroundColor: AppTheme.crimsonSoft,
+              border: Border.all(color: AppTheme.crimsonBorder),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.cancel_outlined, color: AppTheme.crimsonPrimary, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Application Not Approved',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppTheme.crimsonPrimary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Your volunteer application was rejected. You can submit a re-appeal to be reconsidered by the organizing committee.',
+                    style: TextStyle(fontSize: 12.5, color: AppTheme.charcoalBody, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  CustomButton(
+                    text: 'Re-Appeal Application',
+                    width: double.infinity,
+                    height: 44,
+                    onPressed: _handleReappeal,
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
           // 2x2 Compact Mobile KPI Grid (matching website 4 metric cards)

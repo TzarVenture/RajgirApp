@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -137,14 +138,32 @@ class ApiClient {
   // Base HTTP Methods
   // ---------------------------------------------------------------------------
 
+  Future<dynamic> _sendWithRetry(
+    Future<http.Response> Function() send, {
+    required bool requiresAuth,
+    required bool retried,
+  }) async {
+    try {
+      final response = await send();
+      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
+    } on SocketException {
+      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+    } on TimeoutException {
+      throw ApiException(message: 'Connection timed out. Please check your internet and try again.');
+    } on http.ClientException catch (e) {
+      throw ApiException(message: 'Network error: ${e.message}');
+    }
+  }
+
   Future<dynamic> get(String path, {Map<String, dynamic>? query, bool requiresAuth = true, bool retried = false}) async {
     try {
       final uri = await _buildUri(path, query);
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await _httpClient.get(uri, headers: headers).timeout(const Duration(seconds: 20));
-      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
-    } on SocketException {
-      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+      return await _sendWithRetry(
+        () => _httpClient.get(uri, headers: headers).timeout(const Duration(seconds: 20)),
+        requiresAuth: requiresAuth,
+        retried: retried,
+      );
     } catch (e) {
       if (e is ApiException && e.code == 'SESSION_REFRESHED') {
         return get(path, query: query, requiresAuth: requiresAuth, retried: true);
@@ -157,12 +176,13 @@ class ApiClient {
     try {
       final uri = await _buildUri(path);
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await _httpClient
-          .post(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
-          .timeout(const Duration(seconds: 25));
-      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
-    } on SocketException {
-      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+      return await _sendWithRetry(
+        () => _httpClient
+            .post(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+            .timeout(const Duration(seconds: 25)),
+        requiresAuth: requiresAuth,
+        retried: retried,
+      );
     } catch (e) {
       if (e is ApiException && e.code == 'SESSION_REFRESHED') {
         return post(path, body: body, requiresAuth: requiresAuth, retried: true);
@@ -175,12 +195,13 @@ class ApiClient {
     try {
       final uri = await _buildUri(path);
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await _httpClient
-          .patch(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
-          .timeout(const Duration(seconds: 25));
-      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
-    } on SocketException {
-      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+      return await _sendWithRetry(
+        () => _httpClient
+            .patch(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+            .timeout(const Duration(seconds: 25)),
+        requiresAuth: requiresAuth,
+        retried: retried,
+      );
     } catch (e) {
       if (e is ApiException && e.code == 'SESSION_REFRESHED') {
         return patch(path, body: body, requiresAuth: requiresAuth, retried: true);
@@ -193,12 +214,13 @@ class ApiClient {
     try {
       final uri = await _buildUri(path);
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await _httpClient
-          .delete(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
-          .timeout(const Duration(seconds: 20));
-      return await _handleResponse(response, retryOnAuth: requiresAuth && !retried, authed: requiresAuth);
-    } on SocketException {
-      throw ApiException(message: 'Cannot connect to backend server. Please check connection.');
+      return await _sendWithRetry(
+        () => _httpClient
+            .delete(uri, headers: headers, body: body != null ? jsonEncode(body) : null)
+            .timeout(const Duration(seconds: 20)),
+        requiresAuth: requiresAuth,
+        retried: retried,
+      );
     } catch (e) {
       if (e is ApiException && e.code == 'SESSION_REFRESHED') {
         return delete(path, body: body, requiresAuth: requiresAuth, retried: true);
@@ -211,7 +233,7 @@ class ApiClient {
   // Dedicated Service APIs
   // ---------------------------------------------------------------------------
 
-  // Health
+  // Health & Public Events
   Future<bool> checkHealth() async {
     try {
       final data = await get(ApiEndpoints.health, requiresAuth: false);
@@ -219,6 +241,17 @@ class ApiClient {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<List<RaceCategory>> getPublicEvents() async {
+    final data = await get(ApiEndpoints.publicEvents, requiresAuth: false);
+    if (data is! List) return RaceCategoryCatalog.current;
+    final list = data
+        .map((e) => RaceCategory.fromJson((e as Map).cast<String, dynamic>()))
+        .where((c) => c.isActive)
+        .toList();
+    RaceCategoryCatalog.update(list);
+    return list;
   }
 
   // Auth
@@ -392,6 +425,12 @@ class ApiClient {
     return ApiIncident.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<ApiVolunteer> reappealVolunteer() async {
+    final data = await post(ApiEndpoints.volunteerReappeal, body: {});
+    await getMe();
+    return ApiVolunteer.fromJson(data as Map<String, dynamic>);
+  }
+
   // Influencer
   Future<Map<String, dynamic>> registerInfluencer(InfluencerRegistrationDto dto) async {
     final data = await post(ApiEndpoints.influencerRegister, body: dto.toJson());
@@ -519,34 +558,6 @@ class ApiClient {
 
   Future<List<dynamic>> getMySupportTickets() async {
     final data = await get(ApiEndpoints.supportTicketsMe);
-    return (data as List<dynamic>?) ?? [];
-  }
-
-  // Admin / Staff (ORGANIZER & SUPER_ADMIN)
-  Future<Map<String, dynamic>> getAdminOverview() async {
-    final data = await get(ApiEndpoints.adminOverview);
-    return (data as Map?)?.cast<String, dynamic>() ?? {};
-  }
-
-  Future<Map<String, dynamic>> getAdminApplications() async {
-    final data = await get(ApiEndpoints.adminApplications);
-    return (data as Map?)?.cast<String, dynamic>() ?? {};
-  }
-
-  Future<Map<String, dynamic>> reviewAdminApplication({
-    required String type,
-    required String id,
-    required String decision,
-  }) async {
-    final data = await post(
-      ApiEndpoints.adminReviewApplication(type, id),
-      body: {'decision': decision},
-    );
-    return (data as Map?)?.cast<String, dynamic>() ?? {};
-  }
-
-  Future<List<dynamic>> getAdminIncidents() async {
-    final data = await get(ApiEndpoints.adminIncidents);
     return (data as List<dynamic>?) ?? [];
   }
 }

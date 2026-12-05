@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
+import '../../core/api/api_client.dart';
 import '../../core/utils/registration_guard.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/animated_reveal.dart';
@@ -69,8 +70,30 @@ const List<_CategoryOpsInfo> _kCategoryOps = [
   ),
 ];
 
-class RacesScreen extends StatelessWidget {
+class RacesScreen extends StatefulWidget {
   const RacesScreen({super.key});
+
+  @override
+  State<RacesScreen> createState() => _RacesScreenState();
+}
+
+class _RacesScreenState extends State<RacesScreen> {
+  List<RaceCategory> _categories = RaceCategoryCatalog.current;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    try {
+      final live = await ApiClient().getPublicEvents();
+      if (mounted && live.isNotEmpty) {
+        setState(() => _categories = live);
+      }
+    } catch (_) {}
+  }
 
   Future<void> _openRegistration(BuildContext context, String distance) async {
     await RegistrationGuard.openRunnerRegistration(context, initialDistance: distance);
@@ -83,7 +106,9 @@ class RacesScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Races & Course Guide'),
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        onRefresh: _loadEvents,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           // Venue & Expo Schedule Card
@@ -137,12 +162,19 @@ class RacesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          ...kRaceCategories.asMap().entries.map((entry) {
+          ..._categories.asMap().entries.map((entry) {
             final idx = entry.key;
             final cat = entry.value;
             final ops = _kCategoryOps.firstWhere(
               (o) => o.distance == cat.distance,
-              orElse: () => _kCategoryOps[1],
+              orElse: () => _CategoryOpsInfo(
+                distance: cat.distance,
+                startTime: cat.formattedStartTime,
+                cutoff: cat.formattedCutoff,
+                timed: cat.isTimed,
+                checkpoints: cat.isTimed ? ['5K', '10K', 'Finish'] : ['Finish Line Celebration'],
+                bibColor: cat.isTimed ? AppTheme.crimsonPrimary : const Color(0xFF7C3AED),
+              ),
             );
             return FadeSlideIn(
               index: idx + 1,
@@ -197,13 +229,15 @@ class RacesScreen extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _specPill(Icons.schedule_rounded, 'Start ${ops.startTime}'),
-                        _specPill(Icons.timer_outlined, 'Cut-off ${ops.cutoff}'),
+                        _specPill(Icons.schedule_rounded, 'Start ${cat.formattedStartTime}'),
+                        _specPill(Icons.timer_outlined, 'Cut-off ${cat.formattedCutoff}'),
                         _specPill(Icons.cake_outlined, 'Min Age ${cat.minAge}'),
                         _specPill(
-                          ops.timed ? Icons.sensors_rounded : Icons.celebration_rounded,
-                          ops.timed ? 'RFID Chip Timed' : 'Non-Timed Fun Run',
+                          cat.isTimed ? Icons.sensors_rounded : Icons.celebration_rounded,
+                          cat.isTimed ? 'RFID Chip Timed' : 'Non-Timed Fun Run',
                         ),
+                        if (cat.spotsLeft != null)
+                          _specPill(Icons.people_outline_rounded, '${cat.spotsLeft} spots left'),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -250,6 +284,7 @@ class RacesScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

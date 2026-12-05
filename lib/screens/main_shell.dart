@@ -9,7 +9,6 @@ import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/metric_badge.dart';
 import '../widgets/status_card.dart';
-import 'admin/admin_dashboard_screen.dart';
 import 'auth/login_screen.dart';
 import 'auth/signup_screen.dart';
 import 'explore/explore_screen.dart';
@@ -298,14 +297,6 @@ class _MyHubTabState extends State<_MyHubTab> {
               title: 'Creator & Media Hub',
               subtitle: 'Check media accreditation status, profile, and support',
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfluencerDashboardScreen())),
-            )
-          else if (RegistrationGuard.isStaffRole(user.role))
-            _hubActionTile(
-              icon: Icons.admin_panel_settings_rounded,
-              color: const Color(0xFF111827),
-              title: user.role == ApiRole.SUPER_ADMIN ? 'Super Admin Console' : 'Organizer Console',
-              subtitle: 'Review pending applications, platform KPIs, and incidents',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen())),
             )
           else if (isGroupOrPartnerRole(user.role))
             _hubActionTile(

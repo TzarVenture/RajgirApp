@@ -1,7 +1,8 @@
 /// Backend API Endpoints (target NestJS /api/v1)
 class ApiEndpoints {
-  // Health
+  // Health & Public Events
   static const String health = 'health';
+  static const String publicEvents = 'events';
 
   // Auth
   static const String authConfig = 'auth/config';
@@ -32,6 +33,7 @@ class ApiEndpoints {
   static const String volunteerStatus = 'volunteers/me/status';
   static const String volunteerChecklist = 'volunteers/me/checklist';
   static const String volunteerIncidents = 'volunteers/me/incidents';
+  static const String volunteerReappeal = 'volunteers/me/reappeal';
 
   // Influencers
   static const String influencerRegister = 'influencers/register';
@@ -61,10 +63,4 @@ class ApiEndpoints {
   // Support Tickets
   static const String supportTickets = 'support/tickets';
   static const String supportTicketsMe = 'support/tickets/me';
-
-  // Admin / Staff (ORGANIZER & SUPER_ADMIN)
-  static const String adminOverview = 'admin/overview';
-  static const String adminApplications = 'admin/applications';
-  static String adminReviewApplication(String type, String id) => 'admin/applications/$type/$id/review';
-  static const String adminIncidents = 'incidents';
 }

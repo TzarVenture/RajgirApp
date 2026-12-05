@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../models/user_model.dart';
-import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../../screens/group_partner/group_partner_registration_screen.dart';
@@ -18,9 +17,6 @@ import '../storage/session_storage.dart';
 /// registration flow, and routes already-registered users to their dashboard
 /// or displays the conflict dialog immediately.
 class RegistrationGuard {
-  static bool isStaffRole(ApiRole? role) =>
-      role == ApiRole.ORGANIZER || role == ApiRole.SUPER_ADMIN;
-
   static String roleLabel(ApiRole role) {
     switch (role) {
       case ApiRole.RUNNER:
@@ -41,10 +37,6 @@ class RegistrationGuard {
         return 'Vendor';
       case ApiRole.TOURISM_PARTNER:
         return 'Tourism Partner';
-      case ApiRole.ORGANIZER:
-        return 'Organizer';
-      case ApiRole.SUPER_ADMIN:
-        return 'Super Admin';
     }
   }
 
@@ -56,7 +48,6 @@ class RegistrationGuard {
     if (role == ApiRole.VOLUNTEER) return const VolunteerDashboardScreen();
     if (role == ApiRole.INFLUENCER) return const InfluencerDashboardScreen();
     if (isGroupOrPartnerRole(role)) return const GroupPartnerDashboardScreen();
-    if (isStaffRole(role)) return const AdminDashboardScreen();
     return null;
   }
 
@@ -137,6 +128,7 @@ class RegistrationGuard {
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => LoginScreen(
+            intendedRoleLabel: attemptedRoleLabel,
             onLoginSuccess: () {
               Navigator.of(context).pop();
               _openGuarded(

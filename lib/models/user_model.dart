@@ -9,8 +9,6 @@ enum ApiRole {
   SPONSOR,
   VENDOR,
   TOURISM_PARTNER,
-  ORGANIZER,
-  SUPER_ADMIN,
 }
 
 enum AccountStatus {

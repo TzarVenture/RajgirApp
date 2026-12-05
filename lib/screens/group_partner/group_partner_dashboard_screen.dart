@@ -538,7 +538,8 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
   final _dob = TextEditingController();
   final _emName = TextEditingController();
   final _emPhone = TextEditingController();
-  String _distance = kRaceCategories[2].distance;
+  List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  late String _distance = _categories.first.distance;
   String _gender = 'Male';
   String _blood = AppConstants.bloodGroups.first;
   String _tshirt = 'M';
@@ -548,6 +549,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
   @override
   void initState() {
     super.initState();
+    _loadLiveCategories();
     final r = widget.existingRunner;
     if (r != null) {
       _first.text = (r['firstName'] ?? '').toString();
@@ -559,7 +561,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
       _emName.text = (r['emergencyName'] ?? '').toString();
       _emPhone.text = (r['emergencyPhone'] ?? '').toString();
       final d = (r['distance'] ?? '').toString();
-      if (kRaceCategories.any((c) => c.distance == d)) _distance = d;
+      if (_categories.any((c) => c.distance == d)) _distance = d;
       final g = (r['gender'] ?? '').toString();
       if (const ['Male', 'Female', 'Other'].contains(g)) _gender = g;
       final b = (r['bloodGroup'] ?? '').toString();
@@ -567,6 +569,20 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
       final t = (r['tshirtSize'] ?? '').toString();
       if (AppConstants.tshirtSizes.contains(t)) _tshirt = t;
     }
+  }
+
+  Future<void> _loadLiveCategories() async {
+    try {
+      final live = await ApiClient().getPublicEvents();
+      if (mounted && live.isNotEmpty) {
+        setState(() {
+          _categories = live;
+          if (!_categories.any((c) => c.distance == _distance)) {
+            _distance = _categories.first.distance;
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -612,7 +628,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                 keyboardType: TextInputType.phone,
                 validator: (v) => _mobile(v, optional: true)),
             gap,
-            _drop('Race Category', _distance, kRaceCategories.map((c) => c.distance).toList(), (v) => _distance = v),
+            _drop('Race Category', _distance, _categories.map((c) => c.distance).toList(), (v) => _distance = v),
             gap,
             CustomTextField(
               controller: _dob,

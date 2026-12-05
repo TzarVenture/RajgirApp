@@ -8,7 +8,13 @@ import '../main_shell.dart';
 import 'login_screen.dart';
 
 class SignupScreen extends StatefulWidget {
-  const SignupScreen({super.key});
+  final VoidCallback? onSignupSuccess;
+  final String? intendedRoleLabel;
+  const SignupScreen({
+    super.key,
+    this.onSignupSuccess,
+    this.intendedRoleLabel,
+  });
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -123,13 +129,33 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
                 const SizedBox(height: 36),
                 CustomButton(
-                  text: 'Continue to Platform',
+                  text: _needsEmailVerification
+                      ? (widget.intendedRoleLabel != null
+                          ? 'Sign In for ${widget.intendedRoleLabel} Registration'
+                          : 'Sign In After Verifying')
+                      : (widget.intendedRoleLabel != null
+                          ? 'Continue to ${widget.intendedRoleLabel} Registration'
+                          : 'Continue to Platform'),
                   width: double.infinity,
                   onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const MainShellScreen()),
-                      (route) => false,
-                    );
+                    if (!_needsEmailVerification && widget.onSignupSuccess != null) {
+                      widget.onSignupSuccess!();
+                    } else if (_needsEmailVerification) {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (_) => LoginScreen(
+                            onLoginSuccess: widget.onSignupSuccess,
+                            intendedRoleLabel: widget.intendedRoleLabel,
+                            initialIdentifier: _emailController.text.trim(),
+                          ),
+                        ),
+                      );
+                    } else {
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const MainShellScreen()),
+                        (route) => false,
+                      );
+                    }
                   },
                 ),
               ],
@@ -183,6 +209,30 @@ class _SignupScreenState extends State<SignupScreen> {
                     height: 1.4,
                   ),
                 ),
+                if (widget.intendedRoleLabel != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warmHeritage,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.stupaGoldBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person_add_alt_1_rounded, size: 18, color: AppTheme.stupaGoldDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${widget.intendedRoleLabel} Sign-Up · Step 1: Create your account',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 22),
 
                 if (_errorMessage != null) ...[
@@ -324,7 +374,12 @@ class _SignupScreenState extends State<SignupScreen> {
                     GestureDetector(
                       onTap: () {
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => LoginScreen(
+                              onLoginSuccess: widget.onSignupSuccess,
+                              intendedRoleLabel: widget.intendedRoleLabel,
+                            ),
+                          ),
                         );
                       },
                       child: const Text(

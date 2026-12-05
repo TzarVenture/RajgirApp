@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/storage/session_storage.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../main_shell.dart';
@@ -10,7 +12,14 @@ import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
-  const LoginScreen({super.key, this.onLoginSuccess});
+  final String? intendedRoleLabel;
+  final String? initialIdentifier;
+  const LoginScreen({
+    super.key,
+    this.onLoginSuccess,
+    this.intendedRoleLabel,
+    this.initialIdentifier,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -25,6 +34,33 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   String? _unverifiedEmail;
+  String _apiBaseUrl = AppConstants.defaultApiUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialIdentifier != null && widget.initialIdentifier!.isNotEmpty) {
+      _identifierController.text = widget.initialIdentifier!;
+    }
+    _loadApiBaseUrl();
+  }
+
+  Future<void> _loadApiBaseUrl() async {
+    final url = await SessionStorage.getApiBaseUrl();
+    if (mounted) {
+      setState(() => _apiBaseUrl = url);
+    }
+  }
+
+  Future<void> _resetToProductionServer() async {
+    await SessionStorage.setApiBaseUrl(AppConstants.defaultApiUrl);
+    if (mounted) {
+      setState(() {
+        _apiBaseUrl = AppConstants.defaultApiUrl;
+        _errorMessage = null;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -81,9 +117,9 @@ class _LoginScreenState extends State<LoginScreen> {
           _unverifiedEmail = e.data?['email'] as String? ?? (id.contains('@') ? id : null);
         }
       });
-    } catch (_) {
+    } catch (e) {
       setState(() {
-        _errorMessage = 'Unable to connect to server. Please try again.';
+        _errorMessage = 'Login error: $e';
       });
     } finally {
       if (mounted) {
@@ -144,6 +180,30 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: 1.4,
                   ),
                 ),
+                if (widget.intendedRoleLabel != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warmHeritage,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.stupaGoldBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.flag_outlined, size: 18, color: AppTheme.stupaGoldDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sign in to continue to ${widget.intendedRoleLabel} Registration',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
 
                 if (_errorMessage != null) ...[
@@ -220,9 +280,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (val == null || val.isEmpty) {
                       return 'Please enter your password';
                     }
-                    if (val.length < 8) {
-                      return 'Password must be at least 8 characters';
-                    }
                     return null;
                   },
                 ),
@@ -254,6 +311,42 @@ class _LoginScreenState extends State<LoginScreen> {
                   isLoading: _isLoading,
                   width: double.infinity,
                 ),
+                if (_apiBaseUrl != AppConstants.defaultApiUrl) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.stupaGoldLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.warningOrange.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Custom server active: $_apiBaseUrl',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.obsidianHeadings,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: _resetToProductionServer,
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('Use Production Server'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
 
                 Row(
@@ -266,7 +359,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     GestureDetector(
                       onTap: () {
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const SignupScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => SignupScreen(
+                              onSignupSuccess: widget.onLoginSuccess,
+                              intendedRoleLabel: widget.intendedRoleLabel,
+                            ),
+                          ),
                         );
                       },
                       child: const Text(

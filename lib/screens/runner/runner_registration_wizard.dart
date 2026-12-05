@@ -28,6 +28,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
 
   // Step 1: Distance & Category
   late String _selectedDistance;
+  List<RaceCategory> _categories = RaceCategoryCatalog.current;
 
   // Step 2: Personal Details
   final _firstNameController = TextEditingController();
@@ -62,8 +63,26 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   @override
   void initState() {
     super.initState();
-    _selectedDistance = widget.initialDistance ?? '21.1 KM';
+    final initial = widget.initialDistance;
+    _selectedDistance = (initial != null && _categories.any((c) => c.distance == initial))
+        ? initial
+        : _categories.first.distance;
     _prefillFromUser();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    try {
+      final live = await ApiClient().getPublicEvents();
+      if (mounted && live.isNotEmpty) {
+        setState(() {
+          _categories = live;
+          if (!_categories.any((c) => c.distance == _selectedDistance)) {
+            _selectedDistance = _categories.first.distance;
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _prefillFromUser() async {
@@ -119,6 +138,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
 
   PriceQuote get _quote => PriceQuote.calculate(
         _selectedDistance,
+        categories: _categories,
         selectedAddonIds: _selectedAddonIds,
         couponCode: _appliedCoupon,
       );
@@ -401,7 +421,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
         ),
         const SizedBox(height: 16),
-        ...kRaceCategories.map((cat) {
+        ..._categories.map((cat) {
           final isSelected = _selectedDistance == cat.distance;
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
