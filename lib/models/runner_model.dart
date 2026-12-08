@@ -13,6 +13,9 @@ class RaceCategory {
   final bool isTimed;
   final bool isActive;
   final int? spotsLeft;
+  final DateTime? registrationOpensAt;
+  final DateTime? registrationClosesAt;
+  final String registrationState; // 'OPEN' | 'NOT_YET_OPEN' | 'CLOSED'
 
   const RaceCategory({
     this.id,
@@ -27,11 +30,16 @@ class RaceCategory {
     this.isTimed = true,
     this.isActive = true,
     this.spotsLeft,
+    this.registrationOpensAt,
+    this.registrationClosesAt,
+    this.registrationState = 'OPEN',
   });
 
   factory RaceCategory.fromJson(Map<String, dynamic> json) {
     final distance = json['distance'] as String? ?? '';
     final isTimed = json['isTimed'] as bool? ?? true;
+    final opensRaw = json['registrationOpensAt'] as String?;
+    final closesRaw = json['registrationClosesAt'] as String?;
     return RaceCategory(
       id: json['id'] as String?,
       distance: distance,
@@ -48,8 +56,14 @@ class RaceCategory {
       isTimed: isTimed,
       isActive: json['isActive'] as bool? ?? true,
       spotsLeft: (json['spotsLeft'] as num?)?.toInt(),
+      registrationOpensAt: opensRaw != null ? DateTime.tryParse(opensRaw) : null,
+      registrationClosesAt: closesRaw != null ? DateTime.tryParse(closesRaw) : null,
+      registrationState: json['registrationState'] as String? ?? 'OPEN',
     );
   }
+
+  bool get isSoldOut => spotsLeft != null && spotsLeft! <= 0;
+  bool get isOpenForRegistration => isActive && registrationState == 'OPEN' && !isSoldOut;
 
   String get formattedCutoff {
     if (cutoffMinutes < 60) return '${cutoffMinutes}m';
@@ -444,4 +458,89 @@ class RunnerRegistration {
       result: json['result'] != null ? RaceResult.fromJson(json['result'] as Map<String, dynamic>) : null,
     );
   }
+}
+
+/// Saved runner details when the user registered with "Choose my race later" (`raceLater: true`).
+class RunnerDraft {
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String phone;
+  final String dateOfBirth;
+  final String gender;
+  final String bibName;
+  final String bloodGroup;
+  final String tshirtSize;
+  final String emergencyName;
+  final String emergencyRelation;
+  final String emergencyPhone;
+  final String? medicalNotes;
+  final String city;
+  final String state;
+  final String pincode;
+  final String? country;
+  final String? runningClub;
+  final String createdAt;
+
+  const RunnerDraft({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.phone,
+    required this.dateOfBirth,
+    required this.gender,
+    required this.bibName,
+    required this.bloodGroup,
+    required this.tshirtSize,
+    required this.emergencyName,
+    required this.emergencyRelation,
+    required this.emergencyPhone,
+    this.medicalNotes,
+    required this.city,
+    required this.state,
+    required this.pincode,
+    this.country,
+    this.runningClub,
+    required this.createdAt,
+  });
+
+  String get fullName => '$firstName $lastName'.trim();
+
+  factory RunnerDraft.fromJson(Map<String, dynamic> json) {
+    return RunnerDraft(
+      id: json['id'] as String? ?? '',
+      firstName: json['firstName'] as String? ?? '',
+      lastName: json['lastName'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      dateOfBirth: json['dateOfBirth'] as String? ?? '',
+      gender: json['gender'] as String? ?? '',
+      bibName: json['bibName'] as String? ?? '',
+      bloodGroup: json['bloodGroup'] as String? ?? '',
+      tshirtSize: json['tshirtSize'] as String? ?? '',
+      emergencyName: json['emergencyName'] as String? ?? '',
+      emergencyRelation: json['emergencyRelation'] as String? ?? '',
+      emergencyPhone: json['emergencyPhone'] as String? ?? '',
+      medicalNotes: json['medicalNotes'] as String?,
+      city: json['city'] as String? ?? '',
+      state: json['state'] as String? ?? '',
+      pincode: json['pincode'] as String? ?? '',
+      country: json['country'] as String?,
+      runningClub: json['runningClub'] as String?,
+      createdAt: json['createdAt'] as String? ?? '',
+    );
+  }
+}
+
+/// Unified state for the Runner Hub: either a full [registration] or a [draft] awaiting race selection.
+class RunnerPortalState {
+  final RunnerRegistration? registration;
+  final RunnerDraft? draft;
+
+  const RunnerPortalState({this.registration, this.draft});
+
+  bool get hasRegistration => registration != null;
+  bool get isAwaitingRace => registration == null && draft != null;
 }

@@ -11,6 +11,7 @@ import '../widgets/metric_badge.dart';
 import '../widgets/status_card.dart';
 import 'auth/login_screen.dart';
 import 'auth/signup_screen.dart';
+import 'chat/chat_list_screen.dart';
 import 'explore/explore_screen.dart';
 import 'group_partner/group_partner_dashboard_screen.dart';
 import 'home/home_screen.dart';
@@ -339,6 +340,14 @@ class _MyHubTabState extends State<_MyHubTab> {
           ],
 
           const SizedBox(height: 12),
+          if (user.role != null)
+            _hubActionTile(
+              icon: Icons.chat_bubble_outline_rounded,
+              color: const Color(0xFF0284C7),
+              title: 'Community & Direct Chat',
+              subtitle: 'Message participants, check announcements, and chat 1-to-1',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatListScreen())),
+            ),
           _hubActionTile(
             icon: Icons.support_agent_rounded,
             color: AppTheme.successGreen,

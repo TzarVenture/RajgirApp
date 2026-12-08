@@ -9,6 +9,7 @@ import '../../models/user_model.dart';
 import '../../models/runner_model.dart';
 import '../../models/volunteer_model.dart';
 import '../../models/registration_models.dart';
+import '../../models/chat_models.dart';
 import '../../providers/auth_provider.dart';
 
 /// Centralized API Client targeting the NestJS backend
@@ -350,6 +351,25 @@ class ApiClient {
     return data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> chooseRace({
+    required String categoryDistance,
+    List<String>? selectedAddons,
+    String? couponCode,
+    String? estimatedFinishTime,
+  }) async {
+    final data = await post(
+      ApiEndpoints.runnerChooseRace,
+      body: {
+        'categoryDistance': categoryDistance,
+        if (selectedAddons != null && selectedAddons.isNotEmpty) 'selectedAddons': selectedAddons,
+        if (couponCode != null && couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim(),
+        if (estimatedFinishTime != null && estimatedFinishTime.trim().isNotEmpty)
+          'estimatedFinishTime': estimatedFinishTime.trim(),
+      },
+    );
+    return data as Map<String, dynamic>;
+  }
+
   Future<RunnerRegistration?> getRunnerMe() async {
     try {
       final data = await get(ApiEndpoints.runnerMe);
@@ -361,14 +381,46 @@ class ApiClient {
     }
   }
 
+  /// Loads either the runner's full [RunnerRegistration] or their [RunnerDraft] when
+  /// `GET /runners/me` responds with `404` (`RACE_NOT_CHOSEN`).
+  Future<RunnerPortalState> getRunnerPortalState() async {
+    try {
+      final data = await get(ApiEndpoints.runnerMe);
+      if (data == null) return const RunnerPortalState();
+      return RunnerPortalState(
+        registration: RunnerRegistration.fromJson(data as Map<String, dynamic>),
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 && e.code == 'RACE_NOT_CHOSEN') {
+        final regMe = await getMyRegistration();
+        if (regMe.profile != null) {
+          return RunnerPortalState(draft: RunnerDraft.fromJson(regMe.profile!));
+        }
+        return const RunnerPortalState();
+      }
+      if (e.statusCode == 404) return const RunnerPortalState();
+      rethrow;
+    }
+  }
+
   Future<RunnerRegistration> updateRunnerMedical(Map<String, dynamic> medicalData) async {
     final data = await patch(ApiEndpoints.runnerUpdateMedical, body: medicalData);
     return RunnerRegistration.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<RunnerDraft> updateRunnerDraftMedical(Map<String, dynamic> medicalData) async {
+    final data = await patch(ApiEndpoints.runnerUpdateMedical, body: medicalData);
+    return RunnerDraft.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<RunnerRegistration> updateRunnerProfile(Map<String, dynamic> profileData) async {
     final data = await patch(ApiEndpoints.runnerUpdateProfile, body: profileData);
     return RunnerRegistration.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<RunnerDraft> updateRunnerDraftProfile(Map<String, dynamic> profileData) async {
+    final data = await patch(ApiEndpoints.runnerUpdateProfile, body: profileData);
+    return RunnerDraft.fromJson(data as Map<String, dynamic>);
   }
 
   // Volunteer
@@ -559,5 +611,90 @@ class ApiClient {
   Future<List<dynamic>> getMySupportTickets() async {
     final data = await get(ApiEndpoints.supportTicketsMe);
     return (data as List<dynamic>?) ?? [];
+  }
+
+  // Live Chat
+  Future<String> getChatTicket() async {
+    final data = await post(ApiEndpoints.chatTicket, body: {});
+    return (data as Map<String, dynamic>)['ticket'] as String;
+  }
+
+  Future<({List<ChatChannel> channels, List<ChatChannel> directs})> getChatChannels() async {
+    final data = await get(ApiEndpoints.chatChannels) as Map<String, dynamic>;
+    final channels = (data['channels'] as List<dynamic>? ?? [])
+        .map((e) => ChatChannel.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final directs = (data['directs'] as List<dynamic>? ?? [])
+        .map((e) => ChatChannel.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return (channels: channels, directs: directs);
+  }
+
+  Future<({List<ChatMessage> messages, bool hasMore})> getChatMessages(
+    String channelId, {
+    String? before,
+  }) async {
+    final data = await get(
+      ApiEndpoints.chatChannelMessages(channelId),
+      query: before != null ? {'before': before} : null,
+    ) as Map<String, dynamic>;
+    final messages = (data['messages'] as List<dynamic>? ?? [])
+        .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final hasMore = data['hasMore'] as bool? ?? false;
+    return (messages: messages, hasMore: hasMore);
+  }
+
+  Future<void> markChatRead(String channelId) async {
+    await post(ApiEndpoints.chatRead, body: {'channelId': channelId});
+  }
+
+  Future<int> getChatUnread() async {
+    final data = await get(ApiEndpoints.chatUnread) as Map<String, dynamic>;
+    return (data['unread'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<void> clearDirectChat(String channelId) async {
+    await post(ApiEndpoints.chatClearChannel(channelId), body: {});
+  }
+
+  Future<String> reportDirectChat(
+    String channelId, {
+    required String reason,
+    String? description,
+  }) async {
+    final data = await post(
+      ApiEndpoints.chatReportChannel(channelId),
+      body: {
+        'reason': reason,
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      },
+    ) as Map<String, dynamic>;
+    return data['id'] as String? ?? '';
+  }
+
+  Future<String> openDirectChat(String userId) async {
+    final data = await post(ApiEndpoints.chatDirect, body: {'userId': userId}) as Map<String, dynamic>;
+    return data['channelId'] as String;
+  }
+
+  Future<List<ChatPerson>> searchChatPeople(String query) async {
+    final q = query.trim();
+    if (q.length < 2) return [];
+    final data = await get(ApiEndpoints.chatPeople, query: {'q': q});
+    if (data is! List) return [];
+    return data.map((e) => ChatPerson.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> blockChatUser(String userId) async {
+    await post(ApiEndpoints.chatBlocks, body: {'userId': userId});
+  }
+
+  Future<void> unblockChatUser(String userId) async {
+    await delete(ApiEndpoints.chatUnblock(userId));
+  }
+
+  Future<void> deleteChatMessage(String messageId) async {
+    await delete(ApiEndpoints.chatDeleteMessage(messageId));
   }
 }

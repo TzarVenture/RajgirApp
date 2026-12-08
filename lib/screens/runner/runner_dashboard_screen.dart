@@ -7,7 +7,9 @@ import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/status_card.dart';
+import '../chat/chat_list_screen.dart';
 import '../support/support_tickets_screen.dart';
+import 'choose_race_screen.dart';
 import 'digital_bib_screen.dart';
 import 'runner_invoice_screen.dart';
 import 'runner_medical_screen.dart';
@@ -26,6 +28,7 @@ class RunnerDashboardScreen extends StatefulWidget {
 
 class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   RunnerRegistration? _registration;
+  RunnerDraft? _draft;
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -42,9 +45,12 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     });
 
     try {
-      final reg = await ApiClient().getRunnerMe();
+      final state = await ApiClient().getRunnerPortalState();
       if (mounted) {
-        setState(() => _registration = reg);
+        setState(() {
+          _registration = state.registration;
+          _draft = state.draft;
+        });
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
@@ -63,6 +69,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         title: const Text('Runner Hub'),
         actions: [
           IconButton(
+            tooltip: 'Community & Direct Chat',
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatListScreen())),
+          ),
+          IconButton(
             tooltip: 'Quick Helpdesk',
             icon: const Icon(Icons.support_agent_rounded),
             onPressed: _openSupport,
@@ -74,7 +85,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           ),
         ],
       ),
-      floatingActionButton: _registration == null
+      floatingActionButton: (_registration == null && _draft == null)
           ? null
           : FloatingActionButton.extended(
               onPressed: _openSupport,
@@ -85,13 +96,19 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
-          : _registration == null
-              ? _buildNotRegisteredView()
-              : RefreshIndicator(
+          : _registration != null
+              ? RefreshIndicator(
                   color: AppTheme.crimsonPrimary,
                   onRefresh: _fetchRunnerProfile,
                   child: _buildOverviewHub(_registration!),
-                ),
+                )
+              : _draft != null
+                  ? RefreshIndicator(
+                      color: AppTheme.crimsonPrimary,
+                      onRefresh: _fetchRunnerProfile,
+                      child: _buildDraftAwaitingRaceView(_draft!),
+                    )
+                  : _buildNotRegisteredView(),
     );
   }
 
@@ -110,6 +127,102 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     } else {
       _fetchRunnerProfile();
     }
+  }
+
+  Widget _buildDraftAwaitingRaceView(RunnerDraft draft) {
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StatusCard(
+            backgroundColor: AppTheme.crimsonSoft,
+            border: Border.all(color: AppTheme.crimsonBorder),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.crimsonPrimary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.flag_rounded, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Choose Your Race Category',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Your athlete details are saved. Pick a race distance and complete payment to lock in your bib.',
+                            style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                CustomButton(
+                  text: 'Choose Race & Pay',
+                  width: double.infinity,
+                  onPressed: () => _openAndRefresh(ChooseRaceScreen(draft: draft)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          StatusCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Saved Athlete Details',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                ),
+                const SizedBox(height: 12),
+                _draftRow('Name', draft.fullName),
+                _draftRow('Bib Name', draft.bibName),
+                _draftRow('Email', draft.email),
+                _draftRow('Phone', draft.phone),
+                _draftRow('Blood Group', draft.bloodGroup),
+                _draftRow('T-Shirt Size', draft.tshirtSize),
+                _draftRow('Location', '${draft.city}, ${draft.state}'),
+                _draftRow('Emergency', '${draft.emergencyName} (${draft.emergencyPhone})'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _draftRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted)),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildNotRegisteredView() {

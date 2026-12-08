@@ -21,6 +21,7 @@ class ApiEndpoints {
   // Runners
   static const String runnerRegister = 'runners/register';
   static const String runnerMe = 'runners/me';
+  static const String runnerChooseRace = 'runners/me/race';
   static const String runnerUpdateMedical = 'runners/me/medical';
   static const String runnerUpdateProfile = 'runners/me/profile';
   static String runnerDetails(String regNumber) => 'runners/$regNumber';
@@ -63,4 +64,18 @@ class ApiEndpoints {
   // Support Tickets
   static const String supportTickets = 'support/tickets';
   static const String supportTicketsMe = 'support/tickets/me';
+
+  // Live Chat
+  static const String chatTicket = 'chat/ticket';
+  static const String chatChannels = 'chat/channels';
+  static String chatChannelMessages(String channelId) => 'chat/channels/$channelId/messages';
+  static const String chatRead = 'chat/read';
+  static const String chatUnread = 'chat/unread';
+  static String chatClearChannel(String channelId) => 'chat/channels/$channelId/clear';
+  static String chatReportChannel(String channelId) => 'chat/channels/$channelId/report';
+  static const String chatDirect = 'chat/direct';
+  static const String chatPeople = 'chat/people';
+  static const String chatBlocks = 'chat/blocks';
+  static String chatUnblock(String userId) => 'chat/blocks/$userId';
+  static String chatDeleteMessage(String messageId) => 'chat/messages/$messageId';
 }

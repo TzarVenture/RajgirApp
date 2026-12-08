@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -28,6 +29,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
 
   // Step 1: Distance & Category
   late String _selectedDistance;
+  bool _raceLater = false;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
 
   // Step 2: Personal Details
@@ -64,9 +66,15 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   void initState() {
     super.initState();
     final initial = widget.initialDistance;
-    _selectedDistance = (initial != null && _categories.any((c) => c.distance == initial))
-        ? initial
-        : _categories.first.distance;
+    final openCats = _categories.where((c) => c.isOpenForRegistration).toList();
+    if (initial != null && openCats.any((c) => c.distance == initial)) {
+      _selectedDistance = initial;
+    } else if (openCats.isNotEmpty) {
+      _selectedDistance = openCats.first.distance;
+    } else {
+      _selectedDistance = _categories.first.distance;
+      _raceLater = true;
+    }
     _prefillFromUser();
     _loadEvents();
   }
@@ -77,8 +85,14 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       if (mounted && live.isNotEmpty) {
         setState(() {
           _categories = live;
-          if (!_categories.any((c) => c.distance == _selectedDistance)) {
-            _selectedDistance = _categories.first.distance;
+          final currentIsOpen = _categories.any((c) => c.distance == _selectedDistance && c.isOpenForRegistration);
+          if (!currentIsOpen) {
+            final openCats = _categories.where((c) => c.isOpenForRegistration).toList();
+            if (openCats.isNotEmpty) {
+              _selectedDistance = openCats.first.distance;
+            } else {
+              _raceLater = true;
+            }
           }
         });
       }
@@ -161,6 +175,13 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   bool _validateCurrentStep() {
     setState(() => _errorMessage = null);
     if (_currentStep == 0) {
+      if (!_raceLater) {
+        final selected = _categories.where((c) => c.distance == _selectedDistance).firstOrNull;
+        if (selected != null && !selected.isOpenForRegistration) {
+          setState(() => _errorMessage = 'This race category is not open for registration right now. Pick another or choose your race later.');
+          return false;
+        }
+      }
       return true;
     } else if (_currentStep == 1) {
       if (_dobController.text.trim().isEmpty) {
@@ -207,9 +228,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     });
 
     try {
-      final payload = {
+      final payload = <String, dynamic>{
         // Name, email and mobile are taken from the signed-in account by the backend.
-        'categoryDistance': _selectedDistance,
+        if (_raceLater) 'raceLater': true else 'categoryDistance': _selectedDistance,
         'dateOfBirth': _dobController.text.trim(),
         'gender': _selectedGender,
         'bibName': _bibNameController.text.trim().toUpperCase(),
@@ -226,19 +247,20 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         'country': 'India',
         if (_runningClubController.text.trim().isNotEmpty)
           'runningClub': _runningClubController.text.trim(),
-        if (_estimatedFinishTimeController.text.trim().isNotEmpty)
+        if (!_raceLater && _estimatedFinishTimeController.text.trim().isNotEmpty)
           'estimatedFinishTime': _estimatedFinishTimeController.text.trim(),
-        'selectedAddons': _selectedAddonIds,
-        if (_appliedCoupon != null) 'couponCode': _appliedCoupon,
+        if (!_raceLater) 'selectedAddons': _selectedAddonIds,
+        if (!_raceLater && _appliedCoupon != null) 'couponCode': _appliedCoupon,
         'waiverAgreed': true,
       };
 
       final res = await ApiClient().registerRunner(payload);
+      final isRaceLater = res['raceLater'] as bool? ?? _raceLater;
       final paymentStatus = res['paymentStatus'] as String? ?? 'PENDING';
 
       if (!mounted) return;
 
-      if (paymentStatus != 'CONFIRMED') {
+      if (!isRaceLater && paymentStatus != 'CONFIRMED') {
         final fullReg = await ApiClient().getRunnerMe();
         if (!mounted) return;
         if (fullReg != null) {
@@ -373,7 +395,11 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         variant: ButtonVariant.outline,
                         onPressed: () {
                           setState(() {
-                            _currentStep--;
+                            if (_raceLater && _currentStep == 4) {
+                              _currentStep = 2;
+                            } else {
+                              _currentStep--;
+                            }
                             _errorMessage = null;
                           });
                         },
@@ -384,12 +410,20 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   Expanded(
                     flex: 2,
                     child: CustomButton(
-                      text: _currentStep == 4 ? 'Confirm & Register (₹${_quote.net})' : 'Continue',
+                      text: _currentStep == 4
+                          ? (_raceLater ? 'Save Details & Continue' : 'Confirm & Register (₹${_quote.net})')
+                          : 'Continue',
                       isLoading: _isLoading,
                       onPressed: () {
                         if (_validateCurrentStep()) {
                           if (_currentStep < 4) {
-                            setState(() => _currentStep++);
+                            setState(() {
+                              if (_raceLater && _currentStep == 2) {
+                                _currentStep = 4;
+                              } else {
+                                _currentStep++;
+                              }
+                            });
                           } else {
                             _submitRegistration();
                           }
@@ -422,69 +456,149 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         ),
         const SizedBox(height: 16),
         ..._categories.map((cat) {
-          final isSelected = _selectedDistance == cat.distance;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: StatusCard(
-              onTap: () => setState(() => _selectedDistance = cat.distance),
-              backgroundColor: isSelected ? AppTheme.crimsonSoft : AppTheme.surfaceElevated,
-              border: Border.all(
-                color: isSelected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
-                width: isSelected ? 1.8 : 1.0,
-              ),
-              child: Row(
-                children: [
-                  Radio<String>(
-                    value: cat.distance,
-                    groupValue: _selectedDistance,
-                    activeColor: AppTheme.crimsonPrimary,
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedDistance = val);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          cat.title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? AppTheme.crimsonPrimary : AppTheme.obsidianHeadings,
-                          ),
-                        ),
-                        Text(
-                          cat.description,
-                          style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Text(
-                              '₹${cat.fee}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.obsidianHeadings,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            MetricBadge(
-                              label: 'Min Age: ${cat.minAge}',
-                              variant: BadgeVariant.neutral,
-                            ),
-                          ],
-                        ),
-                      ],
+          final isOpen = cat.isOpenForRegistration;
+          final isSelected = !_raceLater && _selectedDistance == cat.distance;
+          String? statusNote;
+          if (cat.registrationState == 'NOT_YET_OPEN') {
+            statusNote = cat.registrationOpensAt != null
+                ? 'Opens ${DateFormat('d MMM, h:mm a').format(cat.registrationOpensAt!.toLocal())}'
+                : 'Opens Soon';
+          } else if (cat.registrationState == 'CLOSED') {
+            statusNote = 'Closed';
+          } else if (cat.isSoldOut) {
+            statusNote = 'Sold Out';
+          }
+          return Opacity(
+            opacity: isOpen ? 1.0 : 0.55,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: StatusCard(
+                onTap: isOpen
+                    ? () => setState(() {
+                          _raceLater = false;
+                          _selectedDistance = cat.distance;
+                        })
+                    : null,
+                backgroundColor: isSelected ? AppTheme.crimsonSoft : AppTheme.surfaceElevated,
+                border: Border.all(
+                  color: isSelected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                  width: isSelected ? 1.8 : 1.0,
+                ),
+                child: Row(
+                  children: [
+                    Radio<String>(
+                      value: cat.distance,
+                      groupValue: _raceLater ? null : _selectedDistance,
+                      activeColor: AppTheme.crimsonPrimary,
+                      onChanged: isOpen
+                          ? (val) {
+                              if (val != null) {
+                                setState(() {
+                                  _raceLater = false;
+                                  _selectedDistance = val;
+                                });
+                              }
+                            }
+                          : null,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            cat.title,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: isSelected ? AppTheme.crimsonPrimary : AppTheme.obsidianHeadings,
+                            ),
+                          ),
+                          Text(
+                            cat.description,
+                            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '₹${cat.fee}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppTheme.obsidianHeadings,
+                                ),
+                              ),
+                              MetricBadge(
+                                label: 'Min Age: ${cat.minAge}',
+                                variant: BadgeVariant.neutral,
+                              ),
+                              if (statusNote != null)
+                                MetricBadge(
+                                  label: statusNote,
+                                  variant: BadgeVariant.warning,
+                                )
+                              else if (cat.spotsLeft != null)
+                                MetricBadge(
+                                  label: '${cat.spotsLeft} left',
+                                  variant: BadgeVariant.success,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         }),
+        const SizedBox(height: 4),
+        StatusCard(
+          onTap: () => setState(() => _raceLater = true),
+          backgroundColor: _raceLater ? AppTheme.crimsonSoft : AppTheme.surfaceElevated,
+          border: Border.all(
+            color: _raceLater ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+            width: _raceLater ? 1.8 : 1.0,
+          ),
+          child: Row(
+            children: [
+              Radio<bool>(
+                value: true,
+                groupValue: _raceLater,
+                activeColor: AppTheme.crimsonPrimary,
+                onChanged: (val) {
+                  if (val == true) setState(() => _raceLater = true);
+                },
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Choose my race later',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _raceLater ? AppTheme.crimsonPrimary : AppTheme.obsidianHeadings,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Save your personal & medical details now. Pick your distance and pay later from your Runner Hub.',
+                      style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -870,23 +984,28 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         StatusCard(
           child: Column(
             children: [
-              _buildReviewRow('Category', quote.category.title),
-              _buildReviewRow('Distance', quote.category.distance),
+              _buildReviewRow('Category', _raceLater ? 'Choose later from Runner Hub' : quote.category.title),
+              _buildReviewRow('Distance', _raceLater ? 'Pending selection' : quote.category.distance),
               _buildReviewRow('Athlete', '${_firstNameController.text} ${_lastNameController.text}'),
               _buildReviewRow('Bib Name', _bibNameController.text.toUpperCase()),
               _buildReviewRow('Blood Group', _selectedBloodGroup),
               _buildReviewRow('T-Shirt Size', _selectedTshirtSize),
               _buildReviewRow('City', '${_cityController.text}, ${_stateController.text}'),
               const Divider(height: 24),
-              _buildReviewRow('Base Registration Fee', '₹${quote.category.fee}'),
-              if (quote.addons.isNotEmpty)
-                ...quote.addons.map((a) => _buildReviewRow('+ ${a.title}', '₹${a.price}')),
-              if (quote.discount > 0)
-                _buildReviewRow('Coupon Discount (${quote.coupon})', '-₹${quote.discount}',
-                    valueColor: AppTheme.successGreen),
-              const Divider(height: 24),
-              _buildReviewRow('Total Amount', '₹${quote.net}',
-                  isBold: true, valueColor: AppTheme.crimsonPrimary),
+              if (_raceLater)
+                _buildReviewRow('Total Due Now', '₹0 (pay when you pick your race)',
+                    isBold: true, valueColor: AppTheme.successGreen)
+              else ...[
+                _buildReviewRow('Base Registration Fee', '₹${quote.category.fee}'),
+                if (quote.addons.isNotEmpty)
+                  ...quote.addons.map((a) => _buildReviewRow('+ ${a.title}', '₹${a.price}')),
+                if (quote.discount > 0)
+                  _buildReviewRow('Coupon Discount (${quote.coupon})', '-₹${quote.discount}',
+                      valueColor: AppTheme.successGreen),
+                const Divider(height: 24),
+                _buildReviewRow('Total Amount', '₹${quote.net}',
+                    isBold: true, valueColor: AppTheme.crimsonPrimary),
+              ],
             ],
           ),
         ),
