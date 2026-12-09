@@ -7,6 +7,7 @@ class ApiEndpoints {
   // Auth
   static const String authConfig = 'auth/config';
   static const String authSignup = 'auth/signup';
+  static const String authCheckAvailability = 'auth/check-availability';
   static const String authLogin = 'auth/login';
   static const String authRefresh = 'auth/refresh';
   static const String authLogout = 'auth/logout';

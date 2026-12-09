@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/chat/chat_socket_service.dart';
@@ -94,6 +95,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
     _loadChannels(silent: true);
   }
 
+  void _openBlockedSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.baseCanvas,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _BlockedUsersSheet(
+        onChanged: () => _loadChannels(silent: true),
+      ),
+    );
+  }
+
   void _openNewDirectSheet() {
     showModalBottomSheet(
       context: context,
@@ -144,6 +158,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
       appBar: AppBar(
         title: const Text('Community & Direct Chat'),
         actions: [
+          IconButton(
+            tooltip: 'Blocked Users',
+            icon: const Icon(Icons.block_rounded),
+            onPressed: _openBlockedSheet,
+          ),
           IconButton(
             tooltip: 'New Direct Message',
             icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -221,9 +240,24 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
+  String _formatPreviewTime(DateTime dt) {
+    final local = dt.toLocal();
+    final now = DateTime.now();
+    if (local.year == now.year && local.month == now.month && local.day == now.day) {
+      return DateFormat('h:mm a').format(local);
+    }
+    return DateFormat('d MMM').format(local);
+  }
+
   Widget _buildChannelTile(ChatChannel channel) {
     final peerId = channel.peer?.id;
     final online = peerId != null && _onlineUsers.contains(peerId);
+    final last = channel.lastMessage;
+    String? previewText;
+    if (last != null) {
+      final msgText = last.body ?? 'Message removed';
+      previewText = last.mine ? 'You: $msgText' : msgText;
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -265,11 +299,36 @@ class _ChatListScreenState extends State<ChatListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    channel.name,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          channel.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        ),
+                      ),
+                      if (last != null)
+                        Text(
+                          _formatPreviewTime(last.at),
+                          style: const TextStyle(fontSize: 10.5, color: AppTheme.coolGrey, fontWeight: FontWeight.w600),
+                        ),
+                    ],
                   ),
-                  if (channel.description != null && channel.description!.isNotEmpty)
+                  if (previewText != null)
+                    Text(
+                      previewText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: last?.body == null ? FontStyle.italic : FontStyle.normal,
+                        color: channel.unread > 0 ? AppTheme.obsidianHeadings : AppTheme.slateMuted,
+                        fontWeight: channel.unread > 0 ? FontWeight.w700 : FontWeight.w400,
+                      ),
+                    )
+                  else if (channel.description != null && channel.description!.isNotEmpty)
                     Text(
                       channel.description!,
                       maxLines: 1,
@@ -278,12 +337,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     )
                   else if (channel.isDirect)
                     Text(
-                      online ? 'Online' : 'Direct message',
+                      online ? 'Online' : 'No messages yet',
                       style: TextStyle(fontSize: 12, color: online ? AppTheme.successGreen : AppTheme.slateMuted),
                     ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             if (channel.unread > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -392,6 +452,96 @@ class _PeopleSearchSheetState extends State<_PeopleSearchSheet> {
                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: p.role != null ? Text(p.role!, style: const TextStyle(fontSize: 11)) : null,
                     onTap: () => widget.onSelect(p),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BlockedUsersSheet extends StatefulWidget {
+  final VoidCallback onChanged;
+  const _BlockedUsersSheet({required this.onChanged});
+
+  @override
+  State<_BlockedUsersSheet> createState() => _BlockedUsersSheetState();
+}
+
+class _BlockedUsersSheetState extends State<_BlockedUsersSheet> {
+  List<ChatPeer> _blocked = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final list = await ApiClient().getBlockedChatUsers();
+      if (mounted) setState(() => _blocked = list);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _unblock(ChatPeer person) async {
+    try {
+      await ApiClient().unblockChatUser(person.id);
+      if (!mounted) return;
+      setState(() => _blocked.removeWhere((p) => p.id == person.id));
+      widget.onChanged();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${person.name} unblocked.')),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Blocked Participants', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
+          else if (_blocked.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('You have not blocked anyone.', style: TextStyle(color: AppTheme.slateMuted)),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _blocked.length,
+                itemBuilder: (ctx, i) {
+                  final p = _blocked[i];
+                  return ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: AppTheme.crimsonSoft,
+                      child: Icon(Icons.person_off_rounded, color: AppTheme.crimsonPrimary),
+                    ),
+                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: TextButton(
+                      onPressed: () => _unblock(p),
+                      child: const Text('Unblock', style: TextStyle(color: AppTheme.crimsonPrimary, fontWeight: FontWeight.w700)),
+                    ),
                   );
                 },
               ),

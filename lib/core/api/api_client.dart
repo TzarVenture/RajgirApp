@@ -276,6 +276,22 @@ class ApiClient {
     return {'session': session, 'user': user};
   }
 
+  Future<({bool available, bool emailTaken, bool mobileTaken})> checkSignupAvailability({
+    required String email,
+    required String mobile,
+  }) async {
+    final data = await post(
+      ApiEndpoints.authCheckAvailability,
+      body: {'email': email.trim(), 'mobile': mobile.trim()},
+      requiresAuth: false,
+    ) as Map<String, dynamic>;
+    return (
+      available: data['available'] as bool? ?? true,
+      emailTaken: data['emailTaken'] as bool? ?? false,
+      mobileTaken: data['mobileTaken'] as bool? ?? false,
+    );
+  }
+
   Future<Map<String, dynamic>> signup({
     required String firstName,
     required String lastName,
@@ -688,6 +704,12 @@ class ApiClient {
 
   Future<void> blockChatUser(String userId) async {
     await post(ApiEndpoints.chatBlocks, body: {'userId': userId});
+  }
+
+  Future<List<ChatPeer>> getBlockedChatUsers() async {
+    final data = await get(ApiEndpoints.chatBlocks);
+    if (data is! List) return [];
+    return data.map((e) => ChatPeer.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<void> unblockChatUser(String userId) async {

@@ -275,8 +275,44 @@ class _RacesScreenState extends State<RacesScreen> {
                               cat.isTimed ? Icons.sensors_rounded : Icons.celebration_rounded,
                               cat.isTimed ? 'RFID Timed' : 'Fun Run',
                             ),
+                            if (cat.terrain != null && cat.terrain!.isNotEmpty)
+                              _specPill(Icons.terrain_rounded, cat.terrain!),
                           ],
                         ),
+                        if (cat.perks.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: cat.perks
+                                .map((perk) => Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0FDF4),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.check_circle_rounded, size: 12, color: AppTheme.successGreen),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              perk,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppTheme.charcoalBody,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ))
+                                .toList(),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,

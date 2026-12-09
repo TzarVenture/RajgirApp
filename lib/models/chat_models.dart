@@ -14,6 +14,26 @@ class ChatPeer {
   }
 }
 
+class ChatLastMessage {
+  final String? body;
+  final DateTime at;
+  final bool mine;
+
+  const ChatLastMessage({
+    this.body,
+    required this.at,
+    required this.mine,
+  });
+
+  factory ChatLastMessage.fromJson(Map<String, dynamic> json) {
+    return ChatLastMessage(
+      body: json['body'] as String?,
+      at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.now(),
+      mine: json['mine'] as bool? ?? false,
+    );
+  }
+}
+
 class ChatChannel {
   final String id;
   final String kind; // 'PUBLIC' | 'ROLE' | 'DIRECT'
@@ -23,6 +43,7 @@ class ChatChannel {
   final int unread;
   final ChatPeer? peer;
   final DateTime? peerReadAt;
+  final ChatLastMessage? lastMessage;
 
   const ChatChannel({
     required this.id,
@@ -33,6 +54,7 @@ class ChatChannel {
     required this.unread,
     this.peer,
     this.peerReadAt,
+    this.lastMessage,
   });
 
   bool get isDirect => kind == 'DIRECT';
@@ -50,12 +72,16 @@ class ChatChannel {
           ? ChatPeer.fromJson(json['peer'] as Map<String, dynamic>)
           : null,
       peerReadAt: readAtRaw != null ? DateTime.tryParse(readAtRaw) : null,
+      lastMessage: json['lastMessage'] is Map<String, dynamic>
+          ? ChatLastMessage.fromJson(json['lastMessage'] as Map<String, dynamic>)
+          : null,
     );
   }
 
   ChatChannel copyWith({
     int? unread,
     DateTime? peerReadAt,
+    ChatLastMessage? lastMessage,
   }) {
     return ChatChannel(
       id: id,
@@ -66,6 +92,7 @@ class ChatChannel {
       unread: unread ?? this.unread,
       peer: peer,
       peerReadAt: peerReadAt ?? this.peerReadAt,
+      lastMessage: lastMessage ?? this.lastMessage,
     );
   }
 }

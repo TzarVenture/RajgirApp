@@ -7,6 +7,8 @@ class RaceCategory {
   final int fee;
   final int minAge;
   final String description;
+  final String? terrain;
+  final List<String> perks;
   final String startTime;
   final int cutoffMinutes;
   final int capacity;
@@ -24,6 +26,8 @@ class RaceCategory {
     required this.fee,
     required this.minAge,
     this.description = '',
+    this.terrain,
+    this.perks = const [],
     this.startTime = '05:30',
     this.cutoffMinutes = 180,
     this.capacity = 1000,
@@ -40,6 +44,10 @@ class RaceCategory {
     final isTimed = json['isTimed'] as bool? ?? true;
     final opensRaw = json['registrationOpensAt'] as String?;
     final closesRaw = json['registrationClosesAt'] as String?;
+    final rawPerks = json['perks'];
+    final parsedPerks = rawPerks is List
+        ? rawPerks.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList()
+        : const <String>[];
     return RaceCategory(
       id: json['id'] as String?,
       distance: distance,
@@ -50,6 +58,8 @@ class RaceCategory {
           (isTimed
               ? 'RFID chip-timed race through the heritage hills of Rajgir.'
               : 'Scenic community fun run celebrating Rajgir heritage.'),
+      terrain: (json['terrain'] as String?)?.trim(),
+      perks: parsedPerks,
       startTime: json['startTime'] as String? ?? '05:30',
       cutoffMinutes: (json['cutoffMinutes'] as num?)?.toInt() ?? 180,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1000,

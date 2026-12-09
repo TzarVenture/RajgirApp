@@ -53,6 +53,25 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     try {
+      final avail = await ApiClient().checkSignupAvailability(
+        email: _emailController.text.trim(),
+        mobile: _mobileController.text.trim(),
+      );
+      if (!avail.available) {
+        if (mounted) {
+          setState(() {
+            if (avail.emailTaken && avail.mobileTaken) {
+              _errorMessage = 'Both this email and mobile number are already registered. Please sign in instead.';
+            } else if (avail.emailTaken) {
+              _errorMessage = 'This email address is already registered. Please sign in or use another email.';
+            } else {
+              _errorMessage = 'This mobile number is already registered. Please sign in or use another number.';
+            }
+          });
+        }
+        return;
+      }
+
       final res = await ApiClient().signup(
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
