@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
+import '../core/storage/session_storage.dart';
 import '../providers/auth_provider.dart';
+import 'auth/login_screen.dart';
 import 'main_shell.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -12,126 +14,116 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  String _statusMessage = 'Connecting to Rajgir Platform...';
-  bool _backendOnline = false;
+  late final AnimationController _ctrl;
+  late final Animation<double> _fadeAnim;
+  late final Animation<double> _scaleAnim;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 900),
     );
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeInOut);
-    _animController.forward();
+    _fadeAnim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _scaleAnim = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
+    );
+    _ctrl.forward();
     _bootstrap();
   }
 
   @override
   void dispose() {
-    _animController.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
   Future<void> _bootstrap() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    // Check backend health
-    try {
-      _backendOnline = await ApiClient().checkHealth();
-      setState(() {
-        _statusMessage = _backendOnline ? 'Backend Online' : 'Connecting to Cloud...';
-      });
-    } catch (_) {
-      _backendOnline = false;
-    }
-
-    // Restore existing session into shared AuthProvider
-    await AuthProvider().restoreSession();
     await Future.delayed(const Duration(milliseconds: 500));
+
+    try {
+      await ApiClient().checkHealth();
+    } catch (_) {}
+
+    await AuthProvider().restoreSession();
+    final token = await SessionStorage.getAccessToken();
+    final hasSession = AuthProvider().isAuthenticated && token != null && token.isNotEmpty;
+    await Future.delayed(const Duration(milliseconds: 450));
 
     if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const MainShellScreen()),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 380),
+        pageBuilder: (_, __, ___) => hasSession ? const MainShellScreen() : const LoginScreen(),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: FadeTransition(
-            opacity: _fadeAnim,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Brand Logo / Emblem
-                  Image.asset(
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment.center,
+            radius: 0.95,
+            colors: [
+              Colors.white,
+              Color(0xFFFAF7F2),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(),
+              FadeTransition(
+                opacity: _fadeAnim,
+                child: ScaleTransition(
+                  scale: _scaleAnim,
+                  child: Image.asset(
                     'assets/images/mainLogo.png',
-                    height: 120,
-                    cacheWidth: 360,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 90,
-                      height: 90,
+                    height: 170,
+                    cacheWidth: 420,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 110,
+                      height: 110,
                       decoration: const BoxDecoration(
                         color: AppTheme.crimsonPrimary,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.directions_run_rounded,
-                        size: 54,
+                        size: 58,
                         color: Colors.white,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
-                  const Text(
-                    'RAJGIR MARATHON',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                      color: AppTheme.obsidianHeadings,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'RUN THROUGH HISTORY',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 3,
-                      color: AppTheme.stupaGoldDark,
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-                  const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppTheme.crimsonPrimary),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _statusMessage,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const Spacer(),
+              FadeTransition(
+                opacity: _fadeAnim,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 42),
+                  child: SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppTheme.crimsonPrimary.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

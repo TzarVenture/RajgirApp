@@ -182,7 +182,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
       await ApiClient().deleteAccount();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your account has been deleted.')));
-      await _loadProfile();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
@@ -392,7 +395,11 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                       width: double.infinity,
                       onPressed: () async {
                         await ApiClient().logout();
-                        await _loadProfile();
+                        if (!context.mounted) return;
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          (route) => false,
+                        );
                       },
                     ),
                   if (_user != null) ...[

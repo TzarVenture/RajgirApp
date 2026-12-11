@@ -26,8 +26,13 @@ class RunnerDashboardScreen extends StatefulWidget {
 
 class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   RunnerRegistration? _registration;
+  bool _raceNotChosen = false;
   bool _isLoading = true;
   String? _errorMessage;
+  List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  List<Map<String, dynamic>> _myAppeals = const [];
+  String? _selectedDraftDistance;
+  bool _choosingRace = false;
 
   @override
   void initState() {
@@ -42,9 +47,29 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     });
 
     try {
-      final reg = await ApiClient().getRunnerMe();
+      final status = await ApiClient().getRunnerMeStatus();
+      List<RaceCategory> cats = _categories;
+      List<Map<String, dynamic>> appeals = const [];
+      if (status.raceNotChosen) {
+        try {
+          final live = await ApiClient().getPublicEvents();
+          if (live.isNotEmpty) cats = live;
+        } catch (_) {}
+        try {
+          appeals = await ApiClient().getMyAppeals();
+        } catch (_) {}
+      }
       if (mounted) {
-        setState(() => _registration = reg);
+        setState(() {
+          _registration = status.registration;
+          _raceNotChosen = status.raceNotChosen;
+          _categories = cats;
+          _myAppeals = appeals;
+          if (_selectedDraftDistance == null && cats.isNotEmpty) {
+            final openCat = cats.where((c) => !c.isClosed && !c.isNotYetOpen && !c.isSoldOut).toList();
+            if (openCat.isNotEmpty) _selectedDraftDistance = openCat.first.distance;
+          }
+        });
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
@@ -85,13 +110,19 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
-          : _registration == null
-              ? _buildNotRegisteredView()
-              : RefreshIndicator(
+          : _raceNotChosen
+              ? RefreshIndicator(
                   color: AppTheme.crimsonPrimary,
                   onRefresh: _fetchRunnerProfile,
-                  child: _buildOverviewHub(_registration!),
-                ),
+                  child: _buildChooseRaceView(),
+                )
+              : _registration == null
+                  ? _buildNotRegisteredView()
+                  : RefreshIndicator(
+                      color: AppTheme.crimsonPrimary,
+                      onRefresh: _fetchRunnerProfile,
+                      child: _buildOverviewHub(_registration!),
+                    ),
     );
   }
 
@@ -150,6 +181,257 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildChooseRaceView() {
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StatusCard(
+            backgroundColor: AppTheme.stupaGoldLight,
+            border: Border.all(color: AppTheme.stupaGoldBorder),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.directions_run_rounded, color: AppTheme.stupaGoldDark, size: 24),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Profile Saved — Pick Your Race Category',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Select an open race category below to confirm your entry and proceed to payment, or submit a late-entry appeal for a closed race.',
+                        style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          ..._categories.map((cat) {
+            final closed = cat.isClosed || cat.isNotYetOpen || cat.isSoldOut;
+            final selected = !closed && _selectedDraftDistance == cat.distance;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: StatusCard(
+                onTap: closed ? null : () => setState(() => _selectedDraftDistance = cat.distance),
+                backgroundColor: selected ? AppTheme.crimsonSoft : Colors.white,
+                border: Border.all(
+                  color: selected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                  width: selected ? 1.8 : 1,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (!closed)
+                          Radio<String>(
+                            value: cat.distance,
+                            groupValue: _selectedDraftDistance,
+                            activeColor: AppTheme.crimsonPrimary,
+                            onChanged: (v) => setState(() => _selectedDraftDistance = v),
+                          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${cat.distance} · ${cat.title}',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                              ),
+                              if (cat.terrain != null && cat.terrain!.isNotEmpty)
+                                Text(cat.terrain!, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '₹${cat.fee}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary),
+                        ),
+                      ],
+                    ),
+                    if (cat.isClosed && cat.id != null) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Registration Closed', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.errorRed)),
+                          TextButton(
+                            onPressed: () => _openAppealDialog(cat),
+                            child: const Text('Appeal for Late Entry →'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          CustomButton(
+            text: _selectedDraftDistance == null
+                ? 'No Open Race Selected'
+                : 'Confirm $_selectedDraftDistance & Continue',
+            width: double.infinity,
+            isLoading: _choosingRace,
+            onPressed: (_selectedDraftDistance == null || _choosingRace) ? null : _chooseSelectedRace,
+          ),
+          if (_myAppeals.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const Text(
+              'My Late-Entry Appeals',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+            ),
+            const SizedBox(height: 10),
+            ..._myAppeals.map((a) {
+              final status = a['status'] as String? ?? 'PENDING';
+              final cat = a['category'] as Map<String, dynamic>?;
+              final dist = cat?['distance'] as String? ?? '';
+              final title = cat?['title'] as String? ?? 'Race Category';
+              final reason = a['reason'] as String? ?? '';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: StatusCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text('$dist $title'.trim(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                          ),
+                          _badge(
+                            status,
+                            status == 'APPROVED'
+                                ? AppTheme.successGreen.withValues(alpha: 0.12)
+                                : status == 'REJECTED'
+                                    ? AppTheme.crimsonSoft
+                                    : AppTheme.stupaGoldLight,
+                            status == 'APPROVED'
+                                ? AppTheme.successGreen
+                                : status == 'REJECTED'
+                                    ? AppTheme.crimsonPrimary
+                                    : AppTheme.stupaGoldDark,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(reason, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _chooseSelectedRace() async {
+    final distance = _selectedDraftDistance;
+    if (distance == null) return;
+    setState(() => _choosingRace = true);
+    try {
+      final reg = await ApiClient().chooseRace(categoryDistance: distance);
+      if (!mounted) return;
+      if (reg.paymentStatus != 'CONFIRMED') {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
+        );
+      }
+      _fetchRunnerProfile();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not select race category.'), backgroundColor: AppTheme.errorRed),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _choosingRace = false);
+    }
+  }
+
+  Future<void> _openAppealDialog(RaceCategory cat) async {
+    if (cat.id == null) return;
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          title: Text('Late-Entry Appeal (${cat.distance})'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Reason for late entry',
+                hintText: 'Explain briefly why you missed the deadline (min 5 chars)',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => (v ?? '').trim().length < 5 ? 'Enter at least 5 characters' : null,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDlgState(() => submitting = true);
+                      try {
+                        await ApiClient().submitMyAppeal(categoryId: cat.id!, reason: reasonCtrl.text);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Late-entry appeal submitted!'),
+                              backgroundColor: AppTheme.successGreen,
+                            ),
+                          );
+                          _fetchRunnerProfile();
+                        }
+                      } on ApiException catch (e) {
+                        setDlgState(() => submitting = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                          );
+                        }
+                      }
+                    },
+              child: Text(submitting ? 'Submitting...' : 'Submit Appeal'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reasonCtrl.dispose();
   }
 
   Widget _buildOverviewHub(RunnerRegistration reg) {

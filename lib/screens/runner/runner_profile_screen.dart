@@ -37,6 +37,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
 
   bool _savingProfile = false;
   bool _savingPassword = false;
+  bool _revokingRace = false;
   String? _profileError;
   String? _passwordError;
 
@@ -127,6 +128,53 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
       if (mounted) setState(() => _passwordError = 'Failed to change password.');
     } finally {
       if (mounted) setState(() => _savingPassword = false);
+    }
+  }
+
+  Future<void> _confirmAndRevokeRace() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change or Revoke Race?'),
+        content: Text(
+          'This will release your current ${widget.registration.distance} slot and move your athlete details back to draft so you can pick another race category.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Revoke Race'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _revokingRace = true);
+    try {
+      await ApiClient().revokeRace();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Race revoked. You can now pick a new race category.'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+      Navigator.of(context).pop('revoked');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not revoke race category.'), backgroundColor: AppTheme.errorRed),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _revokingRace = false);
     }
   }
 
@@ -309,6 +357,35 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 ),
               ),
             ),
+            if (widget.registration.kitCollectedAt == null && widget.registration.result == null) ...[
+              const SizedBox(height: 16),
+              StatusCard(
+                backgroundColor: AppTheme.crimsonSoft,
+                border: Border.all(color: AppTheme.crimsonBorder),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Change Race Category',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'You can revoke your current race before collecting your kit at the expo and pick a different category.',
+                      style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
+                    ),
+                    const SizedBox(height: 14),
+                    CustomButton(
+                      text: 'Revoke & Pick Another Race',
+                      variant: ButtonVariant.outline,
+                      width: double.infinity,
+                      isLoading: _revokingRace,
+                      onPressed: _confirmAndRevokeRace,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

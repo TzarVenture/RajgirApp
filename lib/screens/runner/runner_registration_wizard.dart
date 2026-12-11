@@ -15,7 +15,12 @@ import 'runner_payment_screen.dart';
 
 class RunnerRegistrationWizard extends StatefulWidget {
   final String? initialDistance;
-  const RunnerRegistrationWizard({super.key, this.initialDistance});
+  final bool initialPickLater;
+  const RunnerRegistrationWizard({
+    super.key,
+    this.initialDistance,
+    this.initialPickLater = false,
+  });
 
   @override
   State<RunnerRegistrationWizard> createState() => _RunnerRegistrationWizardState();
@@ -29,6 +34,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   // Step 1: Distance & Category
   late String _selectedDistance;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  bool _pickRaceLater = false;
 
   // Step 2: Personal Details
   final _firstNameController = TextEditingController();
@@ -64,6 +70,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   void initState() {
     super.initState();
     final initial = widget.initialDistance;
+    _pickRaceLater = widget.initialPickLater;
     _selectedDistance = (initial != null && _categories.any((c) => c.distance == initial))
         ? initial
         : _categories.first.distance;
@@ -209,7 +216,10 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     try {
       final payload = {
         // Name, email and mobile are taken from the signed-in account by the backend.
-        'categoryDistance': _selectedDistance,
+        if (_pickRaceLater)
+          'raceLater': true
+        else
+          'categoryDistance': _selectedDistance,
         'dateOfBirth': _dobController.text.trim(),
         'gender': _selectedGender,
         'bibName': _bibNameController.text.trim().toUpperCase(),
@@ -226,17 +236,24 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         'country': 'India',
         if (_runningClubController.text.trim().isNotEmpty)
           'runningClub': _runningClubController.text.trim(),
-        if (_estimatedFinishTimeController.text.trim().isNotEmpty)
+        if (!_pickRaceLater && _estimatedFinishTimeController.text.trim().isNotEmpty)
           'estimatedFinishTime': _estimatedFinishTimeController.text.trim(),
-        'selectedAddons': _selectedAddonIds,
-        if (_appliedCoupon != null) 'couponCode': _appliedCoupon,
+        if (!_pickRaceLater) 'selectedAddons': _selectedAddonIds,
+        if (!_pickRaceLater && _appliedCoupon != null) 'couponCode': _appliedCoupon,
         'waiverAgreed': true,
       };
 
       final res = await ApiClient().registerRunner(payload);
-      final paymentStatus = res['paymentStatus'] as String? ?? 'PENDING';
-
       if (!mounted) return;
+
+      if (_pickRaceLater || res['raceChosen'] == false) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()),
+        );
+        return;
+      }
+
+      final paymentStatus = res['paymentStatus'] as String? ?? 'PENDING';
 
       if (paymentStatus != 'CONFIRMED') {
         final fullReg = await ApiClient().getRunnerMe();
@@ -422,11 +439,17 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         ),
         const SizedBox(height: 16),
         ..._categories.map((cat) {
-          final isSelected = _selectedDistance == cat.distance;
+          final isSelected = !_pickRaceLater && _selectedDistance == cat.distance;
+          final isClosed = cat.isClosed || cat.isNotYetOpen || cat.isSoldOut;
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             child: StatusCard(
-              onTap: () => setState(() => _selectedDistance = cat.distance),
+              onTap: isClosed
+                  ? null
+                  : () => setState(() {
+                        _pickRaceLater = false;
+                        _selectedDistance = cat.distance;
+                      }),
               backgroundColor: isSelected ? AppTheme.crimsonSoft : AppTheme.surfaceElevated,
               border: Border.all(
                 color: isSelected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
@@ -436,11 +459,18 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                 children: [
                   Radio<String>(
                     value: cat.distance,
-                    groupValue: _selectedDistance,
+                    groupValue: _pickRaceLater ? '' : _selectedDistance,
                     activeColor: AppTheme.crimsonPrimary,
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedDistance = val);
-                    },
+                    onChanged: isClosed
+                        ? null
+                        : (val) {
+                            if (val != null) {
+                              setState(() {
+                                _pickRaceLater = false;
+                                _selectedDistance = val;
+                              });
+                            }
+                          },
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -485,6 +515,41 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             ),
           );
         }),
+        StatusCard(
+          onTap: () => setState(() => _pickRaceLater = true),
+          backgroundColor: _pickRaceLater ? AppTheme.crimsonSoft : AppTheme.surfaceElevated,
+          border: Border.all(
+            color: _pickRaceLater ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+            width: _pickRaceLater ? 1.8 : 1.0,
+          ),
+          child: Row(
+            children: [
+              Radio<bool>(
+                value: true,
+                groupValue: _pickRaceLater,
+                activeColor: AppTheme.crimsonPrimary,
+                onChanged: (_) => setState(() => _pickRaceLater = true),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pick My Race Later',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Save your athlete profile now and choose your race category & pay later from the Runner Hub.',
+                      style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

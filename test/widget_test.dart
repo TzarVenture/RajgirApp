@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rajgir_marathon/core/utils/bib_pdf_generator.dart';
 import 'package:rajgir_marathon/core/utils/registration_guard.dart';
+import 'package:rajgir_marathon/models/community_model.dart';
 import 'package:rajgir_marathon/models/runner_hub_helpers.dart';
 import 'package:rajgir_marathon/models/runner_model.dart';
 import 'package:rajgir_marathon/models/user_model.dart';
@@ -309,6 +310,50 @@ void main() {
       final bytes = await BibPdfGenerator.buildPdfBytes(reg, ops);
       expect(bytes.length, greaterThan(500));
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    });
+
+    test('RaceCategory parses terrain/perks/window and Community models deserialize cleanly', () {
+      final cat = RaceCategory.fromJson({
+        'id': 'cat-10k',
+        'distance': '10 KM',
+        'title': 'Hill Challenge',
+        'fee': 999,
+        'minAge': 15,
+        'terrain': 'Rolling Hills & Stupa Loop',
+        'perks': ['RFID Chip', 'Finisher Medal', 'Hot Breakfast'],
+        'registrationState': 'CLOSED',
+        'spotsLeft': 0,
+      });
+      expect(cat.terrain, 'Rolling Hills & Stupa Loop');
+      expect(cat.perks, ['RFID Chip', 'Finisher Medal', 'Hot Breakfast']);
+      expect(cat.isClosed, true);
+      expect(cat.isSoldOut, true);
+
+      final comm = ClubCommunity.fromJson({
+        'id': 'comm-1',
+        'name': 'Rajgir Road Runners',
+        'description': 'Sunday long runs',
+        'city': 'Patna',
+        'focus': 'Half Marathon',
+        'clubName': 'Patna Striders',
+        'memberCount': 14,
+        'myStatus': 'MEMBER',
+        'channelId': 'ch-1',
+      });
+      expect(comm.isMember, true);
+      expect(comm.isOwner, false);
+      expect(comm.channelId, 'ch-1');
+
+      final msg = ChatMessage.fromJson({
+        'id': 'm-1',
+        'channelId': 'ch-1',
+        'body': 'See you at 5 AM!',
+        'deleted': false,
+        'createdAt': '2026-12-10T05:00:00Z',
+        'sender': {'id': 'u-1', 'name': 'Sam Runner', 'staff': false},
+      });
+      expect(msg.senderName, 'Sam Runner');
+      expect(msg.body, 'See you at 5 AM!');
     });
   });
 }

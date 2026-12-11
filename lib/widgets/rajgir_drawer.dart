@@ -6,8 +6,10 @@ import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
+import '../screens/communities/communities_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../screens/influencer/influencer_dashboard_screen.dart';
+import '../screens/profile/profile_hub_screen.dart';
 import '../screens/runner/runner_dashboard_screen.dart';
 import '../screens/support/support_tickets_screen.dart';
 import '../screens/volunteer/report_incident_screen.dart';
@@ -210,19 +212,24 @@ class RajgirDrawer extends StatelessWidget {
                       onTap: () => _selectTab(context, 0),
                     ),
                     _drawerItem(
-                      icon: Icons.flag_rounded,
-                      label: 'Races & Course Guide',
+                      icon: Icons.directions_run_rounded,
+                      label: 'Training',
                       onTap: () => _selectTab(context, 1),
                     ),
                     _drawerItem(
-                      icon: Icons.explore_rounded,
-                      label: 'Tourism & Training Tools',
+                      icon: Icons.chat_bubble_rounded,
+                      label: 'Chat',
                       onTap: () => _selectTab(context, 2),
                     ),
                     _drawerItem(
-                      icon: Icons.dashboard_rounded,
-                      label: 'My Hub',
+                      icon: Icons.groups_rounded,
+                      label: 'Community',
                       onTap: () => _selectTab(context, 3),
+                    ),
+                    _drawerItem(
+                      icon: Icons.emoji_events_rounded,
+                      label: 'Results',
+                      onTap: () => _selectTab(context, 4),
                     ),
                     const Divider(height: 24),
                     _sectionHeader('PARTICIPATE'),
@@ -273,7 +280,17 @@ class RajgirDrawer extends StatelessWidget {
                   ],
 
                   const Divider(height: 24),
-                  _sectionHeader('SUPPORT & ACCOUNT'),
+                  _sectionHeader('COMMUNITY & SUPPORT'),
+                  _drawerItem(
+                    icon: Icons.groups_rounded,
+                    iconColor: AppTheme.crimsonPrimary,
+                    label: 'Club Communities & Chat',
+                    onTap: () => _navigateRequiresAuth(context, () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const CommunitiesScreen()),
+                      );
+                    }),
+                  ),
                   _drawerItem(
                     icon: Icons.support_agent_rounded,
                     iconColor: AppTheme.successGreen,
@@ -287,7 +304,12 @@ class RajgirDrawer extends StatelessWidget {
                   _drawerItem(
                     icon: Icons.person_rounded,
                     label: 'Profile & Account',
-                    onTap: () => _selectTab(context, 4),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const ProfileHubScreen()))
+                          .then((_) => onUserChanged?.call());
+                    },
                   ),
                   if (currentUser?.role != null)
                     _drawerItem(
@@ -301,9 +323,14 @@ class RajgirDrawer extends StatelessWidget {
                       iconColor: AppTheme.errorRed,
                       label: 'Sign Out',
                       onTap: () async {
-                        Navigator.of(context).pop();
+                        final nav = Navigator.of(context);
+                        nav.pop();
                         await ApiClient().logout();
                         onUserChanged?.call();
+                        nav.pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          (route) => false,
+                        );
                       },
                     ),
                 ],

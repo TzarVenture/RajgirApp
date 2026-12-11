@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -33,9 +34,51 @@ class _SignupScreenState extends State<SignupScreen> {
   String? _errorMessage;
   bool _accountCreated = false;
   bool _needsEmailVerification = false;
+  Timer? _availabilityTimer;
+  String? _emailTakenMsg;
+  String? _mobileTakenMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_scheduleAvailabilityCheck);
+    _mobileController.addListener(_scheduleAvailabilityCheck);
+  }
+
+  void _scheduleAvailabilityCheck() {
+    _availabilityTimer?.cancel();
+    final email = _emailController.text.trim();
+    final mobile = _mobileController.text.trim();
+    if (_emailTakenMsg != null || _mobileTakenMsg != null) {
+      setState(() {
+        _emailTakenMsg = null;
+        _mobileTakenMsg = null;
+      });
+    }
+    if (!email.contains('@') || !email.contains('.') || !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
+      return;
+    }
+    _availabilityTimer = Timer(const Duration(milliseconds: 650), () async {
+      try {
+        final res = await ApiClient().checkAvailability(email: email, mobile: mobile);
+        if (!mounted) return;
+        if (_emailController.text.trim() == email && _mobileController.text.trim() == mobile) {
+          setState(() {
+            _emailTakenMsg = (res['emailTaken'] as bool? ?? false)
+                ? 'This email is already registered.'
+                : null;
+            _mobileTakenMsg = (res['mobileTaken'] as bool? ?? false)
+                ? 'This mobile number is already registered.'
+                : null;
+          });
+        }
+      } catch (_) {}
+    });
+  }
 
   @override
   void dispose() {
+    _availabilityTimer?.cancel();
     _firstNameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
@@ -53,6 +96,33 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     try {
+      // Pre-check duplicate email/mobile before submitting signup
+      try {
+        final avail = await ApiClient().checkAvailability(
+          email: _emailController.text.trim(),
+          mobile: _mobileController.text.trim(),
+        );
+        final emailTaken = avail['emailTaken'] as bool? ?? false;
+        final mobileTaken = avail['mobileTaken'] as bool? ?? false;
+        if (emailTaken || mobileTaken) {
+          if (mounted) {
+            setState(() {
+              _emailTakenMsg = emailTaken ? 'This email is already registered.' : null;
+              _mobileTakenMsg = mobileTaken ? 'This mobile number is already registered.' : null;
+              _errorMessage = emailTaken && mobileTaken
+                  ? 'An account with this email and mobile number already exists. Try signing in instead.'
+                  : emailTaken
+                      ? 'An account with this email already exists. Try signing in instead.'
+                      : 'An account with this mobile number already exists. Try signing in instead.';
+              _isLoading = false;
+            });
+          }
+          return;
+        }
+      } catch (_) {
+        // If pre-check fails (e.g. throttle), proceed to signup which validates authoritatively.
+      }
+
       final res = await ApiClient().signup(
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
@@ -165,236 +235,353 @@ class _SignupScreenState extends State<SignupScreen> {
       );
     }
 
+    final canPop = Navigator.of(context).canPop();
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Create Account'),
-      ),
+      backgroundColor: AppTheme.baseCanvas,
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Center(
-                  child: Image.asset(
-                    'assets/images/rajgir_new_logo.png',
-                    height: 60,
-                    cacheWidth: 260,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.directions_run_rounded,
-                      color: AppTheme.crimsonPrimary,
-                      size: 46,
-                    ),
-                  ),
+          child: Column(
+            children: [
+              // Athletic Heritage Hero Header
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.of(context).padding.top + (canPop ? 8 : 24),
+                  20,
+                  28,
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Create your account',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.obsidianHeadings,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF111827),
+                      Color(0xFF1F2937),
+                      Color(0xFF3B0D14),
+                    ],
                   ),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'One account for every role — runner, volunteer, club, company, school or partner.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppTheme.slateMuted,
-                    height: 1.4,
-                  ),
-                ),
-                if (widget.intendedRoleLabel != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppTheme.warmHeritage,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.stupaGoldBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.person_add_alt_1_rounded, size: 18, color: AppTheme.stupaGoldDark),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${widget.intendedRoleLabel} Sign-Up · Step 1: Create your account',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.crimsonSoft,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.crimsonBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(
-                              color: AppTheme.crimsonPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-
-                Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: CustomTextField(
-                        controller: _firstNameController,
-                        label: 'First Name',
-                        hint: 'e.g. Rahul',
-                        prefixIcon: Icons.badge_outlined,
-                        validator: (val) {
-                          final v = val?.trim() ?? '';
-                          if (v.isEmpty) return 'Enter first name';
-                          if (v.length > 64) return 'Max 64 characters';
-                          return null;
-                        },
+                    if (canPop) ...[
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: CustomTextField(
-                        controller: _lastNameController,
-                        label: 'Last Name',
-                        hint: 'e.g. Sharma',
-                        validator: (val) {
-                          final v = val?.trim() ?? '';
-                          if (v.isEmpty) return 'Enter last name';
-                          if (v.length > 64) return 'Max 64 characters';
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _emailController,
-                  label: 'Email Address',
-                  hint: 'e.g. runner@example.com',
-                  prefixIcon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (val) {
-                    if (val == null || !val.contains('@') || !val.contains('.')) {
-                      return 'Enter a valid email address';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _mobileController,
-                  label: 'Mobile Number',
-                  hint: '10-digit mobile number',
-                  prefixIcon: Icons.phone_outlined,
-                  keyboardType: TextInputType.phone,
-                  validator: (val) {
-                    if (val == null || val.trim().length < 10) {
-                      return 'Enter a valid 10-digit mobile number';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _passwordController,
-                  label: 'Password',
-                  hint: 'Minimum 8 characters',
-                  prefixIcon: Icons.lock_outline_rounded,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                      color: AppTheme.coolGrey,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _obscurePassword = !_obscurePassword;
-                      });
-                    },
-                  ),
-                  validator: (val) {
-                    if (val == null || val.length < 8) {
-                      return 'Password must be 8 to 72 characters long';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 28),
-
-                CustomButton(
-                  text: 'Create Account',
-                  onPressed: _handleSignup,
-                  isLoading: _isLoading,
-                  width: double.infinity,
-                ),
-                const SizedBox(height: 24),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Already registered? ',
-                      style: TextStyle(color: AppTheme.slateMuted, fontSize: 14),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => LoginScreen(
-                              onLoginSuccess: widget.onSignupSuccess,
-                              intendedRoleLabel: widget.intendedRoleLabel,
+                      const SizedBox(height: 12),
+                    ],
+                    Row(
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppTheme.stupaGold.withValues(alpha: 0.5)),
+                          ),
+                          child: Image.asset(
+                            'assets/images/rajgir_new_logo.png',
+                            cacheWidth: 200,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.directions_run_rounded,
+                              color: AppTheme.crimsonPrimary,
+                              size: 30,
                             ),
                           ),
-                        );
-                      },
-                      child: const Text(
-                        'Sign In',
-                        style: TextStyle(
-                          color: AppTheme.crimsonPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
                         ),
-                      ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'RAJGIR MARATHON 2027',
+                                  style: TextStyle(
+                                    color: AppTheme.stupaGold,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Create Account',
+                                style: TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'One account for every role — runner, volunteer, club, company, school or partner.',
+                      style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.45),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.intendedRoleLabel != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.warmHeritage,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.stupaGoldBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.person_add_alt_1_rounded, size: 18, color: AppTheme.stupaGoldDark),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${widget.intendedRoleLabel} Sign-Up · Step 1: Create your account',
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Elevated Form Card
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppTheme.borderLight),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_errorMessage != null) ...[
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.crimsonSoft,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppTheme.crimsonBorder),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.error_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _errorMessage!,
+                                        style: const TextStyle(
+                                          color: AppTheme.crimsonPrimary,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: CustomTextField(
+                                    controller: _firstNameController,
+                                    label: 'First Name',
+                                    hint: 'e.g. Rahul',
+                                    prefixIcon: Icons.badge_outlined,
+                                    validator: (val) {
+                                      final v = val?.trim() ?? '';
+                                      if (v.isEmpty) return 'Enter first name';
+                                      if (v.length > 64) return 'Max 64 characters';
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: CustomTextField(
+                                    controller: _lastNameController,
+                                    label: 'Last Name',
+                                    hint: 'e.g. Sharma',
+                                    validator: (val) {
+                                      final v = val?.trim() ?? '';
+                                      if (v.isEmpty) return 'Enter last name';
+                                      if (v.length > 64) return 'Max 64 characters';
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            CustomTextField(
+                              controller: _emailController,
+                              label: 'Email Address',
+                              hint: 'e.g. runner@example.com',
+                              prefixIcon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                              validator: (val) {
+                                if (val == null || !val.contains('@') || !val.contains('.')) {
+                                  return 'Enter a valid email address';
+                                }
+                                return null;
+                              },
+                            ),
+                            if (_emailTakenMsg != null) ...[
+                              const SizedBox(height: 6),
+                              Text(_emailTakenMsg!, style: const TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                            ],
+                            const SizedBox(height: 16),
+
+                            CustomTextField(
+                              controller: _mobileController,
+                              label: 'Mobile Number',
+                              hint: '10-digit mobile number',
+                              prefixIcon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
+                              validator: (val) {
+                                if (val == null || val.trim().length < 10) {
+                                  return 'Enter a valid 10-digit mobile number';
+                                }
+                                return null;
+                              },
+                            ),
+                            if (_mobileTakenMsg != null) ...[
+                              const SizedBox(height: 6),
+                              Text(_mobileTakenMsg!, style: const TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                            ],
+                            const SizedBox(height: 16),
+
+                            CustomTextField(
+                              controller: _passwordController,
+                              label: 'Password',
+                              hint: 'Minimum 8 characters',
+                              prefixIcon: Icons.lock_outline_rounded,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  color: AppTheme.coolGrey,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
+                              validator: (val) {
+                                if (val == null || val.length < 8) {
+                                  return 'Password must be 8 to 72 characters long';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 22),
+
+                            CustomButton(
+                              text: 'Create Account',
+                              icon: Icons.person_add_alt_1_rounded,
+                              onPressed: _handleSignup,
+                              isLoading: _isLoading,
+                              width: double.infinity,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Sign In Card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.borderLight),
+                        ),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Already registered?',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                            ),
+                            const SizedBox(height: 10),
+                            CustomButton(
+                              text: 'Sign In to Existing Account',
+                              icon: Icons.login_rounded,
+                              variant: ButtonVariant.outline,
+                              width: double.infinity,
+                              onPressed: () {
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) => LoginScreen(
+                                      onLoginSuccess: widget.onSignupSuccess,
+                                      intendedRoleLabel: widget.intendedRoleLabel,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Center(
+                        child: Text(
+                          '21 Nov 2027 · Vishwa Shanti Stupa, Rajgir',
+                          style: TextStyle(fontSize: 11.5, color: AppTheme.coolGrey, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

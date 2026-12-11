@@ -13,6 +13,11 @@ class RaceCategory {
   final bool isTimed;
   final bool isActive;
   final int? spotsLeft;
+  final String? terrain;
+  final List<String> perks;
+  final String? registrationOpensAt;
+  final String? registrationClosesAt;
+  final String registrationState;
 
   const RaceCategory({
     this.id,
@@ -27,11 +32,24 @@ class RaceCategory {
     this.isTimed = true,
     this.isActive = true,
     this.spotsLeft,
+    this.terrain,
+    this.perks = const [],
+    this.registrationOpensAt,
+    this.registrationClosesAt,
+    this.registrationState = 'OPEN',
   });
+
+  bool get isClosed => registrationState == 'CLOSED';
+  bool get isNotYetOpen => registrationState == 'NOT_YET_OPEN';
+  bool get isSoldOut => spotsLeft != null && spotsLeft! <= 0;
 
   factory RaceCategory.fromJson(Map<String, dynamic> json) {
     final distance = json['distance'] as String? ?? '';
     final isTimed = json['isTimed'] as bool? ?? true;
+    final rawPerks = json['perks'];
+    final perks = rawPerks is List
+        ? rawPerks.map((p) => p.toString().trim()).where((p) => p.isNotEmpty).toList()
+        : const <String>[];
     return RaceCategory(
       id: json['id'] as String?,
       distance: distance,
@@ -48,6 +66,11 @@ class RaceCategory {
       isTimed: isTimed,
       isActive: json['isActive'] as bool? ?? true,
       spotsLeft: (json['spotsLeft'] as num?)?.toInt(),
+      terrain: (json['terrain'] as String?)?.trim(),
+      perks: perks,
+      registrationOpensAt: json['registrationOpensAt'] as String?,
+      registrationClosesAt: json['registrationClosesAt'] as String?,
+      registrationState: json['registrationState'] as String? ?? 'OPEN',
     );
   }
 
