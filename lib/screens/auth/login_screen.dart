@@ -4,8 +4,10 @@ import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../core/storage/session_storage.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../main_shell.dart';
 import 'signup_screen.dart';
 import 'forgot_password_screen.dart';
@@ -94,20 +96,25 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await ApiClient().login(
+      final res = await ApiClient().login(
         identifier: _identifierController.text.trim(),
         password: _passwordController.text,
       );
 
       if (!mounted) return;
 
+      final loggedInUser = res['user'] as ApiUser?;
       if (widget.onLoginSuccess != null) {
         widget.onLoginSuccess!();
       } else {
-        Navigator.of(context).pushAndRemoveUntil(
+        final nav = Navigator.of(context);
+        nav.pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const MainShellScreen()),
           (route) => false,
         );
+        if (loggedInUser?.isAdmin == true) {
+          nav.push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
+        }
       }
     } on ApiException catch (e) {
       setState(() {

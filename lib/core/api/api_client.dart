@@ -404,6 +404,8 @@ class ApiClient {
           'estimatedFinishTime': estimatedFinishTime.trim(),
       },
     );
+    final full = await getRunnerMe();
+    if (full != null) return full;
     return RunnerRegistration.fromJson(data as Map<String, dynamic>);
   }
 
@@ -771,5 +773,366 @@ class ApiClient {
         if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       },
     );
+  }
+
+  // Notifications
+  Future<({List<Map<String, dynamic>> items, int unreadCount})> getMyNotifications({
+    String? category,
+    int? limit,
+  }) async {
+    final query = <String, dynamic>{
+      if (category != null && category.isNotEmpty && category != 'ALL') 'category': category,
+      if (limit != null) 'limit': limit,
+    };
+    final data = await get(
+      ApiEndpoints.notificationsMe,
+      query: query.isEmpty ? null : query,
+    );
+    final map = (data as Map?)?.cast<String, dynamic>() ?? const {};
+    final rawItems = (map['items'] as List?) ?? const [];
+    return (
+      items: rawItems.map((e) => (e as Map).cast<String, dynamic>()).toList(),
+      unreadCount: (map['unreadCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await patch(ApiEndpoints.notificationRead(id), body: {});
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await patch(ApiEndpoints.notificationsReadAll, body: {});
+  }
+
+  // User Profile Photo (Cloudflare R2)
+  Future<String?> uploadUserAvatar(List<int> bytes, String filename) async {
+    final uri = await _buildUri(ApiEndpoints.userAvatar);
+    final token = await SessionStorage.getAccessToken();
+    final req = http.MultipartRequest('POST', uri);
+    if (token != null && token.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
+    }
+    req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final streamed = await req.send().timeout(const Duration(seconds: 30));
+    final res = await http.Response.fromStream(streamed);
+    final body = await _handleResponse(res, retryOnAuth: false, authed: true);
+    final url = (body as Map?)?['avatarUrl'] as String?;
+    await getMe();
+    return url;
+  }
+
+  Future<void> deleteUserAvatar() async {
+    await delete(ApiEndpoints.userAvatar);
+    await getMe();
+  }
+
+  // Public Content (Results & Photos)
+  Future<Map<String, dynamic>> getPublicResultsHighlights() async {
+    final data = await get(ApiEndpoints.contentResults, requiresAuth: false);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<List<Map<String, dynamic>>> searchPublicResults(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    final data = await get(
+      ApiEndpoints.contentResultsSearch,
+      query: {'q': q},
+      requiresAuth: false,
+    );
+    final raw = (data as Map?)?['results'] as List? ?? const [];
+    return raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> getPublicLeaderboard(
+    String distance, {
+    int page = 1,
+    String? q,
+    String? gender,
+    String? ageCategory,
+  }) async {
+    final query = <String, dynamic>{
+      'page': page,
+      if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      if (gender != null && gender.trim().isNotEmpty) 'gender': gender.trim(),
+      if (ageCategory != null && ageCategory.trim().isNotEmpty) 'ageCategory': ageCategory.trim(),
+    };
+    final data = await get(
+      ApiEndpoints.contentLeaderboard(distance),
+      query: query,
+      requiresAuth: false,
+    );
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> getPublicResultEntry(String id) async {
+    final data = await get(ApiEndpoints.contentResultEntry(id), requiresAuth: false);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getPhotosByBib(String bib) async {
+    final clean = bib.trim();
+    if (clean.isEmpty) return [];
+    final data = await get(ApiEndpoints.contentPhotosByBib(clean), requiresAuth: false);
+    final map = data as Map?;
+    final raw = map?['items'] as List? ?? map?['photos'] as List? ?? const [];
+    return raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin Console APIs (SUPER_ADMIN)
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getAdminOverview() async {
+    final data = await get(ApiEndpoints.adminOverview);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> getAdminAppealsSummary() async {
+    final data = await get(ApiEndpoints.adminAppealsSummary);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<({List<Map<String, dynamic>> items, int unreadCount})> getAdminFeed({int limit = 40}) async {
+    final data = await get(ApiEndpoints.notificationsAdminFeed, query: {'limit': limit});
+    final map = (data as Map?)?.cast<String, dynamic>() ?? const {};
+    final raw = (map['items'] as List?) ?? const [];
+    return (
+      items: raw.map((e) => (e as Map).cast<String, dynamic>()).toList(),
+      unreadCount: (map['unreadCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> markAdminFeedReadAll() async {
+    await patch(ApiEndpoints.notificationsAdminFeedReadAll, body: {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminUsers({int limit = 200}) async {
+    final data = await get(ApiEndpoints.adminUsers, query: {'limit': limit});
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> createAdminUser(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.adminUsers, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> setAdminUserStatus(String userId, String status) async {
+    await patch(ApiEndpoints.adminUserStatus(userId), body: {'status': status});
+  }
+
+  Future<void> deleteAdminUser(String userId) async {
+    await delete(ApiEndpoints.adminUserById(userId));
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminEvents() async {
+    final data = await get(ApiEndpoints.adminEvents);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> upsertAdminEvent(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.adminEvents, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteAdminEvent(String id) async {
+    await delete(ApiEndpoints.adminEventById(id));
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminRunnerAppeals() async {
+    final data = await get(ApiEndpoints.adminRunnerAppeals);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> reviewAdminRunnerAppeal(
+    String id, {
+    required String decision,
+    int? hoursValid,
+    String? note,
+  }) async {
+    await post(
+      ApiEndpoints.adminReviewRunnerAppeal(id),
+      body: {
+        'decision': decision,
+        if (hoursValid != null) 'hoursValid': hoursValid,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminQuotaAppeals() async {
+    final data = await get(ApiEndpoints.adminQuotaAppeals);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> reviewAdminQuotaAppeal(
+    String type,
+    String id, {
+    required String decision,
+    int? approvedQuota,
+  }) async {
+    await post(
+      ApiEndpoints.adminReviewQuotaAppeal(type, id),
+      body: {
+        'decision': decision,
+        if (approvedQuota != null) 'approvedQuota': approvedQuota,
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminApplications() async {
+    final data = await get(ApiEndpoints.adminApplications);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> reviewAdminApplication(String type, String id, {required String decision}) async {
+    if (type.toLowerCase() == 'influencer') {
+      await post(ApiEndpoints.adminReviewInfluencer(id), body: {'decision': decision});
+    } else {
+      await post(ApiEndpoints.adminReviewApplication(type, id), body: {'decision': decision});
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminCommunities({String? filter}) async {
+    final data = await get(
+      ApiEndpoints.adminCommunities,
+      query: filter != null && filter != 'all' ? {'filter': filter} : null,
+    );
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminCommunityQuotaAppeals({String status = 'pending'}) async {
+    final data = await get(ApiEndpoints.adminCommunityQuotaAppeals, query: {'status': status});
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> reviewAdminCommunityQuotaAppeal(
+    String userId, {
+    required String decision,
+    int? approvedLimit,
+    String? note,
+  }) async {
+    await post(
+      ApiEndpoints.adminReviewCommunityQuotaAppeal(userId),
+      body: {
+        'decision': decision,
+        if (approvedLimit != null) 'approvedLimit': approvedLimit,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  Future<void> reviewAdminCommunityLimitAppeal(
+    String communityId, {
+    required String decision,
+    int? approvedLimit,
+    String? note,
+  }) async {
+    await post(
+      ApiEndpoints.adminReviewCommunityLimitAppeal(communityId),
+      body: {
+        'decision': decision,
+        if (approvedLimit != null) 'approvedLimit': approvedLimit,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  Future<void> setAdminCommunityFrozen(String communityId, bool freeze, {String? reason}) async {
+    await post(
+      freeze ? ApiEndpoints.adminFreezeCommunity(communityId) : ApiEndpoints.adminUnfreezeCommunity(communityId),
+      body: freeze ? {'reason': reason ?? 'Frozen by admin'} : {},
+    );
+  }
+
+  Future<void> deleteAdminCommunity(String communityId, {String? reason}) async {
+    await post(
+      ApiEndpoints.adminDeleteCommunity(communityId),
+      body: {'reason': reason ?? 'Removed by admin'},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminChatReports({String? status}) async {
+    final data = await get(
+      ApiEndpoints.adminChatReports,
+      query: status != null && status != 'ALL' ? {'status': status} : null,
+    );
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    final items = (data as Map?)?['items'] as List? ?? const [];
+    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> resolveAdminChatReport(
+    String reportId, {
+    required String status,
+    String? actionTaken,
+    String? adminNotes,
+  }) async {
+    await patch(
+      ApiEndpoints.adminResolveChatReport(reportId),
+      body: {
+        'status': status,
+        if (actionTaken != null) 'actionTaken': actionTaken,
+        if (adminNotes != null && adminNotes.trim().isNotEmpty) 'adminNotes': adminNotes.trim(),
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSupportTickets() async {
+    final data = await get(ApiEndpoints.adminSupport);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> updateAdminSupportTicket(String id, Map<String, dynamic> payload) async {
+    await patch(ApiEndpoints.adminSupportById(id), body: payload);
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminPayments({int limit = 100}) async {
+    final data = await get(ApiEndpoints.adminPayments, query: {'limit': limit});
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> updateAdminPaymentStatus(String id, String status) async {
+    await patch(ApiEndpoints.adminPaymentStatus(id), body: {'status': status});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminCampaigns() async {
+    final data = await get(ApiEndpoints.adminNotifications);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> createAdminCampaign(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.adminNotifications, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> sendAdminCampaign(String id) async {
+    await post(ApiEndpoints.adminSendNotification(id), body: {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminAuditLogs({int limit = 100}) async {
+    final data = await get(ApiEndpoints.adminAuditLogs, query: {'limit': limit});
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSettings() async {
+    final data = await get(ApiEndpoints.adminSettings);
+    if (data is! List) return [];
+    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> upsertAdminSetting(String key, String value) async {
+    await post(ApiEndpoints.adminSettings, body: {'key': key, 'value': value});
   }
 }

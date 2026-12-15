@@ -46,6 +46,8 @@ class UserProfileMenuButton extends StatelessWidget {
         return 'Vendor';
       case ApiRole.TOURISM_PARTNER:
         return 'Tourism Partner';
+      case ApiRole.SUPER_ADMIN:
+        return 'Admin';
     }
   }
 
@@ -150,10 +152,15 @@ class UserProfileMenuButton extends StatelessWidget {
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: AppTheme.crimsonPrimary,
-                    child: Text(
-                      _initials,
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
-                    ),
+                    backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
+                        ? NetworkImage(user!.avatarUrl!)
+                        : null,
+                    child: (user?.avatarUrl == null || user!.avatarUrl!.isEmpty)
+                        ? Text(
+                            _initials,
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

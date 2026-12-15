@@ -7,22 +7,38 @@ import '../screens/runner/runner_dashboard_screen.dart';
 import '../screens/runner/runner_medical_screen.dart';
 import '../screens/runner/runner_payment_screen.dart';
 
-enum NotificationCategory { all, race, payments, system }
+enum NotificationCategory { all, race, payments, chat, system }
 
 class AppNotificationItem {
   final String id;
+  final String? serverId;
   final String title;
   final String subtitle;
   final NotificationCategory category;
+  final bool isRead;
   final VoidCallback? onTap;
 
   const AppNotificationItem({
     required this.id,
+    this.serverId,
     required this.title,
     required this.subtitle,
     required this.category,
+    this.isRead = false,
     this.onTap,
   });
+
+  AppNotificationItem copyWith({bool? isRead}) {
+    return AppNotificationItem(
+      id: id,
+      serverId: serverId,
+      title: title,
+      subtitle: subtitle,
+      category: category,
+      isRead: isRead ?? this.isRead,
+      onTap: onTap,
+    );
+  }
 }
 
 class NotificationsBellButton extends StatefulWidget {
@@ -43,17 +59,73 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
   }
 
   Future<void> _refreshBadge() async {
-    final items = await _loadNotifications(context, navigate: false);
-    if (mounted) setState(() => _badgeCount = items.length);
+    final res = await _loadNotifications(context, navigate: false);
+    if (mounted) setState(() => _badgeCount = res.unreadCount);
   }
 
-  Future<List<AppNotificationItem>> _loadNotifications(BuildContext ctx, {bool navigate = true}) async {
+  NotificationCategory _mapBackendCategory(String? raw) {
+    switch ((raw ?? '').toUpperCase()) {
+      case 'RACE':
+        return NotificationCategory.race;
+      case 'PAYMENT':
+        return NotificationCategory.payments;
+      case 'CHAT':
+        return NotificationCategory.chat;
+      default:
+        return NotificationCategory.system;
+    }
+  }
+
+  VoidCallback? _resolveAction(BuildContext ctx, String? category, String? href, ApiUser user) {
+    final cat = (category ?? '').toUpperCase();
+    final path = (href ?? '').toLowerCase();
+    if (cat == 'CHAT' || path.contains('chat')) {
+      return () => widget.onOpenChatTab?.call();
+    }
+    if (user.role == ApiRole.RUNNER && (cat == 'RACE' || cat == 'PAYMENT' || path.contains('runner'))) {
+      return () {
+        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()));
+      };
+    }
+    return null;
+  }
+
+  Future<({List<AppNotificationItem> items, int unreadCount})> _loadNotifications(
+    BuildContext ctx, {
+    bool navigate = true,
+  }) async {
     final token = await SessionStorage.getAccessToken();
     final user = await SessionStorage.getCachedUser();
-    if (token == null || token.isEmpty || user == null) return const [];
+    if (token == null || token.isEmpty || user == null) {
+      return (items: <AppNotificationItem>[], unreadCount: 0);
+    }
 
     final items = <AppNotificationItem>[];
+    int serverUnread = 0;
 
+    // 1. Live backend notifications (/notifications/me)
+    try {
+      final server = await ApiClient().getMyNotifications(limit: 40);
+      serverUnread = server.unreadCount;
+      for (final raw in server.items) {
+        final id = raw['id'] as String? ?? '';
+        final catStr = raw['category'] as String?;
+        final href = raw['href'] as String?;
+        items.add(
+          AppNotificationItem(
+            id: 'srv-$id',
+            serverId: id,
+            title: raw['title'] as String? ?? 'Notification',
+            subtitle: raw['message'] as String? ?? '',
+            category: _mapBackendCategory(catStr),
+            isRead: raw['isRead'] as bool? ?? false,
+            onTap: navigate ? _resolveAction(ctx, catStr, href, user) : null,
+          ),
+        );
+      }
+    } catch (_) {}
+
+    // 2. Actionable runner & chat reminders if not already covered
     if (user.role == ApiRole.RUNNER) {
       try {
         final status = await ApiClient().getRunnerMeStatus();
@@ -103,21 +175,6 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
               ),
             );
           }
-          if (reg.bibNumber != null) {
-            items.add(
-              AppNotificationItem(
-                id: 'bib-allotted',
-                title: 'Bib #${reg.bibNumber} allotted',
-                subtitle: 'Your official bib is assigned. View your Digital Bib Pass.',
-                category: NotificationCategory.race,
-                onTap: navigate
-                    ? () {
-                        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()));
-                      }
-                    : null,
-              ),
-            );
-          }
         }
       } catch (_) {}
     }
@@ -130,24 +187,22 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
             id: 'chat-unread',
             title: '$unread unread chat message${unread == 1 ? "" : "s"}',
             subtitle: 'Tap to open Chat & Community.',
-            category: NotificationCategory.system,
-            onTap: navigate
-                ? () {
-                    widget.onOpenChatTab?.call();
-                  }
-                : null,
+            category: NotificationCategory.chat,
+            onTap: navigate ? () => widget.onOpenChatTab?.call() : null,
           ),
         );
       }
     } catch (_) {}
 
-    return items;
+    final clientUnread = items.where((i) => i.serverId == null).length;
+    return (items: items, unreadCount: serverUnread + clientUnread);
   }
 
   Future<void> _openSheet() async {
     NotificationCategory selectedTab = NotificationCategory.all;
-    final items = await _loadNotifications(context, navigate: true);
-    if (mounted) setState(() => _badgeCount = items.length);
+    final loaded = await _loadNotifications(context, navigate: true);
+    var items = List<AppNotificationItem>.from(loaded.items);
+    if (mounted) setState(() => _badgeCount = loaded.unreadCount);
     if (!mounted) return;
 
     await showModalBottomSheet<void>(
@@ -158,6 +213,8 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) {
           final visible = items.where((i) => selectedTab == NotificationCategory.all || i.category == selectedTab).toList();
+          final hasUnreadServer = items.any((i) => i.serverId != null && !i.isRead);
+
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
@@ -169,7 +226,31 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Notifications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
+                      Row(
+                        children: [
+                          if (hasUnreadServer)
+                            TextButton(
+                              onPressed: () async {
+                                try {
+                                  await ApiClient().markAllNotificationsRead();
+                                  setSheetState(() {
+                                    items = items.map((e) => e.serverId != null ? e.copyWith(isRead: true) : e).toList();
+                                  });
+                                  if (mounted) {
+                                    setState(() {
+                                      _badgeCount = items.where((i) => i.serverId == null).length;
+                                    });
+                                  }
+                                } catch (_) {}
+                              },
+                              child: const Text(
+                                'Mark all read',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                              ),
+                            ),
+                          IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -180,6 +261,7 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                         _tabChip('All', NotificationCategory.all, selectedTab, (c) => setSheetState(() => selectedTab = c)),
                         _tabChip('Race', NotificationCategory.race, selectedTab, (c) => setSheetState(() => selectedTab = c)),
                         _tabChip('Payments', NotificationCategory.payments, selectedTab, (c) => setSheetState(() => selectedTab = c)),
+                        _tabChip('Chat', NotificationCategory.chat, selectedTab, (c) => setSheetState(() => selectedTab = c)),
                         _tabChip('System', NotificationCategory.system, selectedTab, (c) => setSheetState(() => selectedTab = c)),
                       ],
                     ),
@@ -206,31 +288,62 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                     )
                   else
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 340),
+                      constraints: const BoxConstraints(maxHeight: 360),
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: visible.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (_, idx) {
                           final item = visible[idx];
+                          final unread = !item.isRead;
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(vertical: 4),
                             leading: CircleAvatar(
-                              backgroundColor: AppTheme.crimsonSoft,
+                              backgroundColor: unread ? AppTheme.crimsonSoft : AppTheme.inputFill,
                               child: Icon(
                                 item.category == NotificationCategory.payments
                                     ? Icons.payment_rounded
-                                    : item.category == NotificationCategory.system
+                                    : item.category == NotificationCategory.chat
                                         ? Icons.chat_bubble_outline_rounded
-                                        : Icons.flag_outlined,
-                                color: AppTheme.crimsonPrimary,
+                                        : item.category == NotificationCategory.system
+                                            ? Icons.campaign_outlined
+                                            : Icons.flag_outlined,
+                                color: unread ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
                                 size: 18,
                               ),
                             ),
-                            title: Text(item.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                            title: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (unread)
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    margin: const EdgeInsets.only(left: 6),
+                                    decoration: const BoxDecoration(
+                                      color: AppTheme.crimsonPrimary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                              ],
+                            ),
                             subtitle: Text(item.subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
                             trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.coolGrey),
-                            onTap: () {
+                            onTap: () async {
+                              if (item.serverId != null && !item.isRead) {
+                                ApiClient().markNotificationRead(item.serverId!).catchError((_) {});
+                                if (mounted) {
+                                  setState(() => _badgeCount = (_badgeCount - 1).clamp(0, 999));
+                                }
+                              }
                               Navigator.pop(ctx);
                               item.onTap?.call();
                             },
@@ -282,15 +395,20 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
         ),
         if (_badgeCount > 0)
           Positioned(
-            right: 10,
-            top: 10,
+            right: 8,
+            top: 8,
             child: Container(
-              width: 9,
-              height: 9,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              constraints: const BoxConstraints(minWidth: 16),
               decoration: BoxDecoration(
                 color: AppTheme.crimsonPrimary,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: Text(
+                _badgeCount > 99 ? '99+' : '$_badgeCount',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
               ),
             ),
           ),

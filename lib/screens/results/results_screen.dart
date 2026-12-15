@@ -23,6 +23,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
   ApiUser? _user;
   RunnerRegistration? _registration;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  List<Map<String, dynamic>> _publishedRaces = [];
+  List<Map<String, dynamic>> _searchResults = [];
+  final _searchCtrl = TextEditingController();
+  bool _searching = false;
+  bool _hasSearched = false;
   bool _loading = true;
 
   @override
@@ -31,15 +36,28 @@ class _ResultsScreenState extends State<ResultsScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final user = AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
     RunnerRegistration? reg;
     List<RaceCategory> cats = _categories;
+    List<Map<String, dynamic>> published = [];
 
     try {
       final live = await ApiClient().getPublicEvents();
       if (live.isNotEmpty) cats = live;
+    } catch (_) {}
+
+    try {
+      final highlights = await ApiClient().getPublicResultsHighlights();
+      final rawRaces = highlights['races'] as List? ?? const [];
+      published = rawRaces.map((e) => (e as Map).cast<String, dynamic>()).toList();
     } catch (_) {}
 
     if (user?.role == ApiRole.RUNNER) {
@@ -54,8 +72,32 @@ class _ResultsScreenState extends State<ResultsScreen> {
         _user = user;
         _registration = reg;
         _categories = cats;
+        _publishedRaces = published;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _runSearch() async {
+    final q = _searchCtrl.text.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _hasSearched = false;
+      });
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _hasSearched = true;
+    });
+    try {
+      final list = await ApiClient().searchPublicResults(q);
+      if (mounted) setState(() => _searchResults = list);
+    } catch (_) {
+      if (mounted) setState(() => _searchResults = []);
+    } finally {
+      if (mounted) setState(() => _searching = false);
     }
   }
 
@@ -82,6 +124,18 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     _buildPublishedResult(_registration!)
                   else
                     _buildPreRaceResultsCard(),
+                  const SizedBox(height: 16),
+                  _buildPublicSearchBox(),
+                  if (_hasSearched) ...[
+                    const SizedBox(height: 12),
+                    _buildSearchResultsSection(),
+                  ],
+                  if (_publishedRaces.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    _sectionHeader(Icons.leaderboard_rounded, 'Published Leaderboards', '${_publishedRaces.length} Live'),
+                    const SizedBox(height: 10),
+                    ..._publishedRaces.map(_buildPublishedRaceTile),
+                  ],
                   const SizedBox(height: 20),
                   _sectionHeader(Icons.sensors_rounded, 'RFID Timed Races', '${timed.length} Events'),
                   const SizedBox(height: 10),
@@ -93,6 +147,310 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildPublicSearchBox() {
+    return StatusCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          const Icon(Icons.search_rounded, color: AppTheme.crimsonPrimary, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _runSearch(),
+              decoration: const InputDecoration(
+                hintText: 'Search results by runner name or bib...',
+                border: InputBorder.none,
+                isDense: true,
+                hintStyle: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+              ),
+            ),
+          ),
+          if (_hasSearched)
+            IconButton(
+              icon: const Icon(Icons.clear_rounded, size: 18, color: AppTheme.coolGrey),
+              onPressed: () {
+                _searchCtrl.clear();
+                setState(() {
+                  _searchResults = [];
+                  _hasSearched = false;
+                });
+              },
+            ),
+          ElevatedButton(
+            onPressed: _searching ? null : _runSearch,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.crimsonPrimary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: Size.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: _searching
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                : const Text('Find', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchResultsSection() {
+    if (_searching) {
+      return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(color: AppTheme.crimsonPrimary)));
+    }
+    if (_searchResults.isEmpty) {
+      return const StatusCard(
+        child: Text(
+          'No published results matched your search.',
+          style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+        ),
+      );
+    }
+    return Column(
+      children: _searchResults.map((row) {
+        final name = row['name'] as String? ?? 'Runner';
+        final bib = row['bib'] as String? ?? '--';
+        final dist = row['distance'] as String? ?? '';
+        final net = row['netTime'] as String? ?? '--:--';
+        final rank = row['overallRank'];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: StatusCard(
+            onTap: () => _openPublicResultSheet(row['id'] as String?),
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppTheme.crimsonSoft,
+                  child: Text(
+                    rank != null ? '#$rank' : '--',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      Text('Bib $bib • $dist', style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted)),
+                    ],
+                  ),
+                ),
+                Text(net, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings)),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.coolGrey),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildPublishedRaceTile(Map<String, dynamic> race) {
+    final distance = race['distance'] as String? ?? '';
+    final title = race['title'] as String? ?? distance;
+    final finishers = (race['finishers'] as num?)?.toInt() ?? 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: StatusCard(
+        onTap: () => _openLeaderboardSheet(distance, title),
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: AppTheme.crimsonPrimary, borderRadius: BorderRadius.circular(10)),
+              child: Text(distance, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  Text('$finishers official finishers', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.leaderboard_rounded, size: 18, color: AppTheme.crimsonPrimary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPublicResultSheet(String? id) async {
+    if (id == null || id.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => FutureBuilder<Map<String, dynamic>>(
+        future: ApiClient().getPublicResultEntry(id),
+        builder: (ctx, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              height: 220,
+              child: Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary)),
+            );
+          }
+          final d = snap.data;
+          if (d == null || d.isEmpty) {
+            return const SizedBox(height: 160, child: Center(child: Text('Could not load result details.')));
+          }
+          final splits = (d['splits'] as List?) ?? const [];
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(d['name'] as String? ?? 'Runner', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('Bib ${d['bib'] ?? '--'} • ${d['distance'] ?? ''} (${d['ageCategory'] ?? 'Open'})',
+                      style: const TextStyle(fontSize: 12.5, color: AppTheme.slateMuted)),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _statBadge('Chip Time', d['netTime'] as String? ?? '--:--'),
+                      _statBadge('Gun Time', d['gunTime'] as String? ?? '--:--'),
+                      _statBadge('Overall', d['overallRank'] != null ? '#${d['overallRank']}' : '--'),
+                    ],
+                  ),
+                  if (splits.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    const Text('Checkpoint Splits', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    ...splits.map((s) {
+                      final m = (s as Map).cast<String, dynamic>();
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(m['label'] as String? ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            Text(m['elapsed'] as String? ?? '--:--', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _statBadge(String label, String val) {
+    return Column(
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
+        const SizedBox(height: 2),
+        Text(val, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary)),
+      ],
+    );
+  }
+
+  void _openLeaderboardSheet(String distance, String title) {
+    String? gender;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSheetState) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          maxChildSize: 0.94,
+          builder: (_, scrollCtrl) => Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('$distance Leaderboard', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                          Text(title, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                        ],
+                      ),
+                    ),
+                    ChoiceChip(
+                      label: const Text('All'),
+                      selected: gender == null,
+                      onSelected: (_) => setSheetState(() => gender = null),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('M'),
+                      selected: gender == 'M',
+                      onSelected: (_) => setSheetState(() => gender = 'M'),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('F'),
+                      selected: gender == 'F',
+                      onSelected: (_) => setSheetState(() => gender = 'F'),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: FutureBuilder<Map<String, dynamic>>(
+                  future: ApiClient().getPublicLeaderboard(distance, gender: gender),
+                  builder: (_, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary));
+                    }
+                    final rows = (snap.data?['results'] as List?) ?? const [];
+                    if (rows.isEmpty) {
+                      return const Center(child: Text('No results found.', style: TextStyle(color: AppTheme.slateMuted)));
+                    }
+                    return ListView.separated(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.all(14),
+                      itemCount: rows.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final r = (rows[i] as Map).cast<String, dynamic>();
+                        final rank = r['overallRank'] ?? (i + 1);
+                        return ListTile(
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: AppTheme.crimsonSoft,
+                            child: Text('#$rank', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary)),
+                          ),
+                          title: Text(r['name'] as String? ?? 'Runner', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                          subtitle: Text('Bib ${r['bib'] ?? '--'} • ${r['gender'] ?? ''}', style: const TextStyle(fontSize: 11.5)),
+                          trailing: Text(r['netTime'] as String? ?? '--:--', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                          onTap: () => _openPublicResultSheet(r['id'] as String?),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

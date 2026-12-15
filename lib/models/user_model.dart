@@ -9,6 +9,7 @@ enum ApiRole {
   SPONSOR,
   VENDOR,
   TOURISM_PARTNER,
+  SUPER_ADMIN,
 }
 
 enum AccountStatus {
@@ -28,6 +29,9 @@ class ApiUser {
   final ApiRole? role;
   final AccountStatus status;
   final bool emailVerified;
+  final String? avatarUrl;
+
+  bool get isAdmin => role == ApiRole.SUPER_ADMIN;
 
   ApiUser({
     required this.id,
@@ -39,6 +43,7 @@ class ApiUser {
     this.role,
     required this.status,
     required this.emailVerified,
+    this.avatarUrl,
   });
 
   factory ApiUser.fromJson(Map<String, dynamic> json) {
@@ -72,6 +77,7 @@ class ApiUser {
       role: parseRole(json['role'] as String?),
       status: parseStatus(json['status'] as String?),
       emailVerified: json['emailVerified'] as bool? ?? false,
+      avatarUrl: json['avatarUrl'] as String?,
     );
   }
 
@@ -86,6 +92,7 @@ class ApiUser {
       'role': role?.name,
       'status': status.name,
       'emailVerified': emailVerified,
+      if (avatarUrl != null) 'avatarUrl': avatarUrl,
     };
   }
 }

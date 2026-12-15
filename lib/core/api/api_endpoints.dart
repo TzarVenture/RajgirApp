@@ -22,7 +22,7 @@ class ApiEndpoints {
   // Runners
   static const String runnerRegister = 'runners/register';
   static const String runnerMe = 'runners/me';
-  static const String runnerChooseRace = 'runners/choose-race';
+  static const String runnerChooseRace = 'runners/me/race';
   static const String runnerRevokeRace = 'runners/me/revoke-race';
   static const String runnerMyAppeals = 'runners/me/appeals';
   static const String runnerUpdateMedical = 'runners/me/medical';
@@ -89,4 +89,56 @@ class ApiEndpoints {
   static String chatClear(String channelId) => 'chat/channels/$channelId/clear';
   static String chatReport(String channelId) => 'chat/channels/$channelId/report';
   static const String chatRead = 'chat/read';
+
+  // Notifications
+  static const String notificationsMe = 'notifications/me';
+  static const String notificationsReadAll = 'notifications/read-all';
+  static String notificationRead(String id) => 'notifications/$id/read';
+  static const String notificationsAdminFeed = 'notifications/admin-feed';
+  static const String notificationsAdminFeedReadAll = 'notifications/admin-feed/read-all';
+
+  // Admin Console (/admin/*)
+  static const String adminOverview = 'admin/overview';
+  static const String adminUsers = 'admin/users';
+  static String adminUserById(String id) => 'admin/users/$id';
+  static String adminUserStatus(String id) => 'admin/users/$id/status';
+  static const String adminEvents = 'admin/events';
+  static String adminEventById(String id) => 'admin/events/$id';
+  static const String adminAppealsSummary = 'admin/appeals/summary';
+  static const String adminRunnerAppeals = 'admin/runner-appeals';
+  static String adminReviewRunnerAppeal(String id) => 'admin/runner-appeals/$id/review';
+  static const String adminQuotaAppeals = 'admin/quota-appeals';
+  static String adminReviewQuotaAppeal(String type, String id) => 'admin/quota-appeals/$type/$id/review';
+  static const String adminApplications = 'admin/applications';
+  static String adminReviewApplication(String type, String id) => 'admin/applications/$type/$id/review';
+  static String adminReviewInfluencer(String id) => 'admin/influencers/$id/review';
+  static const String adminPayments = 'admin/payments';
+  static String adminPaymentStatus(String id) => 'admin/payments/$id/status';
+  static const String adminSupport = 'admin/support';
+  static String adminSupportById(String id) => 'admin/support/$id';
+  static const String adminNotifications = 'admin/notifications';
+  static String adminSendNotification(String id) => 'admin/notifications/$id/send';
+  static const String adminAuditLogs = 'admin/audit-logs';
+  static const String adminSettings = 'admin/settings';
+  static const String adminCommunities = 'admin/communities';
+  static const String adminCommunityQuotaAppeals = 'admin/communities/quota-appeals';
+  static String adminReviewCommunityQuotaAppeal(String userId) => 'admin/communities/quota-appeals/$userId/review';
+  static String adminReviewCommunityLimitAppeal(String id) => 'admin/communities/$id/limit-appeal/review';
+  static String adminFreezeCommunity(String id) => 'admin/communities/$id/freeze';
+  static String adminUnfreezeCommunity(String id) => 'admin/communities/$id/unfreeze';
+  static String adminDeleteCommunity(String id) => 'admin/communities/$id/delete';
+  static const String adminChatReports = 'admin/chat-reports';
+  static String adminResolveChatReport(String id) => 'admin/chat-reports/$id/resolve';
+
+  // User Profile Photo (Cloudflare R2)
+  static const String userAvatar = 'users/me/avatar';
+
+  // Public Content (Results & Photos)
+  static const String contentResults = 'content/results';
+  static const String contentResultsSearch = 'content/results/search';
+  static String contentResultEntry(String id) => 'content/results/entry/$id';
+  static String contentLeaderboard(String distance) =>
+      'content/results/${Uri.encodeComponent(distance)}';
+  static String contentPhotosByBib(String bib) =>
+      'content/photos/by-bib/${Uri.encodeComponent(bib)}';
 }

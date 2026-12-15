@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
+import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/communities/communities_screen.dart';
@@ -349,6 +350,46 @@ class RajgirDrawer extends StatelessWidget {
     }
 
     switch (role) {
+      case ApiRole.SUPER_ADMIN:
+        return [
+          _sectionHeader('ADMIN CONSOLE'),
+          _drawerItem(
+            icon: Icons.admin_panel_settings_rounded,
+            iconColor: AppTheme.crimsonPrimary,
+            label: 'Admin Overview',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 0)),
+          ),
+          _drawerItem(
+            icon: Icons.people_alt_rounded,
+            label: 'Users & Accounts',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 1)),
+          ),
+          _drawerItem(
+            icon: Icons.flag_rounded,
+            label: 'Race Categories',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 2)),
+          ),
+          _drawerItem(
+            icon: Icons.gavel_rounded,
+            label: 'Appeals & Applications',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 3)),
+          ),
+          _drawerItem(
+            icon: Icons.shield_outlined,
+            label: 'Communities & Chat Reports',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 4)),
+          ),
+          _drawerItem(
+            icon: Icons.support_agent_rounded,
+            label: 'Support & Payments',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 5)),
+          ),
+          _drawerItem(
+            icon: Icons.campaign_rounded,
+            label: 'Broadcasts & Audit Logs',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 6)),
+          ),
+        ];
       case ApiRole.VOLUNTEER:
         return [
           _sectionHeader('VOLUNTEER PORTAL'),
