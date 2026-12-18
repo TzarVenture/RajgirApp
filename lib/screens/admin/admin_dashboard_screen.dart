@@ -6,6 +6,7 @@ import '../../widgets/user_profile_menu_button.dart';
 import 'admin_comms_tabs.dart';
 import 'admin_moderation_tabs.dart';
 import 'admin_ops_tabs.dart';
+import 'admin_partners_tabs.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final int initialTab;
@@ -26,6 +27,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     (Icons.shield_outlined, 'Moderation'),
     (Icons.support_agent_rounded, 'Support & Pay'),
     (Icons.campaign_rounded, 'Broadcasts'),
+    (Icons.storefront_rounded, 'Partners'),
   ];
 
   @override
@@ -104,6 +106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const AdminModerationTab(),
                 const AdminSupportPaymentsTab(),
                 const AdminBroadcastsLogsTab(),
+                const AdminPartnersTourismTab(),
               ],
             ),
           ),

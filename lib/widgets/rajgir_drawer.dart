@@ -13,6 +13,7 @@ import '../screens/influencer/influencer_dashboard_screen.dart';
 import '../screens/profile/profile_hub_screen.dart';
 import '../screens/runner/runner_dashboard_screen.dart';
 import '../screens/support/support_tickets_screen.dart';
+import '../screens/tourism/tourism_marketplace_screen.dart';
 import '../screens/volunteer/report_incident_screen.dart';
 import '../screens/volunteer/volunteer_dashboard_screen.dart';
 import 'metric_badge.dart';
@@ -232,6 +233,17 @@ class RajgirDrawer extends StatelessWidget {
                       label: 'Results',
                       onTap: () => _selectTab(context, 4),
                     ),
+                    _drawerItem(
+                      icon: Icons.hotel_rounded,
+                      iconColor: AppTheme.stupaGoldDark,
+                      label: 'Stays & Tourism',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const TourismMarketplaceScreen()),
+                        );
+                      },
+                    ),
                     const Divider(height: 24),
                     _sectionHeader('PARTICIPATE'),
                     _drawerItem(
@@ -389,6 +401,11 @@ class RajgirDrawer extends StatelessWidget {
             label: 'Broadcasts & Audit Logs',
             onTap: () => pushPage(const AdminDashboardScreen(initialTab: 6)),
           ),
+          _drawerItem(
+            icon: Icons.storefront_rounded,
+            label: 'Sponsors, Stalls & Tourism',
+            onTap: () => pushPage(const AdminDashboardScreen(initialTab: 7)),
+          ),
         ];
       case ApiRole.VOLUNTEER:
         return [
@@ -428,7 +445,7 @@ class RajgirDrawer extends StatelessWidget {
         ];
       case ApiRole.RUNNER:
         return [
-          _sectionHeader('RUNNER PORTAL'),
+          _sectionHeader('RACE'),
           _drawerItem(
             icon: Icons.dashboard_rounded,
             iconColor: AppTheme.crimsonPrimary,
@@ -437,28 +454,79 @@ class RajgirDrawer extends StatelessWidget {
           ),
           _drawerItem(
             icon: Icons.flag_rounded,
-            label: 'Races & Course Guide',
+            label: 'Races',
+            onTap: () => _selectTab(context, 0),
+          ),
+          _drawerItem(
+            icon: Icons.emoji_events_rounded,
+            label: 'Results & Splits',
+            onTap: () => _selectTab(context, 4),
+          ),
+          const Divider(height: 20),
+          _sectionHeader('PREPARE'),
+          _drawerItem(
+            icon: Icons.directions_run_rounded,
+            label: 'Training Plan',
             onTap: () => _selectTab(context, 1),
           ),
           _drawerItem(
-            icon: Icons.explore_rounded,
-            label: 'Explore Rajgir',
-            onTap: () => _selectTab(context, 2),
+            icon: Icons.groups_rounded,
+            label: 'Communities',
+            onTap: () => _selectTab(context, 3),
+          ),
+          _drawerItem(
+            icon: Icons.hotel_rounded,
+            iconColor: AppTheme.stupaGoldDark,
+            label: 'Stays & Tourism',
+            onTap: () => pushPage(const TourismMarketplaceScreen()),
           ),
         ];
       case ApiRole.INFLUENCER:
         return [
-          _sectionHeader('CREATOR & MEDIA'),
+          _sectionHeader('CAMPAIGN'),
           _drawerItem(
-            icon: Icons.campaign_rounded,
-            iconColor: const Color(0xFFB45309),
-            label: 'Creator & Media Hub',
-            onTap: () => pushPage(const InfluencerDashboardScreen()),
+            icon: Icons.timeline_rounded,
+            iconColor: AppTheme.crimsonPrimary,
+            label: 'Overview',
+            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 0)),
           ),
           _drawerItem(
-            icon: Icons.flag_rounded,
-            label: 'Races & Course Guide',
-            onTap: () => _selectTab(context, 1),
+            icon: Icons.badge_outlined,
+            label: 'Media pass',
+            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 1)),
+          ),
+          _drawerItem(
+            icon: Icons.inventory_2_outlined,
+            label: 'Deliverables',
+            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 2)),
+          ),
+          _drawerItem(
+            icon: Icons.auto_awesome_outlined,
+            iconColor: AppTheme.stupaGoldDark,
+            label: 'Brand kit and promo code',
+            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 3)),
+          ),
+          const Divider(height: 20),
+          _sectionHeader('ACCOUNT'),
+          _drawerItem(
+            icon: Icons.assignment_outlined,
+            label: 'My application',
+            onTap: () => pushPage(const InfluencerApplicationScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.person_outline_rounded,
+            label: 'Profile and account',
+            onTap: () => pushPage(const ProfileHubScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.help_outline_rounded,
+            label: 'PR and media desk',
+            onTap: () => pushPage(const InfluencerPrDeskScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.home_outlined,
+            label: 'Marathon home',
+            onTap: () => _selectTab(context, 0),
           ),
         ];
       case ApiRole.TEAM_CAPTAIN:
@@ -469,13 +537,24 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.groups_rounded,
             iconColor: const Color(0xFF0284C7),
-            label: 'Group Overview & Roster',
+            label: 'Overview & Roster',
             onTap: () => pushPage(const GroupPartnerDashboardScreen()),
           ),
           _drawerItem(
-            icon: Icons.flag_rounded,
-            label: 'Races & Course Guide',
-            onTap: () => _selectTab(context, 1),
+            icon: Icons.volunteer_activism_rounded,
+            label: 'Communities',
+            onTap: () => _selectTab(context, 3),
+          ),
+          _drawerItem(
+            icon: Icons.hotel_rounded,
+            iconColor: AppTheme.stupaGoldDark,
+            label: 'Stays & Tourism',
+            onTap: () => pushPage(const TourismMarketplaceScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.home_outlined,
+            label: 'Marathon home',
+            onTap: () => _selectTab(context, 0),
           ),
         ];
       case ApiRole.SPONSOR:
@@ -486,13 +565,28 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.business_center_rounded,
             iconColor: const Color(0xFF0F766E),
-            label: 'Partner Overview',
+            label: role == ApiRole.SPONSOR
+                ? 'Sponsor Overview & Offers'
+                : role == ApiRole.VENDOR
+                    ? 'Expo Stalls & Payments'
+                    : 'Listings & Guest Bookings',
             onTap: () => pushPage(const GroupPartnerDashboardScreen()),
           ),
           _drawerItem(
-            icon: Icons.explore_rounded,
-            label: 'Explore Rajgir',
-            onTap: () => _selectTab(context, 2),
+            icon: Icons.hotel_rounded,
+            iconColor: AppTheme.stupaGoldDark,
+            label: 'Stays & Tourism',
+            onTap: () => pushPage(const TourismMarketplaceScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.support_agent_rounded,
+            label: 'Partner Support Desk',
+            onTap: () => pushPage(SupportTicketsScreen(userRole: role, customTitle: 'Partner Support Desk')),
+          ),
+          _drawerItem(
+            icon: Icons.home_outlined,
+            label: 'Marathon home',
+            onTap: () => _selectTab(context, 0),
           ),
         ];
     }

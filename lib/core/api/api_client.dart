@@ -1135,4 +1135,235 @@ class ApiClient {
   Future<void> upsertAdminSetting(String key, String value) async {
     await post(ApiEndpoints.adminSettings, body: {'key': key, 'value': value});
   }
+
+  // ── Sponsor Portal ────────────────────────────────────────────────────────
+  Future<Map<String, dynamic>> getSponsorSubmissions() async {
+    final data = await get(ApiEndpoints.sponsorSubmissions);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> createSponsorOffer(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.sponsorOffers, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> deleteSponsorOffer(String id) async {
+    await delete(ApiEndpoints.sponsorOfferById(id));
+  }
+
+  Future<Map<String, dynamic>> createSponsorGiveaway(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.sponsorGiveaways, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> toggleSponsorGiveawayActive(String id, bool isActive) async {
+    await patch(ApiEndpoints.sponsorGiveawayById(id), body: {'isActive': isActive});
+  }
+
+  Future<void> deleteSponsorGiveaway(String id) async {
+    await delete(ApiEndpoints.sponsorGiveawayById(id));
+  }
+
+  // ── Vendor Portal & Stall Payments ────────────────────────────────────────
+  Future<Map<String, dynamic>> getVendorStalls() async {
+    final data = await get(ApiEndpoints.vendorStalls);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getVendorOrders() async {
+    final data = await get(ApiEndpoints.vendorOrders);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    final items = (data as Map?)?['orders'] as List? ?? const [];
+    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> createVendorStallOrder(String stallId) async {
+    final data = await post(ApiEndpoints.paymentsVendorStallOrder, body: {'stallId': stallId});
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> verifyVendorStallPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    final data = await post(
+      ApiEndpoints.paymentsVendorStallVerify,
+      body: {'razorpay_order_id': orderId, 'razorpay_payment_id': paymentId, 'razorpay_signature': signature},
+    );
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  // ── Tourism Marketplace (Public, Guest, Partner) ──────────────────────────
+  Future<List<Map<String, dynamic>>> getTourismPackages({String? kind}) async {
+    final data = await get(
+      ApiEndpoints.tourismPackages,
+      query: (kind != null && kind.isNotEmpty) ? {'kind': kind} : null,
+    );
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    final map = data as Map?;
+    final items = map?['items'] as List? ?? map?['packages'] as List? ?? const [];
+    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<Map<String, dynamic>> getTourismPackageDetail(String id) async {
+    final data = await get(ApiEndpoints.tourismPackageById(id));
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> createTourismBooking(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.tourismBookings, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getMyTourismBookings() async {
+    final data = await get(ApiEndpoints.tourismBookingsMe);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    final items = (data as Map?)?['bookings'] as List? ?? const [];
+    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  Future<void> cancelMyTourismBooking(String id, {String? note}) async {
+    await post(
+      ApiEndpoints.tourismBookingCancel(id),
+      body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+  }
+
+  Future<Map<String, dynamic>> createTourismOrder(String bookingId) async {
+    final data = await post(ApiEndpoints.paymentsTourismOrder, body: {'bookingId': bookingId});
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<Map<String, dynamic>> verifyTourismPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    final data = await post(
+      ApiEndpoints.paymentsTourismVerify,
+      body: {'razorpay_order_id': orderId, 'razorpay_payment_id': paymentId, 'razorpay_signature': signature},
+    );
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<List<Map<String, dynamic>>> getTourismPartnerPackages() async {
+    final data = await get(ApiEndpoints.tourismPartnerPackages);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> createTourismPartnerPackage(Map<String, dynamic> payload) async {
+    final data = await post(ApiEndpoints.tourismPartnerPackages, body: payload);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> submitTourismPartnerPackage(String id) async {
+    await post(ApiEndpoints.tourismPartnerPackageSubmit(id), body: {});
+  }
+
+  Future<void> withdrawTourismPartnerPackage(String id) async {
+    await post(ApiEndpoints.tourismPartnerPackageWithdraw(id), body: {});
+  }
+
+  Future<void> deleteTourismPartnerPackage(String id) async {
+    await delete(ApiEndpoints.tourismPartnerPackageById(id));
+  }
+
+  Future<List<Map<String, dynamic>>> getTourismPartnerBookings() async {
+    final data = await get(ApiEndpoints.tourismPartnerBookings);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return const [];
+  }
+
+  Future<void> acceptTourismBooking(String id, {String? note}) async {
+    await post(
+      ApiEndpoints.tourismPartnerBookingAccept(id),
+      body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+  }
+
+  Future<void> declineTourismBooking(String id, String reason) async {
+    await post(ApiEndpoints.tourismPartnerBookingDecline(id), body: {'reason': reason});
+  }
+
+  Future<void> checkInTourismBooking(String id) async {
+    await post(ApiEndpoints.tourismPartnerBookingCheckIn(id), body: {});
+  }
+
+  Future<void> noShowTourismBooking(String id) async {
+    await post(ApiEndpoints.tourismPartnerBookingNoShow(id), body: {});
+  }
+
+  Future<void> partnerCancelTourismBooking(String id, String reason) async {
+    await post(ApiEndpoints.tourismPartnerBookingCancel(id), body: {'reason': reason});
+  }
+
+  // ── Admin: Sponsors, Stalls & Tourism ─────────────────────────────────────
+  Future<Map<String, dynamic>> getAdminSponsorSubmissions() async {
+    final data = await get(ApiEndpoints.adminSponsorSubmissions);
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> reviewAdminSponsorOffer(String id, String decision, {String? note}) async {
+    await post(
+      ApiEndpoints.adminReviewSponsorOffer(id),
+      body: {'decision': decision, if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+  }
+
+  Future<void> reviewAdminSponsorGiveaway(String id, String decision, {String? note, bool? isActive}) async {
+    await post(
+      ApiEndpoints.adminReviewSponsorGiveaway(id),
+      body: {
+        'decision': decision,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (isActive != null) 'isActive': isActive,
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminStalls() async {
+    final data = await get(ApiEndpoints.adminStalls);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return const [];
+  }
+
+  Future<void> releaseAdminStalls(Map<String, dynamic> payload) async {
+    await post(ApiEndpoints.adminStallsRelease, body: payload);
+  }
+
+  Future<void> setAdminStallStatus(String id, String status) async {
+    await patch(ApiEndpoints.adminStallStatus(id), body: {'status': status});
+  }
+
+  Future<void> setAdminVendorCompliance(String vendorId, bool verified, {String? note}) async {
+    await patch(
+      ApiEndpoints.adminVendorCompliance(vendorId),
+      body: {'verified': verified, if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminTourismPackages() async {
+    final data = await get(ApiEndpoints.adminTourismPackages);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return const [];
+  }
+
+  Future<void> reviewAdminTourismPackage(String id, String decision, {String? note}) async {
+    await post(
+      ApiEndpoints.adminTourismPackageReview(id),
+      body: {'decision': decision, if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
+    );
+  }
+
+  Future<void> featureAdminTourismPackage(String id, bool featured) async {
+    await post(ApiEndpoints.adminTourismPackageFeature(id), body: {'featured': featured});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminTourismBookings() async {
+    final data = await get(ApiEndpoints.adminTourismBookings);
+    if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return const [];
+  }
 }

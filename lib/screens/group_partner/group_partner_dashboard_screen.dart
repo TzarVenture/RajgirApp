@@ -11,6 +11,7 @@ import '../../widgets/labeled_dropdown.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
+import 'partner_role_modules.dart';
 
 const _groupRoles = {ApiRole.TEAM_CAPTAIN, ApiRole.CORPORATE_MANAGER, ApiRole.SCHOOL_COORDINATOR};
 const _partnerRoles = {ApiRole.SPONSOR, ApiRole.VENDOR, ApiRole.TOURISM_PARTNER};
@@ -320,9 +321,10 @@ class _GroupPartnerDashboardScreenState extends State<GroupPartnerDashboardScree
           ],
         ),
       ),
-      const SizedBox(height: 12),
-      const Text('The organizing committee will contact you once your application is reviewed.',
-          style: TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+      const SizedBox(height: 16),
+      if (_user?.role == ApiRole.SPONSOR) const SponsorPortalSection(),
+      if (_user?.role == ApiRole.VENDOR) const VendorPortalSection(),
+      if (_user?.role == ApiRole.TOURISM_PARTNER) const TourismPartnerPortalSection(),
     ];
   }
 

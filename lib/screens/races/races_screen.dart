@@ -11,6 +11,7 @@ import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/rajgir_drawer.dart';
 import '../../widgets/user_profile_menu_button.dart';
 import '../runner/runner_registration_wizard.dart';
+import '../tourism/tourism_marketplace_screen.dart';
 
 class RacesScreen extends StatefulWidget {
   final ValueChanged<int>? onSelectTab;
@@ -115,7 +116,44 @@ class _RacesScreenState extends State<RacesScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 0.5,
-        titleSpacing: 0,
+        titleSpacing: 4,
+        leading: Builder(
+          builder: (ctx) => Center(
+            child: Container(
+              width: 38,
+              height: 38,
+              margin: const EdgeInsets.only(left: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.borderLight),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x14000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Scaffold.of(ctx).openDrawer(),
+                  child: const Tooltip(
+                    message: 'Menu',
+                    child: Icon(
+                      Icons.menu_rounded,
+                      size: 20,
+                      color: AppTheme.obsidianHeadings,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
         title: Image.asset(
           'assets/images/mainLogo.png',
           height: 34,
@@ -145,6 +183,8 @@ class _RacesScreenState extends State<RacesScreen> {
             _buildWelcomeCountdownCard(firstName),
             const SizedBox(height: 14),
             _buildRegistrationStatusCard(),
+            const SizedBox(height: 12),
+            _buildTourismPromoCard(),
             const SizedBox(height: 22),
             _sectionHeader(
               icon: Icons.flag_rounded,
@@ -391,6 +431,57 @@ class _RacesScreenState extends State<RacesScreen> {
     );
   }
 
+  Widget _buildTourismPromoCard() {
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const TourismMarketplaceScreen()),
+        );
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.warmHeritage,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.stupaGoldBorder),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.stupaGoldBorder),
+              ),
+              child: const Icon(Icons.hotel_rounded, color: AppTheme.stupaGoldDark, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Stays & Travel Packages',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Hotels, shuttles & tours in Rajgir',
+                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppTheme.stupaGoldDark),
+          ],
+        ),
+      ),
+    );
+  }
+
   Color _accentForDistance(String distance) {
     if (distance.contains('35')) return const Color(0xFF991B1B);
     if (distance.contains('21')) return AppTheme.crimsonPrimary;
@@ -455,6 +546,19 @@ class _RacesScreenState extends State<RacesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (cat.imageUrl != null && cat.imageUrl!.isNotEmpty) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          cat.imageUrl!,
+                          height: 120,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Row(
                       children: [
                         Container(

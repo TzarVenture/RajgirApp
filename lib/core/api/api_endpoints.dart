@@ -141,4 +141,58 @@ class ApiEndpoints {
       'content/results/${Uri.encodeComponent(distance)}';
   static String contentPhotosByBib(String bib) =>
       'content/photos/by-bib/${Uri.encodeComponent(bib)}';
+
+  // Sponsor Portal
+  static const String sponsorSubmissions = 'partners/sponsor/submissions';
+  static const String sponsorOffers = 'partners/sponsor/offers';
+  static String sponsorOfferById(String id) => 'partners/sponsor/offers/$id';
+  static const String sponsorGiveaways = 'partners/sponsor/giveaways';
+  static String sponsorGiveawayById(String id) => 'partners/sponsor/giveaways/$id';
+
+  // Vendor Portal & Stall Payments
+  static const String vendorStalls = 'partners/vendor/stalls';
+  static const String vendorOrders = 'partners/vendor/orders';
+  static const String vendorFssaiDocument = 'partners/vendor/fssai-document';
+  static const String paymentsVendorStallOrder = 'payments/vendor/stall-order';
+  static const String paymentsVendorStallVerify = 'payments/vendor/stall-verify';
+
+  // Tourism Marketplace & Partner Portal
+  static const String tourismPackages = 'tourism/packages';
+  static String tourismPackageById(String id) => 'tourism/packages/$id';
+  static const String tourismBookings = 'tourism/bookings';
+  static const String tourismBookingsMe = 'tourism/bookings/me';
+  static String tourismBookingCancel(String id) => 'tourism/bookings/$id/cancel';
+  static const String paymentsTourismOrder = 'payments/tourism/order';
+  static const String paymentsTourismVerify = 'payments/tourism/verify';
+
+  static const String tourismPartnerPackages = 'tourism/partner/packages';
+  static String tourismPartnerPackageById(String id) => 'tourism/partner/packages/$id';
+  static String tourismPartnerPackageSubmit(String id) => 'tourism/partner/packages/$id/submit';
+  static String tourismPartnerPackageWithdraw(String id) => 'tourism/partner/packages/$id/withdraw';
+  static const String tourismPartnerBookings = 'tourism/partner/bookings';
+  static String tourismPartnerBookingAccept(String id) => 'tourism/partner/bookings/$id/accept';
+  static String tourismPartnerBookingDecline(String id) => 'tourism/partner/bookings/$id/decline';
+  static String tourismPartnerBookingCheckIn(String id) => 'tourism/partner/bookings/$id/check-in';
+  static String tourismPartnerBookingNoShow(String id) => 'tourism/partner/bookings/$id/no-show';
+  static String tourismPartnerBookingCancel(String id) => 'tourism/partner/bookings/$id/cancel';
+
+  // Admin: Sponsors, Vendors/Stalls, Tourism
+  static const String adminSponsorSubmissions = 'admin/sponsor-submissions';
+  static String adminReviewSponsorOffer(String id) => 'admin/sponsor-offers/$id/review';
+  static String adminReviewSponsorGiveaway(String id) => 'admin/sponsor-giveaways/$id/review';
+  static const String adminStalls = 'admin/stalls';
+  static const String adminStallsRelease = 'admin/stalls/release';
+  static String adminStallStatus(String id) => 'admin/stalls/$id/status';
+  static String adminStallUnassign(String id) => 'admin/stalls/$id/unassign';
+  static String adminStallById(String id) => 'admin/stalls/$id';
+  static const String adminStallOrders = 'admin/stall-orders';
+  static String adminStallOrderRefund(String id) => 'admin/stall-orders/$id/refund';
+  static String adminVendorStall(String id) => 'admin/vendors/$id/stall';
+  static String adminVendorCompliance(String id) => 'admin/vendors/$id/compliance';
+  static const String adminTourismPackages = 'admin/tourism/packages';
+  static String adminTourismPackageReview(String id) => 'admin/tourism/packages/$id/review';
+  static String adminTourismPackageFeature(String id) => 'admin/tourism/packages/$id/feature';
+  static const String adminTourismBookings = 'admin/tourism/bookings';
+  static String adminTourismBookingCancel(String id) => 'admin/tourism/bookings/$id/cancel';
+  static String adminTourismBookingRefunded(String id) => 'admin/tourism/bookings/$id/refunded';
 }

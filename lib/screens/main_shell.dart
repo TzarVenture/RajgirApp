@@ -65,34 +65,70 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ];
 
     return Scaffold(
+      backgroundColor: AppTheme.baseCanvas,
+      extendBody: false,
       body: IndexedStack(
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: const Border(top: BorderSide(color: AppTheme.borderLight, width: 1)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, -3),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 62,
-            child: Row(
-              children: [
-                _buildNavItem(0, 'Home', Icons.home_outlined, Icons.home_rounded),
-                _buildNavItem(1, 'Training', Icons.directions_run_outlined, Icons.directions_run_rounded),
-                _buildNavItem(2, 'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-                _buildNavItem(3, 'Community', Icons.volunteer_activism_outlined, Icons.volunteer_activism_rounded),
-                _buildNavItem(4, 'Results', Icons.emoji_events_outlined, Icons.emoji_events_rounded),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          child: Container(
+            height: 64,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: AppTheme.borderLight),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
               ],
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const count = 5;
+                final slotWidth = constraints.maxWidth / count;
+                return Stack(
+                  children: [
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      left: _currentIndex * slotWidth,
+                      top: 0,
+                      bottom: 0,
+                      width: slotWidth,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [AppTheme.crimsonSoft, Color(0xFFFFE4E6)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        _buildNavItem(0, 'Home', Icons.home_outlined, Icons.home_rounded),
+                        _buildNavItem(1, 'Training', Icons.directions_run_outlined, Icons.directions_run_rounded),
+                        _buildNavItem(2, 'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+                        _buildNavItem(3, 'Community', Icons.volunteer_activism_outlined, Icons.volunteer_activism_rounded),
+                        _buildNavItem(4, 'Results', Icons.emoji_events_outlined, Icons.emoji_events_rounded),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -105,40 +141,31 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final color = selected ? AppTheme.crimsonPrimary : AppTheme.slateMuted;
 
     return Expanded(
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _switchTab(index),
-        splashColor: AppTheme.crimsonSoft,
-        highlightColor: Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              height: 3,
-              width: selected ? 28 : 0,
-              margin: const EdgeInsets.only(bottom: 7),
-              decoration: BoxDecoration(
-                color: AppTheme.crimsonPrimary,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
             AnimatedScale(
               scale: selected ? 1.12 : 1.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutBack,
-              child: Icon(selected ? activeIcon : icon, size: 22, color: color),
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: Icon(selected ? activeIcon : icon, size: 21, color: color),
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 2),
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: color,
                 letterSpacing: 0.1,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

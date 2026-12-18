@@ -117,18 +117,23 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(
-        title: const Text('Volunteer Command Hub'),
+        title: const Text('Volunteer Hub'),
         actions: [
-          IconButton(
+          _elevatedAppBarAction(
+            icon: Icons.support_agent_rounded,
             tooltip: 'Help & Support',
-            icon: const Icon(Icons.support_agent_rounded),
-            onPressed: () {
+            onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SupportTicketsScreen(userRole: ApiRole.VOLUNTEER)),
               );
             },
           ),
-          IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _fetchDashboard),
+          _elevatedAppBarAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onTap: _fetchDashboard,
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: _isLoading
@@ -137,7 +142,47 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ? Center(
                   child: Text(_errorMessage ?? 'No active volunteer record found.'),
                 )
-              : _buildContent(),
+              : RefreshIndicator(
+                  color: AppTheme.crimsonPrimary,
+                  onRefresh: _fetchDashboard,
+                  child: _buildContent(),
+                ),
+    );
+  }
+
+  Widget _elevatedAppBarAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Center(
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTheme.borderLight),
+            boxShadow: const [
+              BoxShadow(color: Color(0x12000000), blurRadius: 6, offset: Offset(0, 2)),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Tooltip(
+                message: tooltip,
+                child: Icon(icon, size: 19, color: AppTheme.obsidianHeadings),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -186,8 +231,10 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(v.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                      Text('ID: VOL-${v.id.substring(0, v.id.length >= 8 ? 8 : v.id.length).toUpperCase()}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, fontWeight: FontWeight.w700)),
+                      Text(
+                        'ID: VOL-${v.id.substring(0, v.id.length >= 8 ? 8 : v.id.length).toUpperCase()}',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 ),
@@ -262,8 +309,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
       {'id': 'cones_placed', 'title': 'Course barriers and direction markers checked'},
     ];
     final doneCount = checklistItems.where((i) => v.checklist[i['id']] != null).length;
+    final checklistRatio = doneCount / checklistItems.length;
 
-    Color dutyColor = AppTheme.slateMuted;
+    Color dutyColor = const Color(0xFF94A3B8);
     if (v.dutyStatus == 'ON_DUTY') dutyColor = AppTheme.successGreen;
     if (v.dutyStatus == 'ON_BREAK') dutyColor = AppTheme.warningOrange;
 
@@ -274,86 +322,180 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
             : 'Off Duty';
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Mobile Overview Hub Welcome Card (matching website Overview Hub)
-          StatusCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // 1. Dark Heritage Hero Welcome Card
+          Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1A1216), Color(0xFF31141B), Color(0xFF451622)],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.16),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _initials(v.fullName),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                Positioned(
+                  right: -10,
+                  top: -10,
+                  child: Icon(
+                    Icons.volunteer_activism_rounded,
+                    size: 118,
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
+                          Stack(
                             children: [
-                              MetricBadge(
-                                label: isApproved
-                                    ? 'Approved'
-                                    : isRejected
-                                        ? 'Application Rejected'
-                                        : 'Application Under Review',
-                                variant: isApproved
-                                    ? BadgeVariant.success
-                                    : isRejected
-                                        ? BadgeVariant.primary
-                                        : BadgeVariant.warning,
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    _initials(v.fullName),
+                                    style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w900, fontSize: 18),
+                                  ),
+                                ),
                               ),
-                              MetricBadge(label: v.rolePreference, variant: BadgeVariant.primary),
-                              MetricBadge(label: dutyText, variant: BadgeVariant.neutral),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 13,
+                                  height: 13,
+                                  decoration: BoxDecoration(
+                                    color: dutyColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: const Color(0xFF1A1216), width: 2),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Welcome, ${v.fullName}',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  v.fullName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
+                                ),
+                                const SizedBox(height: 5),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    _heroPill(
+                                      isApproved
+                                          ? 'Approved'
+                                          : isRejected
+                                              ? 'Rejected'
+                                              : 'Under Review',
+                                      isApproved
+                                          ? const Color(0xFFDCFCE7)
+                                          : isRejected
+                                              ? AppTheme.crimsonSoft
+                                              : const Color(0xFFFDE68A),
+                                      isApproved
+                                          ? AppTheme.successGreen
+                                          : isRejected
+                                              ? AppTheme.crimsonPrimary
+                                              : const Color(0xFF78350F),
+                                    ),
+                                    _heroPill(
+                                      v.rolePreference,
+                                      Colors.white.withValues(alpha: 0.14),
+                                      Colors.white,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Race Day: Sun, 21 Nov, 2027 · Briefing: 20 Nov, 3:00 pm (Rajgir Sports Complex)',
-                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _quickChip(Icons.schedule_rounded, 'Duty & Shift', true, () => _openSection('duty')),
-                    _quickChip(Icons.badge_outlined, 'Crew Badge', false, _showCrewBadgeSheet),
-                    _quickChip(Icons.checklist_rounded, 'Checklist ($doneCount/${checklistItems.length})', false, () => _openSection('checklist')),
-                    _quickChip(Icons.menu_book_rounded, 'Field SOPs', false, _showFieldSopSheet),
-                  ],
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          _heroInfoChip(Icons.flag_rounded, 'Race: 21 Nov 2027'),
+                          _heroInfoChip(Icons.groups_rounded, 'Briefing: 20 Nov · 3 PM'),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 12),
+
+          // 2. 4-Icon Quick Actions Strip
+          Row(
+            children: [
+              Expanded(
+                child: _quickActionTile(
+                  Icons.schedule_rounded,
+                  'Duty',
+                  AppTheme.crimsonPrimary,
+                  () => _openSection('duty'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickActionTile(
+                  Icons.badge_outlined,
+                  'Badge',
+                  const Color(0xFF1D4ED8),
+                  _showCrewBadgeSheet,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickActionTile(
+                  Icons.checklist_rounded,
+                  '$doneCount/${checklistItems.length} Tasks',
+                  const Color(0xFF0F766E),
+                  () => _openSection('checklist'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _quickActionTile(
+                  Icons.menu_book_rounded,
+                  'SOPs',
+                  AppTheme.stupaGoldDark,
+                  _showFieldSopSheet,
+                ),
+              ),
+            ],
+          ),
+
           if (isRejected) ...[
             const SizedBox(height: 12),
             StatusCard(
@@ -374,7 +516,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Your volunteer application was rejected. You can submit a re-appeal to be reconsidered by the organizing committee.',
+                    'Your volunteer application was rejected. Submit a re-appeal to be reconsidered.',
                     style: TextStyle(fontSize: 12.5, color: AppTheme.charcoalBody, height: 1.4),
                   ),
                   const SizedBox(height: 12),
@@ -388,32 +530,66 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // 2x2 Compact Mobile KPI Grid (matching website 4 metric cards)
+          // 3. 2x2 Visual Icon KPI Grid
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: 1.55,
+            childAspectRatio: 1.5,
             children: [
-              _kpiTile('LIVE DUTY STATUS', dutyText, 'Shift timing confirmed by supervisor', dutyColor),
-              _kpiTile('DEPLOYMENT STATION', v.assignedStation ?? 'Unassigned', 'Sector: ${v.assignedSector ?? 'TBA'}', AppTheme.obsidianHeadings),
-              _kpiTile('STATION SUPERVISOR', v.supervisorName ?? 'Volunteer Desk', v.supervisorPhone ?? 'Assigned before race week', AppTheme.obsidianHeadings),
-              _kpiTile('SERVICE & ACTIVITY', '${_dashboard!.attendance.length} shifts', '${_dashboard!.incidents.length} incident reports', AppTheme.crimsonPrimary),
+              _kpiTile(
+                icon: Icons.radio_button_checked_rounded,
+                iconBg: dutyColor.withValues(alpha: 0.14),
+                iconColor: dutyColor,
+                label: 'DUTY STATUS',
+                value: dutyText,
+                sub: isCheckedIn ? 'Logged in' : 'Standby',
+                valueColor: dutyColor == const Color(0xFF94A3B8) ? AppTheme.obsidianHeadings : dutyColor,
+              ),
+              _kpiTile(
+                icon: Icons.location_on_rounded,
+                iconBg: AppTheme.crimsonSoft,
+                iconColor: AppTheme.crimsonPrimary,
+                label: 'STATION',
+                value: v.assignedStation ?? 'Unassigned',
+                sub: 'Sector ${v.assignedSector ?? 'TBA'}',
+                valueColor: AppTheme.obsidianHeadings,
+              ),
+              _kpiTile(
+                icon: Icons.support_agent_rounded,
+                iconBg: const Color(0xFFEFF6FF),
+                iconColor: const Color(0xFF1D4ED8),
+                label: 'SUPERVISOR',
+                value: v.supervisorName ?? 'Volunteer Desk',
+                sub: v.supervisorPhone ?? 'Assigned race week',
+                valueColor: AppTheme.obsidianHeadings,
+              ),
+              _kpiTile(
+                icon: Icons.assessment_rounded,
+                iconBg: AppTheme.stupaGoldLight,
+                iconColor: AppTheme.stupaGoldDark,
+                label: 'ACTIVITY',
+                value: '${_dashboard!.attendance.length} Shifts',
+                sub: '${_dashboard!.incidents.length} Incidents',
+                valueColor: AppTheme.crimsonPrimary,
+              ),
             ],
           ),
           const SizedBox(height: 16),
 
-          // Station & Shift Status Banner
+          // 4. Station & Shift Command Card
           Container(
             key: _dutyKey,
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
               ),
               borderRadius: BorderRadius.circular(20),
@@ -427,9 +603,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: dutyColor.withOpacity(0.2),
+                        color: dutyColor.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: dutyColor.withOpacity(0.5)),
+                        border: Border.all(color: dutyColor.withValues(alpha: 0.6)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -442,8 +618,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                           const SizedBox(width: 6),
                           Text(
                             v.dutyStatus.replaceAll('_', ' '),
-                            style: TextStyle(
-                              color: dutyColor,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
@@ -451,54 +627,75 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                         ],
                       ),
                     ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        v.status?.toUpperCase() ?? 'PENDING',
+                        style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 10.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  v.assignedStation ?? 'Hydration Station #3 (Ratnagiri Hill base)',
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.water_drop_rounded, size: 14, color: AppTheme.stupaGold),
+                    const SizedBox(width: 5),
                     Text(
-                      'STATUS: ${v.status?.toUpperCase() ?? 'APPROVED'}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                      v.assignedRole ?? v.rolePreference,
+                      style: const TextStyle(fontSize: 13, color: AppTheme.stupaGold, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  v.assignedStation ?? 'Hydration Station #3 (Ratnagiri Hill base)',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Role: ${v.assignedRole ?? v.rolePreference}',
-                  style: const TextStyle(fontSize: 13, color: AppTheme.stupaGold, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 20),
-
-                // Duty Toggle Buttons
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: isCheckedIn ? () => _changeDutyStatus('ON_DUTY') : null,
+                        icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
+                        label: const Text('ON DUTY', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: v.dutyStatus == 'ON_DUTY' ? AppTheme.successGreen : Colors.white12,
+                          backgroundColor: v.dutyStatus == 'ON_DUTY' ? AppTheme.successGreen : Colors.white.withValues(alpha: 0.16),
+                          disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
                           foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white54,
+                          elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                          ),
                         ),
-                        child: const Text('ON DUTY', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: isCheckedIn ? () => _changeDutyStatus('ON_BREAK') : null,
+                        icon: const Icon(Icons.pause_circle_filled_rounded, size: 16),
+                        label: const Text('ON BREAK', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: v.dutyStatus == 'ON_BREAK' ? AppTheme.warningOrange : Colors.white12,
+                          backgroundColor: v.dutyStatus == 'ON_BREAK' ? AppTheme.warningOrange : Colors.white.withValues(alpha: 0.16),
+                          disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
                           foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white54,
+                          elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                          ),
                         ),
-                        child: const Text('ON BREAK', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                       ),
                     ),
                   ],
@@ -506,38 +703,37 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Shift Check-in / Check-out Tile
+          // 5. Shift Check-in / Check-out Card
           StatusCard(
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
-                    color: isCheckedIn ? const Color(0xFFF0FDF4) : AppTheme.baseCanvas,
-                    shape: BoxShape.circle,
+                    color: isCheckedIn ? const Color(0xFFDCFCE7) : AppTheme.inputFill,
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     isCheckedIn ? Icons.how_to_reg_rounded : Icons.login_rounded,
                     color: isCheckedIn ? AppTheme.successGreen : AppTheme.slateMuted,
-                    size: 26,
+                    size: 24,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isCheckedIn ? 'Checked In' : 'Shift Not Started',
+                        isCheckedIn ? 'Checked In' : 'Shift Standby',
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isCheckedIn
-                            ? 'Currently logged on station'
-                            : 'Check in upon reaching your assigned sector',
+                        isCheckedIn ? 'Active on station' : 'Check in on arrival',
                         style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                       ),
                     ],
@@ -552,7 +748,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                               ? 'Race Week'
                               : 'Check In',
                   variant: isCheckedIn ? ButtonVariant.outline : ButtonVariant.primary,
-                  height: 42,
+                  height: 40,
                   onPressed: isCheckedIn
                       ? _handleCheckOut
                       : (isApproved && checkInOpen)
@@ -562,45 +758,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Supervisor & Station Details
-          StatusCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sector Supervisor',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(Icons.person_pin_rounded, color: AppTheme.crimsonPrimary, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            v.supervisorName ?? 'Volunteer Desk',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                          ),
-                          Text(
-                            v.supervisorPhone ?? 'Coordinator assigned before race week',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Station Checklist Section
+          // 6. Visual Station Checklist with Progress Bar
           Container(
             key: _checklistKey,
             child: StatusCard(
@@ -608,23 +768,54 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Station Operational Checklist',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F766E).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(Icons.checklist_rounded, color: Color(0xFF0F766E), size: 19),
                       ),
-                      Icon(Icons.checklist_rounded, color: isApproved ? AppTheme.stupaGoldDark : AppTheme.slateMuted, size: 20),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Station Checklist',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.baseCanvas,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '$doneCount / ${checklistItems.length}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F766E)),
+                        ),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: checklistRatio,
+                      minHeight: 6,
+                      backgroundColor: AppTheme.inputFill,
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0F766E)),
+                    ),
+                  ),
                   if (!isApproved) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     const Text(
-                      'Checklist unlocks once your volunteer application is approved.',
-                      style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                      'Unlocks after approval',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
                     ),
                   ],
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   ...checklistItems.map((item) {
                     final itemId = item['id']!;
                     final isDone = v.checklist[itemId] != null;
@@ -633,7 +824,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       activeColor: AppTheme.successGreen,
-                      title: Text(item['title']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      title: Text(item['title']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       onChanged: isApproved ? (val) => _toggleChecklist(itemId, val ?? false) : null,
                     );
                   }),
@@ -641,35 +832,36 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Emergency SOS & Incident Reporting Section
+          // 7. Emergency SOS & Incident Alert Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppTheme.crimsonSoft,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppTheme.crimsonBorder, width: 1.5),
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  width: 46,
+                  height: 46,
                   decoration: const BoxDecoration(color: AppTheme.crimsonPrimary, shape: BoxShape.circle),
                   child: const Icon(Icons.emergency_rounded, color: Colors.white, size: 24),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Incident / SOS Alert',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.crimsonPrimary),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: AppTheme.crimsonPrimary),
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'Report medical emergencies, hazards, or lost runners directly to Race Control.',
+                        'Medical, hazard or lost runner',
                         style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody),
                       ),
                     ],
@@ -684,22 +876,24 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.crimsonPrimary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                   ),
-                  child: const Text('Report'),
+                  child: const Text('Report', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // Reported Incidents List
+          // 8. Reported Incidents List
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Recent Station Incidents',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                'Station Incidents',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
               ),
               MetricBadge(
                 label: '${_dashboard!.incidents.length} Reported',
@@ -707,18 +901,20 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           if (_dashboard!.incidents.isEmpty)
             StatusCard(
-              child: const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'No active incidents at your station. Clear course!',
-                    style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.verified_outlined, color: AppTheme.successGreen, size: 18),
+                  SizedBox(width: 8),
+                  Text(
+                    'All clear at your station',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
                   ),
-                ),
+                ],
               ),
             )
           else
@@ -759,68 +955,133 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen> {
                 ),
               );
             }),
-          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _quickChip(IconData icon, String label, bool primary, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: primary ? AppTheme.crimsonPrimary : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: primary ? AppTheme.crimsonPrimary : AppTheme.borderLight),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: primary ? Colors.white : AppTheme.obsidianHeadings),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: primary ? Colors.white : AppTheme.obsidianHeadings,
+  Widget _heroPill(String label, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: fg),
+      ),
+    );
+  }
+
+  Widget _heroInfoChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: const Color(0xFFFDE68A)),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickActionTile(IconData icon, String label, Color color, VoidCallback onTap) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.borderLight),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 17, color: color),
               ),
-            ),
-          ],
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _kpiTile(String label, String value, String sub, Color valueColor) {
+  Widget _kpiTile({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String label,
+    required String value,
+    required String sub,
+    required Color valueColor,
+  }) {
     return StatusCard(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.6),
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(7)),
+                child: Icon(icon, size: 14, color: iconColor),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.5),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: valueColor),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: AppTheme.slateMuted),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: valueColor),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10.5, color: AppTheme.slateMuted),
+              ),
+            ],
           ),
         ],
       ),

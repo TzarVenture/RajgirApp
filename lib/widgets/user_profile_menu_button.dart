@@ -9,7 +9,7 @@ import '../screens/runner/runner_registration_wizard.dart';
 
 /// Top-right user avatar pill (`SR v`) with a dropdown menu matching the website:
 /// Header (Initials, Name, Role badge, Status badge) + Portal, Profile settings, Log out.
-class UserProfileMenuButton extends StatelessWidget {
+class UserProfileMenuButton extends StatefulWidget {
   final ApiUser? user;
   final VoidCallback? onProfileChanged;
 
@@ -18,6 +18,16 @@ class UserProfileMenuButton extends StatelessWidget {
     required this.user,
     this.onProfileChanged,
   });
+
+  @override
+  State<UserProfileMenuButton> createState() => _UserProfileMenuButtonState();
+}
+
+class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
+  bool _menuOpen = false;
+
+  ApiUser? get user => widget.user;
+  VoidCallback? get onProfileChanged => widget.onProfileChanged;
 
   String get _initials {
     final f = user?.firstName.isNotEmpty == true ? user!.firstName[0] : 'R';
@@ -134,7 +144,12 @@ class UserProfileMenuButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: AppTheme.borderLight),
         ),
-        onSelected: (v) => _handleSelection(context, v),
+        onOpened: () => setState(() => _menuOpen = true),
+        onCanceled: () => setState(() => _menuOpen = false),
+        onSelected: (v) {
+          setState(() => _menuOpen = false);
+          _handleSelection(context, v);
+        },
         itemBuilder: (_) => [
           PopupMenuItem<String>(
             enabled: false,
@@ -240,12 +255,22 @@ class UserProfileMenuButton extends StatelessWidget {
             ),
           ),
         ],
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppTheme.stupaGoldBorder),
+            border: Border.all(
+              color: _menuOpen ? AppTheme.crimsonPrimary : AppTheme.stupaGoldBorder,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -253,13 +278,26 @@ class UserProfileMenuButton extends StatelessWidget {
               CircleAvatar(
                 radius: 13,
                 backgroundColor: AppTheme.crimsonPrimary,
-                child: Text(
-                  _initials,
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                ),
+                backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
+                    ? NetworkImage(user!.avatarUrl!)
+                    : null,
+                child: (user?.avatarUrl == null || user!.avatarUrl!.isEmpty)
+                    ? Text(
+                        _initials,
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                      )
+                    : null,
               ),
               const SizedBox(width: 2),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppTheme.slateMuted),
+              AnimatedRotation(
+                turns: _menuOpen ? 0.5 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: _menuOpen ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+                ),
+              ),
             ],
           ),
         ),

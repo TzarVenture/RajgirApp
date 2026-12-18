@@ -12,7 +12,8 @@ import '../../widgets/status_card.dart';
 
 class SupportTicketsScreen extends StatefulWidget {
   final ApiRole? userRole;
-  const SupportTicketsScreen({super.key, this.userRole});
+  final String? customTitle;
+  const SupportTicketsScreen({super.key, this.userRole, this.customTitle});
 
   @override
   State<SupportTicketsScreen> createState() => _SupportTicketsScreenState();
@@ -152,7 +153,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> with Single
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(
-        title: const Text('Help & Support Desk'),
+        title: Text(widget.customTitle ?? 'Help & Support Desk'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _loadTickets),
         ],

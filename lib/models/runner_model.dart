@@ -18,6 +18,7 @@ class RaceCategory {
   final String? registrationOpensAt;
   final String? registrationClosesAt;
   final String registrationState;
+  final String? imageUrl;
 
   const RaceCategory({
     this.id,
@@ -37,6 +38,7 @@ class RaceCategory {
     this.registrationOpensAt,
     this.registrationClosesAt,
     this.registrationState = 'OPEN',
+    this.imageUrl,
   });
 
   bool get isClosed => registrationState == 'CLOSED';
@@ -71,6 +73,7 @@ class RaceCategory {
       registrationOpensAt: json['registrationOpensAt'] as String?,
       registrationClosesAt: json['registrationClosesAt'] as String?,
       registrationState: json['registrationState'] as String? ?? 'OPEN',
+      imageUrl: (json['imageUrl'] as String?)?.trim(),
     );
   }
 
