@@ -1,3 +1,35 @@
+/// Where a community runs (backend CommunityGroundView). One per community.
+class CommunityGround {
+  final String name;
+  final String? area;
+  final String? mapUrl;
+  final String? schedule;
+  final String? meetingNote;
+
+  const CommunityGround({required this.name, this.area, this.mapUrl, this.schedule, this.meetingNote});
+
+  static CommunityGround? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final name = json['name'] as String? ?? '';
+    if (name.isEmpty) return null;
+    return CommunityGround(
+      name: name,
+      area: json['area'] as String?,
+      mapUrl: json['mapUrl'] as String?,
+      schedule: json['schedule'] as String?,
+      meetingNote: json['meetingNote'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name.trim(),
+        if ((area ?? '').trim().isNotEmpty) 'area': area!.trim(),
+        if ((mapUrl ?? '').trim().isNotEmpty) 'mapUrl': mapUrl!.trim(),
+        if ((schedule ?? '').trim().isNotEmpty) 'schedule': schedule!.trim(),
+        if ((meetingNote ?? '').trim().isNotEmpty) 'meetingNote': meetingNote!.trim(),
+      };
+}
+
 class ClubCommunity {
   final String id;
   final String name;
@@ -9,8 +41,24 @@ class ClubCommunity {
   final String myStatus; // OWNER | MEMBER | PENDING | REJECTED | NONE
   final String? channelId;
   final int pendingRequests;
+  final CommunityGround? ground;
+  final String? groundName;
+  final String visibility; // PUBLIC | PRIVATE
+  final int maxMembers;
+  final bool isFull;
+  final bool frozen;
+  final String? myRole; // OWNER | ADMIN | MEMBER
+  final bool adminsOnlyPost;
 
   const ClubCommunity({
+    this.ground,
+    this.groundName,
+    this.visibility = 'PUBLIC',
+    this.maxMembers = 0,
+    this.isFull = false,
+    this.frozen = false,
+    this.myRole,
+    this.adminsOnlyPost = false,
     required this.id,
     required this.name,
     required this.description,
@@ -26,6 +74,7 @@ class ClubCommunity {
   bool get isOwner => myStatus == 'OWNER';
   bool get isMember => myStatus == 'MEMBER' || myStatus == 'OWNER';
   bool get isPending => myStatus == 'PENDING';
+  bool get canManage => isOwner || myRole == 'ADMIN';
 
   factory ClubCommunity.fromJson(Map<String, dynamic> json) {
     return ClubCommunity(
@@ -39,6 +88,14 @@ class ClubCommunity {
       myStatus: json['myStatus'] as String? ?? 'NONE',
       channelId: json['channelId'] as String?,
       pendingRequests: (json['pendingRequests'] as num?)?.toInt() ?? 0,
+      ground: CommunityGround.fromJson(json['ground']),
+      groundName: json['groundName'] as String? ?? (json['ground'] is Map ? json['ground']['name'] as String? : null),
+      visibility: json['visibility'] as String? ?? 'PUBLIC',
+      maxMembers: (json['maxMembers'] as num?)?.toInt() ?? 0,
+      isFull: json['isFull'] as bool? ?? false,
+      frozen: json['frozen'] as bool? ?? false,
+      myRole: json['myRole'] as String?,
+      adminsOnlyPost: json['adminsOnlyPost'] as bool? ?? false,
     );
   }
 }

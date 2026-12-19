@@ -135,6 +135,13 @@ class ApiEndpoints {
 
   // Public Content (Results & Photos)
   static const String contentResults = 'content/results';
+  static const String contentMedia = 'content/media';
+  static const String contentAlbums = 'content/albums';
+  static String contentAlbum(String slug) => 'content/albums/${Uri.encodeComponent(slug)}';
+  static const String contentVideos = 'content/videos';
+  static const String contentPress = 'content/press';
+  static String contentPressItem(String slug) => 'content/press/${Uri.encodeComponent(slug)}';
+  static const String contentPressKit = 'content/press-kit';
   static const String contentResultsSearch = 'content/results/search';
   static String contentResultEntry(String id) => 'content/results/entry/$id';
   static String contentLeaderboard(String distance) =>

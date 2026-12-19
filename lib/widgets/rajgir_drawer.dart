@@ -8,6 +8,7 @@ import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/communities/communities_screen.dart';
+import '../screens/media/media_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../screens/influencer/influencer_dashboard_screen.dart';
 import '../screens/profile/profile_hub_screen.dart';
@@ -232,6 +233,14 @@ class RajgirDrawer extends StatelessWidget {
                       icon: Icons.emoji_events_rounded,
                       label: 'Results',
                       onTap: () => _selectTab(context, 4),
+                    ),
+                    _drawerItem(
+                      icon: Icons.photo_library_rounded,
+                      label: 'Photos, Videos & Press',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MediaScreen()));
+                      },
                     ),
                     _drawerItem(
                       icon: Icons.hotel_rounded,

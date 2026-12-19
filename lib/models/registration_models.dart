@@ -177,8 +177,10 @@ class VendorRegistrationDto {
   final String stallSize;
   final String? fssaiNumber;
   final bool electricPowerRequired;
+  final String? categoryOther;
 
   VendorRegistrationDto({
+    this.categoryOther,
     required this.businessName,
     required this.stallCategory,
     required this.stallSize,
@@ -190,6 +192,7 @@ class VendorRegistrationDto {
         'businessName': businessName,
         'stallCategory': stallCategory,
         'stallSize': stallSize,
+        if (categoryOther != null) 'categoryOther': categoryOther,
         if (fssaiNumber != null) 'fssaiNumber': fssaiNumber,
         'electricPowerRequired': electricPowerRequired,
       };

@@ -83,14 +83,19 @@ const _tracks = <_Track>[
   ]),
   _Track('Expo / Food Stall', 'vendor', [
     _Field('businessName', 'Business / Brand Name'),
+    // Mirrors backend/src/common/constants/vendors.ts (VENDOR_CATEGORIES).
     _Field('stallCategory', 'Stall Category', options: [
       'Running Apparel & Shoes', 'Sports Nutrition & Energy', 'Healthy Food & Refreshments',
-      'Sports Tech & Wearables', 'Physiotherapy & Recovery', 'Bihar Handicrafts & Souvenirs'
+      'Street Food & Snacks', 'Beverages, Tea & Coffee', 'Sports Tech & Wearables',
+      'Physiotherapy & Recovery', 'Health, Fitness & Wellness', 'Bihar Handicrafts & Souvenirs',
+      'Books, Art & Photography', 'Travel, Hotels & Tourism', 'Banking, Insurance & Finance',
+      'NGO & Social Cause', 'Other'
     ]),
+    _Field('categoryOther', 'If "Other": what will you sell?', required: false),
     _Field('stallSize', 'Stall Footprint', options: [
       'Standard Expo Stall (3x3m)', 'Double Premium Stall (6x3m)', 'Outdoor Food Kiosk Space'
     ]),
-    _Field('fssaiNumber', 'FSSAI No. (food / supplements only)', required: false),
+    _Field('fssaiNumber', 'FSSAI No. (14 digits, required for food & drink)', required: false),
     _Field('electricPowerRequired', 'Electric power required at stall', isBool: true),
   ]),
   _Track('Tourism & Hospitality', 'tourism', [
@@ -194,6 +199,22 @@ class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistratio
       setState(() => _errorMessage = 'Parental consent confirmation is required.');
       return;
     }
+    if (_track.type == 'vendor') {
+      const food = {'Sports Nutrition & Energy', 'Healthy Food & Refreshments', 'Street Food & Snacks', 'Beverages, Tea & Coffee'};
+      final fssai = _s('fssaiNumber');
+      String? err;
+      if (_s('stallCategory') == 'Other' && _s('categoryOther').isEmpty) {
+        err = 'Tell us what you will sell when you choose "Other".';
+      } else if (fssai.isNotEmpty && !RegExp(r'^\d{14}$').hasMatch(fssai)) {
+        err = 'An FSSAI number has exactly 14 digits.';
+      } else if (fssai.isEmpty && (food.contains(_s('stallCategory')) || _s('stallSize') == 'Outdoor Food Kiosk Space')) {
+        err = 'An FSSAI number is required for food and drink stalls.';
+      }
+      if (err != null) {
+        setState(() => _errorMessage = err);
+        return;
+      }
+    }
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -253,6 +274,7 @@ class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistratio
             businessName: _s('businessName'),
             stallCategory: _s('stallCategory'),
             stallSize: _s('stallSize'),
+            categoryOther: _s('stallCategory') == 'Other' ? _opt('categoryOther') : null,
             fssaiNumber: _opt('fssaiNumber'),
             electricPowerRequired: _bools['electricPowerRequired'] ?? false,
           ));

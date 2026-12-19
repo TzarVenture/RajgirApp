@@ -250,13 +250,29 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
               c.description,
               style: const TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
             ),
+            if (c.ground != null) ...[
+              const SizedBox(height: 10),
+              _GroundTile(ground: c.ground!),
+            ] else if (c.canManage) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: () => _openGroundDialog(c),
+                icon: const Icon(Icons.add_location_alt_outlined, size: 16),
+                label: const Text('Add where your group runs'),
+              ),
+            ],
+            if (c.frozen) ...[
+              const SizedBox(height: 8),
+              const Text('This community is frozen by the organisers.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
                 const Icon(Icons.people_outline_rounded, size: 15, color: AppTheme.slateMuted),
                 const SizedBox(width: 5),
                 Text(
-                  '${c.memberCount} member${c.memberCount == 1 ? "" : "s"}',
+                  '${c.memberCount}${c.maxMembers > 0 ? "/${c.maxMembers}" : ""} member${c.memberCount == 1 ? "" : "s"}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
                 ),
                 const Spacer(),
@@ -276,7 +292,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                   )
-                else if (c.myStatus == 'NONE' || c.myStatus == 'REJECTED')
+                else if ((c.myStatus == 'NONE' || c.myStatus == 'REJECTED') && !c.isFull && !c.frozen)
                   OutlinedButton(
                     onPressed: () => _openJoinRequestDialog(c),
                     child: const Text('Request to Join'),
@@ -298,6 +314,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                     onPressed: () => _openMembersSheet(c),
                     icon: const Icon(Icons.group_outlined, size: 16),
                     label: const Text('Members'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openGroundDialog(c),
+                    icon: const Icon(Icons.place_outlined, size: 16),
+                    label: const Text('Ground'),
                   ),
                 ],
               ),
@@ -430,6 +451,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
     final descCtrl = TextEditingController();
     final cityCtrl = TextEditingController();
     final focusCtrl = TextEditingController();
+    final ground = _GroundControllers();
     final formKey = GlobalKey<FormState>();
     bool saving = false;
 
@@ -467,6 +489,8 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                     decoration: const InputDecoration(labelText: 'Description'),
                     validator: (v) => (v ?? '').trim().length < 10 ? 'Min 10 characters' : null,
                   ),
+                  const SizedBox(height: 16),
+                  ...ground.fields(),
                 ],
               ),
             ),
@@ -486,6 +510,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                           description: descCtrl.text,
                           city: cityCtrl.text,
                           focus: focusCtrl.text,
+                          ground: ground.value,
                         );
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) _loadData();
@@ -508,6 +533,51 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
     descCtrl.dispose();
     cityCtrl.dispose();
     focusCtrl.dispose();
+    ground.dispose();
+  }
+
+  Future<void> _openGroundDialog(ClubCommunity c) async {
+    final ground = _GroundControllers(c.ground);
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          title: Text(c.ground == null ? 'Add Running Ground' : 'Edit Running Ground'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: ground.fields())),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDlgState(() => saving = true);
+                      try {
+                        await ApiClient().updateCommunityGround(c.id, ground.value);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) _loadData();
+                      } on ApiException catch (e) {
+                        setDlgState(() => saving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                          );
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Saving...' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ground.dispose();
   }
 
   Future<void> _openRequestsSheet(ClubCommunity c) async {
@@ -595,6 +665,122 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// Form controllers for a community ground (mirrors backend CommunityGroundDto limits).
+class _GroundControllers {
+  static final _mapsUrl = RegExp(
+      r'^https://(?:(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?/maps|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?/|maps\.app\.goo\.gl/|goo\.gl/maps/)\S*$',
+      caseSensitive: false);
+  final TextEditingController name, area, mapUrl, schedule, note;
+
+  _GroundControllers([CommunityGround? g])
+      : name = TextEditingController(text: g?.name ?? ''),
+        area = TextEditingController(text: g?.area ?? ''),
+        mapUrl = TextEditingController(text: g?.mapUrl ?? ''),
+        schedule = TextEditingController(text: g?.schedule ?? ''),
+        note = TextEditingController(text: g?.meetingNote ?? '');
+
+  CommunityGround get value => CommunityGround(
+        name: name.text.trim(),
+        area: area.text,
+        mapUrl: mapUrl.text,
+        schedule: schedule.text,
+        meetingNote: note.text,
+      );
+
+  String? Function(String?) _max(int n) => (v) => (v ?? '').trim().length > n ? 'Max $n characters' : null;
+
+  List<Widget> fields() => [
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Where your group runs', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: name,
+          decoration: const InputDecoration(labelText: 'Ground name', hintText: 'e.g. Rajgir Sports Complex'),
+          validator: (v) {
+            final t = (v ?? '').trim();
+            return t.length < 2 || t.length > 80 ? 'Ground name must be 2 to 80 characters' : null;
+          },
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: area,
+          decoration: const InputDecoration(labelText: 'Area / landmark (optional)'),
+          validator: _max(120),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: schedule,
+          decoration: const InputDecoration(labelText: 'Run days & time (optional)', hintText: 'Sun 6:00 AM, Wed 6:30 AM'),
+          validator: _max(80),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: mapUrl,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(labelText: 'Google Maps link (optional)'),
+          validator: (v) {
+            final t = (v ?? '').trim();
+            if (t.isEmpty) return null;
+            if (t.length > 500 || !_mapsUrl.hasMatch(t)) return 'Paste a Google Maps link';
+            return null;
+          },
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: note,
+          decoration: const InputDecoration(labelText: 'Meeting point (optional)'),
+          validator: _max(200),
+        ),
+      ];
+
+  void dispose() {
+    for (final c in [name, area, mapUrl, schedule, note]) {
+      c.dispose();
+    }
+  }
+}
+
+class _GroundTile extends StatelessWidget {
+  final CommunityGround ground;
+  const _GroundTile({required this.ground});
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = [ground.area, ground.schedule].where((e) => (e ?? '').isNotEmpty).join(' · ');
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppTheme.warmHeritage,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.stupaGoldBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.place_rounded, size: 18, color: AppTheme.stupaGoldDark),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ground.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                if ((ground.meetingNote ?? '').isNotEmpty)
+                  Text(ground.meetingNote!, style: const TextStyle(fontSize: 12, color: AppTheme.charcoalBody)),
+                if ((ground.mapUrl ?? '').isNotEmpty)
+                  SelectableText(ground.mapUrl!, style: const TextStyle(fontSize: 11, color: AppTheme.crimsonPrimary)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -174,6 +174,91 @@ class AppTheme {
         thickness: 1,
         space: 24,
       ),
+      textTheme: TextTheme(
+        headlineSmall: TextStyle(fontFamily: fontFamily, fontSize: 22, fontWeight: FontWeight.w800, color: obsidianHeadings, letterSpacing: -0.3),
+        titleLarge: TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w800, color: obsidianHeadings),
+        titleMedium: TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w700, color: obsidianHeadings),
+        bodyLarge: TextStyle(fontFamily: fontFamily, fontSize: 15, height: 1.5, color: charcoalBody),
+        bodyMedium: TextStyle(fontFamily: fontFamily, fontSize: 14, height: 1.45, color: charcoalBody),
+        bodySmall: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.4, color: slateMuted),
+        labelLarge: TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: crimsonPrimary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: crimsonPrimary,
+        unselectedLabelColor: slateMuted,
+        indicatorColor: crimsonPrimary,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: borderLight,
+        labelStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: surfaceElevated,
+        selectedColor: crimsonSoft,
+        side: const BorderSide(color: borderLight),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        labelStyle: TextStyle(fontFamily: fontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: charcoalBody),
+        secondaryLabelStyle: TextStyle(fontFamily: fontFamily, fontSize: 13, fontWeight: FontWeight.w700, color: crimsonPrimary),
+        checkmarkColor: crimsonPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        titleTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w800, color: obsidianHeadings),
+        contentTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, height: 1.45, color: charcoalBody),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: borderLight,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: obsidianHeadings,
+        contentTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: crimsonPrimary,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        shape: StadiumBorder(),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: crimsonPrimary,
+        linearTrackColor: borderLight,
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: slateMuted,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? crimsonPrimary : null),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? crimsonPrimary : null),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: borderLight)),
+      ),
     );
   }
 }

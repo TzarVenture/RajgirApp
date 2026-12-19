@@ -502,7 +502,28 @@ class _TourismPartnerPortalSectionState extends State<TourismPartnerPortalSectio
     final descCtrl = TextEditingController();
     final priceCtrl = TextEditingController(text: '3500');
     final capCtrl = TextEditingController(text: '10');
+    final includesCtrl = TextEditingController(text: 'Breakfast, Wi-Fi');
+    final discountCtrl = TextEditingController(text: '10');
+    final guestsCtrl = TextEditingController(text: '2');
+    final nightsCtrl = TextEditingController(text: '1');
+    final minNightsCtrl = TextEditingController(text: '1');
+    final maxNightsCtrl = TextEditingController(text: '4');
+    final fromCtrl = TextEditingController(text: '2027-11-19');
+    final toCtrl = TextEditingController(text: '2027-11-23');
+    final policyCtrl = TextEditingController(text: 'Free cancellation until 7 days before arrival.');
     String kind = 'STAY';
+    int n(TextEditingController c, int d) => int.tryParse(c.text.trim()) ?? d;
+    Future<void> pickDate(TextEditingController c) async {
+      final d = await showDatePicker(
+        context: context,
+        initialDate: DateTime.tryParse(c.text) ?? DateTime(2027, 11, 19),
+        firstDate: DateTime.now(),
+        lastDate: DateTime(2030),
+      );
+      if (d != null) {
+        c.text = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      }
+    }
     bool saving = false;
 
     await showModalBottomSheet<void>(
@@ -545,6 +566,43 @@ class _TourismPartnerPortalSectionState extends State<TourismPartnerPortalSectio
                       Expanded(child: CustomTextField(controller: capCtrl, label: 'Capacity / Day', keyboardType: TextInputType.number)),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  CustomTextField(controller: includesCtrl, label: 'What\'s included (comma separated)'),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: CustomTextField(controller: discountCtrl, label: 'Runner discount %', keyboardType: TextInputType.number)),
+                      const SizedBox(width: 10),
+                      Expanded(child: CustomTextField(controller: guestsCtrl, label: 'Max guests / unit', keyboardType: TextInputType.number)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (kind == 'STAY')
+                    Row(
+                      children: [
+                        Expanded(child: CustomTextField(controller: minNightsCtrl, label: 'Min nights', keyboardType: TextInputType.number)),
+                        const SizedBox(width: 10),
+                        Expanded(child: CustomTextField(controller: maxNightsCtrl, label: 'Max nights', keyboardType: TextInputType.number)),
+                      ],
+                    )
+                  else if (kind == 'PACKAGE')
+                    CustomTextField(controller: nightsCtrl, label: 'Package length (nights)', keyboardType: TextInputType.number),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomTextField(
+                            controller: fromCtrl, label: 'Available from', readOnly: true, onTap: () => pickDate(fromCtrl)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomTextField(
+                            controller: toCtrl, label: 'Available to', readOnly: true, onTap: () => pickDate(toCtrl)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  CustomTextField(controller: policyCtrl, label: 'Cancellation policy (min 10 chars)', maxLines: 2),
                   const SizedBox(height: 14),
                   CustomButton(
                     text: 'Save Draft',
@@ -558,17 +616,22 @@ class _TourismPartnerPortalSectionState extends State<TourismPartnerPortalSectio
                           'title': titleCtrl.text.trim(),
                           'summary': summaryCtrl.text.trim(),
                           'description': descCtrl.text.trim(),
-                          'includes': ['Breakfast'],
-                          'priceInr': int.tryParse(priceCtrl.text.trim()) ?? 1000,
-                          'runnerDiscountPct': 10,
-                          'capacityPerDay': int.tryParse(capCtrl.text.trim()) ?? 5,
-                          'maxGuestsPerUnit': 2,
-                          'durationNights': kind == 'PACKAGE' ? 1 : 0,
-                          'minNights': 1,
-                          'maxNights': 4,
-                          'availableFrom': '2027-11-19',
-                          'availableTo': '2027-11-23',
-                          'cancellationPolicy': 'Free cancellation until 7 days before arrival.',
+                          'includes': includesCtrl.text
+                              .split(',')
+                              .map((e) => e.trim())
+                              .where((e) => e.isNotEmpty)
+                              .take(12)
+                              .toList(),
+                          'priceInr': n(priceCtrl, 1000),
+                          'runnerDiscountPct': n(discountCtrl, 0).clamp(0, 90),
+                          'capacityPerDay': n(capCtrl, 5),
+                          'maxGuestsPerUnit': n(guestsCtrl, 2).clamp(1, 20),
+                          'durationNights': kind == 'PACKAGE' ? n(nightsCtrl, 1).clamp(0, 14) : 0,
+                          'minNights': kind == 'STAY' ? n(minNightsCtrl, 1).clamp(1, 30) : 1,
+                          'maxNights': kind == 'STAY' ? n(maxNightsCtrl, 4).clamp(1, 30) : 1,
+                          'availableFrom': fromCtrl.text.trim(),
+                          'availableTo': toCtrl.text.trim(),
+                          'cancellationPolicy': policyCtrl.text.trim(),
                         });
                         if (ctx.mounted) Navigator.pop(ctx);
                         _load();

@@ -650,7 +650,9 @@ class ApiClient {
     required String name,
     required String description,
     required String city,
+    required CommunityGround ground,
     String? focus,
+    String visibility = 'PUBLIC',
   }) async {
     final data = await post(
       ApiEndpoints.communities,
@@ -659,9 +661,16 @@ class ApiClient {
         'description': description.trim(),
         'city': city.trim(),
         if (focus != null && focus.trim().isNotEmpty) 'focus': focus.trim(),
+        'visibility': visibility,
+        'ground': ground.toJson(),
       },
     );
     return ClubCommunity.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  /// Owner / group admin edits the community (here: its ground).
+  Future<void> updateCommunityGround(String communityId, CommunityGround ground) async {
+    await patch(ApiEndpoints.communityById(communityId), body: {'ground': ground.toJson()});
   }
 
   Future<void> requestJoinCommunity(String communityId, {String? note}) async {
@@ -1366,4 +1375,19 @@ class ApiClient {
     if (data is List) return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
     return const [];
   }
+
+  // Public media (albums, videos, press) - same data as the website /media page
+  Future<Map<String, dynamic>> _publicMap(String path, [Map<String, dynamic>? query]) async {
+    final data = await get(path, query: query, requiresAuth: false);
+    return data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getMediaAlbums({String section = 'EVENT', int page = 1}) =>
+      _publicMap(ApiEndpoints.contentAlbums, {'section': section, 'page': page});
+  Future<Map<String, dynamic>> getMediaAlbum(String slug) => _publicMap(ApiEndpoints.contentAlbum(slug));
+  Future<Map<String, dynamic>> getMediaVideos({String section = 'EVENT', int page = 1}) =>
+      _publicMap(ApiEndpoints.contentVideos, {'section': section, 'page': page});
+  Future<Map<String, dynamic>> getPressReleases({int page = 1}) => _publicMap(ApiEndpoints.contentPress, {'page': page});
+  Future<Map<String, dynamic>> getPressRelease(String slug) => _publicMap(ApiEndpoints.contentPressItem(slug));
+  Future<Map<String, dynamic>> getPressKit() => _publicMap(ApiEndpoints.contentPressKit);
 }
