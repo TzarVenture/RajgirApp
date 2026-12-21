@@ -26,8 +26,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   ApiUser? _user;
 
   // Pace calculator
+  bool _paceByTargetTime = true;
   final _hoursCtrl = TextEditingController(text: '2');
   final _minsCtrl = TextEditingController(text: '0');
+  final _paceMinCtrl = TextEditingController(text: '5');
+  final _paceSecCtrl = TextEditingController(text: '30');
 
   // BMI calculator
   final _heightCtrl = TextEditingController();
@@ -45,6 +48,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _tabCtrl.dispose();
     _hoursCtrl.dispose();
     _minsCtrl.dispose();
+    _paceMinCtrl.dispose();
+    _paceSecCtrl.dispose();
     _heightCtrl.dispose();
     _weightCtrl.dispose();
     super.dispose();
@@ -216,17 +221,28 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.equalizer_rounded, size: 18, color: AppTheme.crimsonPrimary),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Weekly Volume Curve',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                  ),
-                  const Spacer(),
-                  _phaseLegend(),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.equalizer_rounded, size: 18, color: AppTheme.crimsonPrimary),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Weekly Volume Curve',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        ),
+                      ],
+                    ),
+                    _phaseLegend(),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               SizedBox(
@@ -353,15 +369,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   Widget _phaseLegend() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
       children: [
         _dot('Base', const Color(0xFF0F766E)),
-        const SizedBox(width: 6),
         _dot('Build', const Color(0xFF1D4ED8)),
-        const SizedBox(width: 6),
         _dot('Peak', AppTheme.crimsonPrimary),
-        const SizedBox(width: 6),
         _dot('Taper', AppTheme.stupaGoldDark),
       ],
     );
@@ -438,10 +452,19 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 
   Widget _buildPaceCalculatorTab() {
     final km = RunnerCategoryOps.parseDistanceKm(_selectedDistance);
-    final h = int.tryParse(_hoursCtrl.text.trim()) ?? 0;
-    final m = int.tryParse(_minsCtrl.text.trim()) ?? 0;
-    final totalMin = h * 60 + m;
-    final paceMinPerKm = (km > 0 && totalMin > 0) ? totalMin / km : 0.0;
+    final double paceMinPerKm;
+    final double finishMin;
+    if (_paceByTargetTime) {
+      final h = int.tryParse(_hoursCtrl.text.trim()) ?? 0;
+      final m = int.tryParse(_minsCtrl.text.trim()) ?? 0;
+      finishMin = (h * 60 + m).toDouble();
+      paceMinPerKm = (km > 0 && finishMin > 0) ? finishMin / km : 0.0;
+    } else {
+      final pm = int.tryParse(_paceMinCtrl.text.trim()) ?? 0;
+      final ps = int.tryParse(_paceSecCtrl.text.trim()) ?? 0;
+      paceMinPerKm = pm + (ps / 60.0);
+      finishMin = paceMinPerKm > 0 ? paceMinPerKm * km : 0.0;
+    }
     final paceMin = paceMinPerKm.floor();
     final paceSec = ((paceMinPerKm - paceMin) * 60).round();
 
@@ -471,28 +494,73 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildDistanceSelector(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                    child: CustomTextField(
-                      controller: _hoursCtrl,
-                      label: 'Hours',
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
+                    child: ChoiceChip(
+                      label: const Center(child: Text('By target time')),
+                      selected: _paceByTargetTime,
+                      selectedColor: AppTheme.crimsonSoft,
+                      onSelected: (_) => setState(() => _paceByTargetTime = true),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: CustomTextField(
-                      controller: _minsCtrl,
-                      label: 'Minutes',
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
+                    child: ChoiceChip(
+                      label: const Center(child: Text('By pace')),
+                      selected: !_paceByTargetTime,
+                      selectedColor: AppTheme.crimsonSoft,
+                      onSelected: (_) => setState(() => _paceByTargetTime = false),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              if (_paceByTargetTime)
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _hoursCtrl,
+                        label: 'Hours',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _minsCtrl,
+                        label: 'Minutes',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _paceMinCtrl,
+                        label: 'Pace Min (/km)',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _paceSecCtrl,
+                        label: 'Pace Sec (/km)',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -512,13 +580,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.speed_rounded, color: Color(0xFFFDE68A), size: 18),
-                      SizedBox(width: 6),
+                      const Icon(Icons.speed_rounded, color: Color(0xFFFDE68A), size: 18),
+                      const SizedBox(width: 6),
                       Text(
-                        'TARGET PACE',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFDE68A), letterSpacing: 1),
+                        _paceByTargetTime ? 'TARGET PACE' : 'FINISH TIME',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFDE68A), letterSpacing: 1),
                       ),
                     ],
                   ),
@@ -538,7 +606,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               ),
               const SizedBox(height: 12),
               Text(
-                paceMinPerKm > 0 ? '$paceMin:${paceSec.toString().padLeft(2, '0')} /km' : '--:-- /km',
+                _paceByTargetTime
+                    ? (paceMinPerKm > 0 ? '$paceMin:${paceSec.toString().padLeft(2, '0')} /km' : '--:-- /km')
+                    : (finishMin > 0 ? _formatDurationMin(finishMin) : '--:--'),
                 style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.white),
               ),
               const SizedBox(height: 6),
@@ -551,10 +621,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                 Row(
                   children: [
                     Expanded(child: _splitTile('5 KM', _formatDurationMin(paceMinPerKm * 5))),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(child: _splitTile('10 KM', _formatDurationMin(paceMinPerKm * 10))),
-                    const SizedBox(width: 8),
-                    Expanded(child: _splitTile('HALF', _formatDurationMin(paceMinPerKm * 21.1))),
+                    const SizedBox(width: 6),
+                    Expanded(child: _splitTile('15 KM', _formatDurationMin(paceMinPerKm * 15))),
+                    const SizedBox(width: 6),
+                    Expanded(child: _splitTile('FINISH', _formatDurationMin(finishMin))),
                   ],
                 ),
               ],

@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/user_profile_menu_button.dart';
+import '../media/media_screen.dart';
 import '../runner/runner_invoice_screen.dart';
 import '../runner/runner_splits_screen.dart';
 
@@ -126,6 +127,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     _buildPreRaceResultsCard(),
                   const SizedBox(height: 16),
                   _buildPublicSearchBox(),
+                  const SizedBox(height: 12),
+                  _buildQuickHubStrip(),
                   if (_hasSearched) ...[
                     const SizedBox(height: 12),
                     _buildSearchResultsSection(),
@@ -147,6 +150,112 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildQuickHubStrip() {
+    return Row(
+      children: [
+        Expanded(
+          child: _hubTile(
+            Icons.leaderboard_rounded,
+            'Leaders',
+            AppTheme.crimsonPrimary,
+            () {
+              if (_publishedRaces.isNotEmpty) {
+                final first = _publishedRaces.first;
+                _openLeaderboardSheet(
+                  first['distance'] as String? ?? '',
+                  first['title'] as String? ?? 'Leaderboard',
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Official leaderboards publish after race day.')),
+                );
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _hubTile(
+            Icons.workspace_premium_rounded,
+            'Certs',
+            AppTheme.stupaGoldDark,
+            () {
+              if (_registration != null) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => RunnerInvoiceScreen(registration: _registration!)),
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Certificates unlock after race day.')),
+                );
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _hubTile(
+            Icons.photo_library_outlined,
+            'Photos',
+            const Color(0xFF1D4ED8),
+            () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MediaScreen()));
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _hubTile(
+            Icons.videocam_outlined,
+            'Videos',
+            const Color(0xFF0F766E),
+            () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MediaScreen()));
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hubTile(IconData icon, String label, Color color, VoidCallback onTap) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.borderLight),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 17, color: color),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -492,9 +601,16 @@ class _ResultsScreenState extends State<ResultsScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1A1216), Color(0xFF31141B)],
+          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
         ),
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.2),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,11 +621,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFDE68A).withValues(alpha: 0.16),
+                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFFDE68A).withValues(alpha: 0.4)),
+                  border: Border.all(color: AppTheme.crimsonPrimary.withValues(alpha: 0.45)),
                 ),
-                child: const Icon(Icons.emoji_events_rounded, color: Color(0xFFFDE68A), size: 28),
+                child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 28),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -523,7 +639,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     SizedBox(height: 2),
                     Text(
                       'Live after 21 Nov 2027',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFCBD5E1)),
                     ),
                   ],
                 ),
@@ -555,8 +671,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 icon: const Icon(Icons.timeline_rounded, size: 18),
                 label: const Text('My Splits & Countdown', style: TextStyle(fontWeight: FontWeight.w800)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFDE68A),
-                  foregroundColor: const Color(0xFF1A1216),
+                  backgroundColor: AppTheme.crimsonPrimary,
+                  foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -573,13 +689,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
+        color: Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 18, color: const Color(0xFFFDE68A)),
+          Icon(icon, size: 18, color: const Color(0xFFCBD5E1)),
           const SizedBox(height: 4),
           Text(
             label,

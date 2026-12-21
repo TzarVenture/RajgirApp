@@ -263,12 +263,12 @@ class _RacesScreenState extends State<RacesScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1A1216), Color(0xFF31141B), Color(0xFF4B1420)],
+          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.22),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -319,7 +319,7 @@ class _RacesScreenState extends State<RacesScreen> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFFFDE68A),
+                              color: Color(0xFFCBD5E1),
                             ),
                           ),
                         ],
@@ -329,11 +329,11 @@ class _RacesScreenState extends State<RacesScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
+                        color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.white24),
+                        border: Border.all(color: AppTheme.crimsonPrimary.withValues(alpha: 0.45)),
                       ),
-                      child: const Icon(Icons.directions_run_rounded, color: Color(0xFFFDE68A), size: 25),
+                      child: const Icon(Icons.directions_run_rounded, color: Colors.white, size: 25),
                     ),
                   ],
                 ),
@@ -358,7 +358,7 @@ class _RacesScreenState extends State<RacesScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: const Color(0xFFFDE68A)),
+          Icon(icon, size: 12, color: AppTheme.crimsonPrimary),
           const SizedBox(width: 5),
           Text(
             label,
@@ -442,9 +442,9 @@ class _RacesScreenState extends State<RacesScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppTheme.warmHeritage,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.stupaGoldBorder),
+          border: Border.all(color: AppTheme.borderLight),
         ),
         child: Row(
           children: [
@@ -452,11 +452,10 @@ class _RacesScreenState extends State<RacesScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.stupaGoldBorder),
               ),
-              child: const Icon(Icons.hotel_rounded, color: AppTheme.stupaGoldDark, size: 22),
+              child: const Icon(Icons.hotel_rounded, color: Color(0xFF1D4ED8), size: 22),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -475,7 +474,7 @@ class _RacesScreenState extends State<RacesScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppTheme.stupaGoldDark),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppTheme.slateMuted),
           ],
         ),
       ),
@@ -943,7 +942,7 @@ class _RacesScreenState extends State<RacesScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F1115), Color(0xFF271419)],
+          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),
@@ -952,7 +951,7 @@ class _RacesScreenState extends State<RacesScreen> {
         children: [
           const Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: Color(0xFFFDE68A), size: 20),
+              Icon(Icons.auto_awesome_rounded, color: AppTheme.crimsonPrimary, size: 20),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1057,20 +1056,20 @@ class _RaceCountdownRowState extends State<_RaceCountdownRow> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.12),
+        color: highlight ? AppTheme.crimsonPrimary : Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlight ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.18),
+          color: highlight ? AppTheme.crimsonPrimary : Colors.white.withValues(alpha: 0.16),
         ),
       ),
       child: Column(
         children: [
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: highlight ? const Color(0xFF1A1216) : Colors.white,
+              color: Colors.white,
             ),
           ),
           const SizedBox(height: 1),
@@ -1079,7 +1078,7 @@ class _RaceCountdownRowState extends State<_RaceCountdownRow> {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w800,
-              color: highlight ? const Color(0xFF4B1420) : Colors.white70,
+              color: highlight ? Colors.white.withValues(alpha: 0.9) : const Color(0xFFCBD5E1),
               letterSpacing: 0.7,
             ),
           ),

@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import 'auth/login_screen.dart';
 import 'chat/chat_hub_screen.dart';
 import 'communities/communities_screen.dart';
+import 'media/media_screen.dart';
 import 'races/races_screen.dart';
 import 'results/results_screen.dart';
 import 'training/training_screen.dart';
@@ -62,6 +63,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ChatHubScreen(onSelectTab: _switchTab),
       const CommunitiesScreen(),
       ResultsScreen(onSelectTab: _switchTab),
+      const MediaScreen(),
     ];
 
     return Scaffold(
@@ -74,13 +76,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.all(5),
+            height: 62,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(color: AppTheme.borderLight),
               boxShadow: [
                 BoxShadow(
@@ -92,7 +94,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                const count = 5;
+                const count = 6;
                 final slotWidth = constraints.maxWidth / count;
                 return Stack(
                   children: [
@@ -110,7 +112,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             end: Alignment.bottomRight,
                             colors: [AppTheme.crimsonSoft, Color(0xFFFFE4E6)],
                           ),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
                           ),
@@ -122,8 +124,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                         _buildNavItem(0, 'Home', Icons.home_outlined, Icons.home_rounded),
                         _buildNavItem(1, 'Training', Icons.directions_run_outlined, Icons.directions_run_rounded),
                         _buildNavItem(2, 'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-                        _buildNavItem(3, 'Community', Icons.volunteer_activism_outlined, Icons.volunteer_activism_rounded),
+                        _buildNavItem(3, 'Clubs', Icons.volunteer_activism_outlined, Icons.volunteer_activism_rounded),
                         _buildNavItem(4, 'Results', Icons.emoji_events_outlined, Icons.emoji_events_rounded),
+                        _buildNavItem(5, 'Media', Icons.photo_camera_outlined, Icons.photo_camera_rounded),
                       ],
                     ),
                   ],

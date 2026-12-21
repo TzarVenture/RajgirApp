@@ -12,7 +12,9 @@ import '../screens/media/media_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../screens/influencer/influencer_dashboard_screen.dart';
 import '../screens/profile/profile_hub_screen.dart';
+import '../screens/runner/runner_choose_race_screen.dart';
 import '../screens/runner/runner_dashboard_screen.dart';
+import '../screens/runner/runner_module_launcher.dart';
 import '../screens/support/support_tickets_screen.dart';
 import '../screens/tourism/tourism_marketplace_screen.dart';
 import '../screens/volunteer/report_incident_screen.dart';
@@ -418,76 +420,130 @@ class RajgirDrawer extends StatelessWidget {
         ];
       case ApiRole.VOLUNTEER:
         return [
-          _sectionHeader('VOLUNTEER PORTAL'),
+          _sectionHeader('DUTY'),
           _drawerItem(
-            icon: Icons.dashboard_rounded,
+            icon: Icons.grid_view_rounded,
             iconColor: AppTheme.crimsonPrimary,
-            label: 'Overview Hub',
+            label: 'Overview',
             onTap: () => pushPage(const VolunteerDashboardScreen()),
           ),
           _drawerItem(
             icon: Icons.schedule_rounded,
-            label: 'Duty & Shift Control',
+            label: 'Shift control',
             onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'duty')),
           ),
           _drawerItem(
             icon: Icons.badge_outlined,
-            label: 'Accreditation Badge',
+            label: 'Accreditation badge',
             onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'badge')),
           ),
           _drawerItem(
             icon: Icons.fact_check_outlined,
-            label: 'Station Checklist',
+            label: 'Station checklist',
             onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'checklist')),
           ),
           _drawerItem(
-            icon: Icons.shield_outlined,
+            icon: Icons.warning_amber_rounded,
             iconColor: AppTheme.crimsonPrimary,
-            label: 'Incident Desk',
+            label: 'Incident desk',
             onTap: () => pushPage(const ReportIncidentScreen()),
           ),
           _drawerItem(
-            icon: Icons.menu_book_rounded,
-            label: 'Field SOP Manual',
+            icon: Icons.menu_book_outlined,
+            label: 'Field manual',
             onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'sops')),
+          ),
+          const Divider(height: 20),
+          _sectionHeader('ACCOUNT'),
+          _drawerItem(
+            icon: Icons.assignment_outlined,
+            label: 'My application',
+            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'application')),
+          ),
+          _drawerItem(
+            icon: Icons.person_outline_rounded,
+            label: 'Profile and account',
+            onTap: () => pushPage(const ProfileHubScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.help_outline_rounded,
+            label: 'Support',
+            onTap: () => pushPage(const SupportTicketsScreen(userRole: ApiRole.VOLUNTEER, customTitle: 'Volunteer Support Desk')),
+          ),
+          _drawerItem(
+            icon: Icons.home_outlined,
+            label: 'Marathon home',
+            onTap: () => _selectTab(context, 0),
           ),
         ];
       case ApiRole.RUNNER:
         return [
           _sectionHeader('RACE'),
           _drawerItem(
-            icon: Icons.dashboard_rounded,
+            icon: Icons.grid_view_rounded,
             iconColor: AppTheme.crimsonPrimary,
-            label: 'Overview Hub & Bib',
+            label: 'Overview',
             onTap: () => pushPage(const RunnerDashboardScreen()),
           ),
           _drawerItem(
-            icon: Icons.flag_rounded,
-            label: 'Races',
-            onTap: () => _selectTab(context, 0),
+            icon: Icons.badge_outlined,
+            label: 'Bib pass',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.bib)),
           ),
           _drawerItem(
-            icon: Icons.emoji_events_rounded,
-            label: 'Results & Splits',
-            onTap: () => _selectTab(context, 4),
+            icon: Icons.speed_rounded,
+            label: 'Results and splits',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.splits)),
+          ),
+          _drawerItem(
+            icon: Icons.flag_outlined,
+            label: 'Races',
+            onTap: () => pushPage(const RunnerChooseRaceScreen()),
           ),
           const Divider(height: 20),
           _sectionHeader('PREPARE'),
           _drawerItem(
             icon: Icons.directions_run_rounded,
-            label: 'Training Plan',
-            onTap: () => _selectTab(context, 1),
+            label: 'Training plan',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.training)),
           ),
           _drawerItem(
-            icon: Icons.groups_rounded,
+            icon: Icons.medical_information_outlined,
+            label: 'Medical profile',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.medical)),
+          ),
+          _drawerItem(
+            icon: Icons.receipt_long_outlined,
+            label: 'Invoice and certificate',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.invoice)),
+          ),
+          _drawerItem(
+            icon: Icons.groups_outlined,
             label: 'Communities',
             onTap: () => _selectTab(context, 3),
           ),
+          const Divider(height: 20),
+          _sectionHeader('ACCOUNT'),
           _drawerItem(
-            icon: Icons.hotel_rounded,
+            icon: Icons.person_outline_rounded,
+            label: 'Profile and account',
+            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.profile)),
+          ),
+          _drawerItem(
+            icon: Icons.help_outline_rounded,
+            label: 'Support',
+            onTap: () => pushPage(const SupportTicketsScreen(userRole: ApiRole.RUNNER, customTitle: 'Runner Support Desk')),
+          ),
+          _drawerItem(
+            icon: Icons.hotel_outlined,
             iconColor: AppTheme.stupaGoldDark,
             label: 'Stays & Tourism',
             onTap: () => pushPage(const TourismMarketplaceScreen()),
+          ),
+          _drawerItem(
+            icon: Icons.home_outlined,
+            label: 'Marathon home',
+            onTap: () => _selectTab(context, 0),
           ),
         ];
       case ApiRole.INFLUENCER:

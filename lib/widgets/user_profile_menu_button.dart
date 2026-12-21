@@ -4,8 +4,10 @@ import '../core/api/api_client.dart';
 import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/media/media_screen.dart';
 import '../screens/profile/profile_hub_screen.dart';
 import '../screens/runner/runner_registration_wizard.dart';
+import '../screens/tourism/tourism_marketplace_screen.dart';
 
 /// Top-right user avatar pill (`SR v`) with a dropdown menu matching the website:
 /// Header (Initials, Name, Role badge, Status badge) + Portal, Profile settings, Log out.
@@ -113,6 +115,14 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
         );
       }
       onProfileChanged?.call();
+    } else if (value == 'trips') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const TourismMarketplaceScreen(initialTab: 1)),
+      );
+    } else if (value == 'media') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const MediaScreen()),
+      );
     } else if (value == 'settings') {
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const ProfileHubScreen()),
@@ -231,6 +241,26 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
                 Icon(Icons.grid_view_rounded, size: 18, color: AppTheme.slateMuted),
                 SizedBox(width: 12),
                 Text('Portal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+              ],
+            ),
+          ),
+          const PopupMenuItem<String>(
+            value: 'trips',
+            child: Row(
+              children: [
+                Icon(Icons.luggage_outlined, size: 18, color: AppTheme.slateMuted),
+                SizedBox(width: 12),
+                Text('My trips', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+              ],
+            ),
+          ),
+          const PopupMenuItem<String>(
+            value: 'media',
+            child: Row(
+              children: [
+                Icon(Icons.photo_library_outlined, size: 18, color: AppTheme.slateMuted),
+                SizedBox(width: 12),
+                Text('Media & gallery', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
               ],
             ),
           ),

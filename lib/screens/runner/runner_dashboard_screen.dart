@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -9,6 +10,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
 import 'digital_bib_screen.dart';
+import 'runner_choose_race_screen.dart';
 import 'runner_invoice_screen.dart';
 import 'runner_medical_screen.dart';
 import 'runner_payment_screen.dart';
@@ -26,6 +28,7 @@ class RunnerDashboardScreen extends StatefulWidget {
 
 class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   RunnerRegistration? _registration;
+  List<RunnerRegistration> _allRegistrations = const [];
   bool _raceNotChosen = false;
   bool _isLoading = true;
   String? _errorMessage;
@@ -47,7 +50,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     });
 
     try {
-      final status = await ApiClient().getRunnerMeStatus();
+      final status = await ApiClient().getRunnerMeOverview();
       List<RaceCategory> cats = _categories;
       List<Map<String, dynamic>> appeals = const [];
       if (status.raceNotChosen) {
@@ -60,8 +63,14 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         } catch (_) {}
       }
       if (mounted) {
+        final prevRegNo = _registration?.registrationNumber;
+        final regs = status.registrations;
+        final matched = prevRegNo != null
+            ? regs.where((r) => r.registrationNumber == prevRegNo).toList()
+            : <RunnerRegistration>[];
         setState(() {
-          _registration = status.registration;
+          _allRegistrations = regs;
+          _registration = matched.isNotEmpty ? matched.first : status.registration;
           _raceNotChosen = status.raceNotChosen;
           _categories = cats;
           _myAppeals = appeals;
@@ -99,15 +108,6 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           ),
         ],
       ),
-      floatingActionButton: _registration == null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _openSupport,
-              backgroundColor: AppTheme.obsidianHeadings,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.support_agent_rounded, size: 20),
-              label: const Text('Quick Helpdesk', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
           : _raceNotChosen
@@ -437,28 +437,607 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   Widget _buildOverviewHub(RunnerRegistration reg) {
     final ops = RunnerCategoryOps.fromRegistration(reg);
     final isPaid = reg.paymentStatus == 'CONFIRMED';
-    final cert = CertificateInfo.evaluate(reg, ops);
+    final regs = _allRegistrations.isNotEmpty ? _allRegistrations : [reg];
+    final paidCount = regs.where((r) => r.paymentStatus == 'CONFIRMED').length;
+    final pendingCount = regs.length - paidCount;
+    final daysToRace = DateTime.utc(2027, 11, 20, 23, 30)
+        .difference(DateTime.now().toUtc())
+        .inDays
+        .clamp(0, 9999);
+    final hasBib = reg.bibNumber != null && reg.bibNumber!.isNotEmpty;
+    final hasKit = reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
+    final doneSteps = 1 + (isPaid ? 1 : 0) + (hasBib ? 1 : 0) + (hasKit ? 1 : 0);
+    final readinessPct = ((doneSteps / 4) * 100).round();
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!isPaid) ...[
-            _buildPaymentPendingBanner(reg),
-            const SizedBox(height: 16),
+          // 1. Header: Pills + "Hi, Sam" + Race Switcher
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _badge(reg.raceTitle, AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
+              _badge(
+                isPaid ? 'Confirmed' : 'Pending',
+                isPaid ? const Color(0xFFDCFCE7) : AppTheme.stupaGoldLight,
+                isPaid ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Hi, ${reg.firstName.isNotEmpty ? reg.firstName : 'Runner'}',
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings, height: 1.1),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Reg #${reg.registrationNumber} · Gun time ${ops.formattedStartTime} · Sun, 21 Nov, 2027',
+            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+          ),
+          if (regs.length > 1) ...[
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: regs.map((r) {
+                  final active = r.registrationNumber == reg.registrationNumber;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(r.distance),
+                      selected: active,
+                      showCheckmark: false,
+                      selectedColor: AppTheme.obsidianHeadings,
+                      backgroundColor: Colors.white,
+                      side: BorderSide(color: active ? AppTheme.obsidianHeadings : AppTheme.borderLight),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: active ? Colors.white : AppTheme.obsidianHeadings,
+                      ),
+                      onSelected: (_) => setState(() => _registration = r),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
           ],
-          _buildHeroProfileCard(reg, ops, isPaid),
-          const SizedBox(height: 24),
-          _buildRunnerHubSections(reg, ops, cert),
-          const SizedBox(height: 24),
-          _buildTodoListCard(reg, ops, isPaid, cert),
+          const SizedBox(height: 14),
+
+          // 2. NEXT STEP Banner (red left accent bar)
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.borderLight),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(width: 4, color: AppTheme.crimsonPrimary),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'NEXT STEP',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary, letterSpacing: 0.7),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  isPaid ? 'You are all set' : 'Complete your payment',
+                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isPaid
+                                      ? 'Gun time ${ops.formattedStartTime}, Sunday, 21 Nov 2027.'
+                                      : 'Pay ₹${reg.netAmount} to confirm your ${reg.distance} entry.',
+                                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          ElevatedButton(
+                            onPressed: () {
+                              if (isPaid) {
+                                _openAndRefresh(RunnerTrainingScreen(registration: reg));
+                              } else {
+                                _openAndRefresh(RunnerPaymentScreen(registration: reg));
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.crimsonPrimary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            child: Text(
+                              isPaid ? 'Training plan' : 'Pay ₹${reg.netAmount}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 3. 2x2 KPI Grid
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.65,
+            children: [
+              _overviewKpi('RACES BOOKED', '${regs.length}', '$paidCount paid', Icons.flag_outlined),
+              _overviewKpi('DAYS TO RACE', '$daysToRace', 'Sun, 21 Nov', Icons.calendar_today_outlined),
+              _overviewKpi('BIB NUMBER', hasBib ? reg.bibNumber! : 'Pending', hasBib ? 'Allotted' : 'Collect at expo', Icons.badge_outlined),
+              _overviewKpi('PAYMENT STATUS', isPaid ? 'Paid' : 'Pending', reg.distance, Icons.verified_user_outlined),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // 4. Race Preparation Journey (4-step 2x2 grid)
+          _cardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Race Preparation Journey',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                ),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.35,
+                  children: [
+                    _journeyStep(1, 'Registered', '${reg.distance} created', true, false),
+                    _journeyStep(2, 'Payment', isPaid ? 'Fee confirmed' : 'Payment due', isPaid, !isPaid),
+                    _journeyStep(3, 'Bib', hasBib ? '#${reg.bibNumber}' : 'Waiting allotment', hasBib, isPaid && !hasBib),
+                    _journeyStep(4, 'Race Day', 'Gun ${ops.formattedStartTime}', hasKit, false),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 5. Race Readiness Progress Card
+          _cardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'RACE READINESS',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.7),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: AppTheme.inputFill, borderRadius: BorderRadius.circular(10)),
+                      child: Text('$readinessPct%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('$doneSteps', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                    const Text(' / 4', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.slateMuted)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: doneSteps / 4,
+                    minHeight: 7,
+                    backgroundColor: AppTheme.inputFill,
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.crimsonPrimary),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${ops.planWeeks}-week training plan ready for your ${reg.distance}',
+                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 6. Registrations Overview Donut Chart
+          _cardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Registrations Overview',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 96,
+                      height: 96,
+                      child: CustomPaint(
+                        painter: _DonutChartPainter(
+                          paidFraction: regs.isEmpty ? 0 : paidCount / regs.length,
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${regs.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                              const Text('RACES', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppTheme.slateMuted)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _legendRow(
+                            AppTheme.successGreen,
+                            'Paid & confirmed',
+                            paidCount,
+                            regs.isEmpty ? 0 : ((paidCount / regs.length) * 100).round(),
+                          ),
+                          const SizedBox(height: 10),
+                          _legendRow(
+                            AppTheme.stupaGoldDark,
+                            'Payment pending',
+                            pendingCount,
+                            regs.isEmpty ? 0 : ((pendingCount / regs.length) * 100).round(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 7. Bib Preview Card
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.borderLight),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  color: ops.bibColor,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(reg.distance, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: ops.bibInk)),
+                      Text('Bib', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: ops.bibInk)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  child: Column(
+                    children: [
+                      Text(
+                        hasBib ? reg.bibNumber! : 'Number not allotted yet',
+                        style: TextStyle(
+                          fontSize: hasBib ? 28 : 16,
+                          fontWeight: FontWeight.w900,
+                          color: hasBib ? AppTheme.obsidianHeadings : AppTheme.slateMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        reg.bibName.toUpperCase(),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                InkWell(
+                  onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Open bib pass', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        Icon(Icons.chevron_right_rounded, color: AppTheme.slateMuted),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 8. Quick Actions (2x2 Grid)
+          _cardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Quick actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.1,
+                  children: [
+                    _quickActionCard(
+                      'My Races & Pay',
+                      'Book another race',
+                      () => _openAndRefresh(RunnerChooseRaceScreen(
+                        alreadyRegisteredDistances: regs.map((r) => r.distance).toSet(),
+                      )),
+                    ),
+                    _quickActionCard(
+                      'Digital Bib Pass',
+                      'QR pass for expo',
+                      () => _openAndRefresh(DigitalBibScreen(registration: reg)),
+                    ),
+                    _quickActionCard(
+                      'Training Plan',
+                      '${ops.planWeeks}-week schedule',
+                      () => _openAndRefresh(RunnerTrainingScreen(registration: reg)),
+                    ),
+                    _quickActionCard(
+                      'Medical Profile',
+                      'Emergency details',
+                      () => _openAndRefresh(RunnerMedicalScreen(registration: reg)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 9. My Registered Races List
+          _cardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('My Registered Races', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                ...regs.map((r) {
+                  final paid = r.paymentStatus == 'CONFIRMED';
+                  return InkWell(
+                    onTap: () {
+                      setState(() => _registration = r);
+                      if (!paid) {
+                        _openAndRefresh(RunnerPaymentScreen(registration: r));
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      decoration: const BoxDecoration(
+                        border: Border(bottom: BorderSide(color: AppTheme.borderLight)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${r.distance} (${r.registrationNumber})',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                            ),
+                          ),
+                          Text(
+                            paid ? 'Paid & Confirmed' : 'Payment Pending',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: paid ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // 10. All 6 Runner Hub Modules
+          _buildRunnerHubSections(reg, ops, CertificateInfo.evaluate(reg, ops)),
           const SizedBox(height: 16),
           _buildProvisionalScheduleNotice(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           _buildSubmissionRecordTile(reg),
         ],
+      ),
+    );
+  }
+
+  Widget _cardShell({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _overviewKpi(String label, String value, String sub, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.5),
+                ),
+              ),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(color: AppTheme.inputFill, borderRadius: BorderRadius.circular(6)),
+                child: Icon(icon, size: 13, color: AppTheme.slateMuted),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: AppTheme.slateMuted)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _journeyStep(int step, String title, String sub, bool done, bool active) {
+    final bg = done
+        ? const Color(0xFFF0FDF4)
+        : active
+            ? AppTheme.crimsonSoft
+            : AppTheme.baseCanvas;
+    final border = done
+        ? const Color(0xFFBBF7D0)
+        : active
+            ? AppTheme.crimsonBorder
+            : AppTheme.borderLight;
+    final dotColor = done
+        ? AppTheme.successGreen
+        : active
+            ? AppTheme.crimsonPrimary
+            : AppTheme.coolGrey;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: done
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                : Text('$step', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legendRow(Color color, String label, int count, int pct) {
+    return Row(
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+        Text('$count ', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+        Text('($pct%)', style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted)),
+      ],
+    );
+  }
+
+  Widget _quickActionCard(String title, String sub, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppTheme.baseCanvas,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.borderLight),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_rounded, size: 15, color: AppTheme.slateMuted),
+          ],
+        ),
       ),
     );
   }
@@ -511,40 +1090,46 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
 
   Widget _buildHeroProfileCard(RunnerRegistration reg, RunnerCategoryOps ops, bool isPaid) {
     final initials = '${reg.firstName.isNotEmpty ? reg.firstName[0] : ''}${reg.lastName.isNotEmpty ? reg.lastName[0] : ''}'.toUpperCase();
-    final targetSec = ops.targetFinishSeconds(reg.estimatedFinishTime);
-    final ageGroup = ops.ageGroupFor(reg);
+    final ageGroup = ops.ageGroupFor(reg).split(' ').first;
 
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderLight),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1A1216), Color(0xFF31141B), Color(0xFF451622)],
+        ),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: AppTheme.crimsonPrimary.withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Container(height: 6, width: double.infinity, color: ops.bibColor),
+          Positioned(
+            right: -14,
+            top: -12,
+            child: Icon(
+              Icons.directions_run_rounded,
+              size: 120,
+              color: Colors.white.withValues(alpha: 0.06),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Identity Row
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 54,
-                      height: 54,
+                      width: 50,
+                      height: 50,
                       decoration: BoxDecoration(
                         color: ops.bibColor,
                         borderRadius: BorderRadius.circular(14),
@@ -552,7 +1137,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       alignment: Alignment.center,
                       child: Text(
                         initials.isEmpty ? 'RM' : initials,
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ops.bibInk),
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: ops.bibInk),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -560,135 +1145,105 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _badge('${reg.distance} ${reg.raceTitle}', AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
-                              _badge(
-                                ops.isTimed ? 'Chip Timed' : 'Non-Timed',
-                                ops.isTimed ? const Color(0xFFEFF6FF) : AppTheme.inputFill,
-                                ops.isTimed ? const Color(0xFF1D4ED8) : AppTheme.slateMuted,
-                              ),
-                              _badge(
-                                isPaid ? 'Entry confirmed' : 'Payment pending',
-                                isPaid ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.stupaGoldLight,
-                                isPaid ? AppTheme.successGreen : AppTheme.stupaGoldDark,
-                                icon: isPaid ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
                           Text(
                             reg.fullName,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: AppTheme.obsidianHeadings,
-                              height: 1.15,
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${reg.gender}, ${reg.ageOnRaceDay} on race day | ${reg.city}, ${reg.state}'
-                            '${reg.runningClub != null && reg.runningClub!.isNotEmpty ? " | ${reg.runningClub}" : ""}',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.35),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  reg.raceTitle,
+                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFDE68A),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  isPaid ? 'Confirmed' : 'Pending',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isPaid ? AppTheme.successGreen : const Color(0xFF78350F),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-
-                // Quick Access Action Buttons (responsive Wrap)
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: 4,
                   children: [
-                    _quickActionButton(
-                      label: 'Digital Bib Pass',
-                      icon: Icons.badge_outlined,
-                      isPrimary: true,
-                      onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
+                    Text(
+                      reg.registrationNumber,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
                     ),
-                    _quickActionButton(
-                      label: 'Race & Splits',
-                      icon: Icons.timer_outlined,
-                      onTap: () => _openAndRefresh(RunnerSplitsScreen(registration: reg)),
-                    ),
-                    _quickActionButton(
-                      label: 'Medical Info',
-                      icon: Icons.medical_information_outlined,
-                      onTap: () => _openAndRefresh(RunnerMedicalScreen(registration: reg)),
-                    ),
-                    _quickActionButton(
-                      label: 'Tax Invoice',
-                      icon: Icons.receipt_long_outlined,
-                      onTap: () => _openAndRefresh(RunnerInvoiceScreen(registration: reg)),
-                    ),
-                    _quickActionButton(
-                      label: 'My Profile',
-                      icon: Icons.person_outline_rounded,
-                      onTap: () => _openAndRefresh(RunnerProfileScreen(registration: reg)),
+                    Text(
+                      '· ${reg.city}, ${reg.state}',
+                      style: const TextStyle(fontSize: 11.5, color: Colors.white70),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-
-                // Responsive Telemetry Tiles (2 cols on phones, 3 cols on tablets)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final cols = constraints.maxWidth >= 600 ? 3 : 2;
-                    final spacing = 10.0;
-                    final tileWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-                    final tiles = [
-                      _telemetryTile(
-                        label: 'Registration no.',
-                        value: reg.registrationNumber,
-                        hint: 'Since ${_shortDate(reg.createdAt)}',
-                        monospace: true,
-                      ),
-                      _telemetryTile(
-                        label: 'Bib number',
-                        value: reg.bibNumber ?? 'To be allotted',
-                        hint: reg.bibNumber != null ? 'Printed on your bib' : 'Allotted before the expo',
-                      ),
-                      _telemetryTile(
-                        label: 'Age group',
-                        value: ageGroup,
-                        hint: 'Used for category rankings',
-                      ),
-                      _telemetryTile(
-                        label: 'Gun start',
-                        value: ops.formattedStartTime,
-                        hint: 'Race-day flag-off (IST)',
-                      ),
-                      _telemetryTile(
-                        label: 'Expected finish',
-                        value: targetSec != null ? ops.formatDuration(targetSec) : '-',
-                        hint: targetSec != null
-                            ? 'Target pace ${ops.targetPaceLabel(targetSec)}'
-                            : (ops.isTimed ? 'Not provided' : 'Non-timed run'),
-                      ),
-                      _telemetryTile(
-                        label: 'Cut-off',
-                        value: ops.formattedCutoff,
-                        hint: 'Course closes ${ops.courseClosesClock}',
-                      ),
-                    ];
-
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: tiles
-                          .map((tile) => SizedBox(width: tileWidth, child: tile))
-                          .toList(),
-                    );
-                  },
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: _heroStatTile('BIB', reg.bibNumber ?? 'TBA')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _heroStatTile('START', ops.formattedStartTime)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _heroStatTile('CUT-OFF', ops.formattedCutoff)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _heroStatTile('GROUP', ageGroup)),
+                  ],
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroStatTile(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.white),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A), letterSpacing: 0.5),
           ),
         ],
       ),
@@ -700,10 +1255,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
 
     final cards = [
       _ModuleCardData(
-        title: 'Digital Bib Pass & Kit Pickup',
-        description: 'Verified QR pass, expo schedule, venue details, and mandatory documents.',
-        cta: 'Open Bib Pass',
-        badge: reg.bibNumber != null ? 'Bib #${reg.bibNumber}' : 'Pending Allotment',
+        title: 'Bib Pass',
+        description: 'QR pass & expo pickup',
+        cta: 'Open',
+        badge: reg.bibNumber != null ? '#${reg.bibNumber}' : 'Pending',
         badgeBg: reg.bibNumber != null ? AppTheme.crimsonSoft : AppTheme.inputFill,
         badgeFg: reg.bibNumber != null ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
         icon: Icons.badge_outlined,
@@ -712,10 +1267,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
       ),
       _ModuleCardData(
-        title: 'Race Day & Checkpoint Splits',
-        description: 'Live countdown to gun time, course specifications, and RFID checkpoint splits.',
-        cta: 'View Splits Matrix',
-        badge: ops.isTimed ? 'RFID Chip Timed' : 'Fun Run',
+        title: 'Splits & Time',
+        description: ops.isTimed ? 'Countdown & RFID' : 'Fun run timing',
+        cta: 'View',
+        badge: ops.isTimed ? 'Timed' : 'Open',
         badgeBg: ops.isTimed ? const Color(0xFFEFF6FF) : AppTheme.inputFill,
         badgeFg: ops.isTimed ? const Color(0xFF1D4ED8) : AppTheme.slateMuted,
         icon: Icons.timer_outlined,
@@ -724,10 +1279,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         onTap: () => _openAndRefresh(RunnerSplitsScreen(registration: reg)),
       ),
       _ModuleCardData(
-        title: 'Medical & Emergency Profile',
-        description: 'Editable emergency profile for course medical responders: blood group, phone, conditions.',
-        cta: 'Manage Medical Details',
-        badge: medicalVerified ? 'Verified' : 'Review Needed',
+        title: 'Medical Info',
+        description: 'Blood & emergency',
+        cta: 'Edit',
+        badge: medicalVerified ? 'OK' : 'Review',
         badgeBg: medicalVerified ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.stupaGoldLight,
         badgeFg: medicalVerified ? AppTheme.successGreen : AppTheme.stupaGoldDark,
         icon: Icons.shield_outlined,
@@ -736,36 +1291,36 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         onTap: () => _openAndRefresh(RunnerMedicalScreen(registration: reg)),
       ),
       _ModuleCardData(
-        title: 'Weekly Training Progression',
-        description: 'Periodized weekly mileage build-up, weekend long runs, and taper for ${reg.distance}.',
-        cta: 'Explore Training Plan',
-        badge: '${ops.planWeeks} Weeks Plan',
-        badgeBg: AppTheme.inputFill,
-        badgeFg: AppTheme.slateMuted,
+        title: 'Training Plan',
+        description: '${reg.distance} weekly plan',
+        cta: 'Open',
+        badge: '${ops.planWeeks} Wks',
+        badgeBg: const Color(0xFFECFDF5),
+        badgeFg: const Color(0xFF059669),
         icon: Icons.directions_run_rounded,
         iconBg: const Color(0xFFECFDF5),
         iconFg: const Color(0xFF059669),
         onTap: () => _openAndRefresh(RunnerTrainingScreen(registration: reg)),
       ),
       _ModuleCardData(
-        title: 'GST Invoice & Certificate',
-        description: 'Official payment receipt, GST breakdown, and verified finisher certificate.',
-        cta: 'View Invoice & Certificate',
-        badge: cert.available ? 'Certificate Ready' : 'Invoice Available',
-        badgeBg: cert.available ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.inputFill,
-        badgeFg: cert.available ? AppTheme.successGreen : AppTheme.slateMuted,
+        title: 'Invoice & Cert',
+        description: 'GST receipt & cert',
+        cta: 'View',
+        badge: cert.available ? 'Ready' : 'Invoice',
+        badgeBg: cert.available ? AppTheme.successGreen.withValues(alpha: 0.12) : const Color(0xFFF5F3FF),
+        badgeFg: cert.available ? AppTheme.successGreen : const Color(0xFF7C3AED),
         icon: Icons.receipt_long_outlined,
         iconBg: const Color(0xFFF5F3FF),
         iconFg: const Color(0xFF7C3AED),
         onTap: () => _openAndRefresh(RunnerInvoiceScreen(registration: reg)),
       ),
       _ModuleCardData(
-        title: 'Profile & Account Settings',
-        description: 'View & edit personal details, bib name, T-shirt size, and update password.',
-        cta: 'Manage Profile & Security',
-        badge: 'Athlete Profile',
-        badgeBg: AppTheme.crimsonSoft,
-        badgeFg: AppTheme.crimsonPrimary,
+        title: 'Profile',
+        description: 'Bib name & security',
+        cta: 'Manage',
+        badge: 'Account',
+        badgeBg: AppTheme.stupaGoldLight,
+        badgeFg: AppTheme.stupaGoldDark,
         icon: Icons.person_outline_rounded,
         iconBg: AppTheme.stupaGoldLight,
         iconFg: AppTheme.stupaGoldDark,
@@ -776,31 +1331,36 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Runner Hub Sections',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+            const Text(
+              'Runner Hub',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
             ),
-            Text(
-              '6 Dedicated Modules',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.borderLight),
+              ),
+              child: const Text(
+                '6 Modules',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 600 ? 2 : 1;
-            const spacing = 12.0;
-            final width = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: cards.map((c) => SizedBox(width: width, child: _buildModuleCard(c))).toList(),
-            );
-          },
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.32,
+          children: cards.map(_buildModuleCard).toList(),
         ),
       ],
     );
@@ -814,45 +1374,57 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         onTap: data.onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(color: data.iconBg, borderRadius: BorderRadius.circular(10)),
-                    child: Icon(data.icon, color: data.iconFg, size: 20),
+                    child: Icon(data.icon, color: data.iconFg, size: 19),
                   ),
-                  _badge(data.badge, data.badgeBg, data.badgeFg),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: data.badgeBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        data.badge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: data.badgeFg),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                data.title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                data.description,
-                style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    data.cta,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                    data.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.arrow_forward_rounded, size: 14, color: AppTheme.crimsonPrimary),
+                  const SizedBox(height: 2),
+                  Text(
+                    data.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                  ),
                 ],
               ),
             ],
@@ -1189,78 +1761,6 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     );
   }
 
-  Widget _quickActionButton({
-    required String label,
-    required IconData icon,
-    required VoidCallback onTap,
-    bool isPrimary = false,
-  }) {
-    return Material(
-      color: isPrimary ? AppTheme.crimsonPrimary : Colors.white,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: isPrimary ? null : Border.all(color: AppTheme.borderLight),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: isPrimary ? Colors.white : AppTheme.crimsonPrimary),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isPrimary ? Colors.white : AppTheme.obsidianHeadings,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _telemetryTile({
-    required String label,
-    required String value,
-    required String hint,
-    bool monospace = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.inputFill,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateMuted)),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: monospace ? 13 : 16,
-              fontWeight: FontWeight.w800,
-              fontFamily: monospace ? 'monospace' : null,
-              color: AppTheme.obsidianHeadings,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(hint, style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
-        ],
-      ),
-    );
-  }
-
   Widget _badge(String text, Color bg, Color fg, {IconData? icon}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -1326,4 +1826,37 @@ class _TodoItemData {
     this.actionLabel,
     this.onTap,
   });
+}
+
+class _DonutChartPainter extends CustomPainter {
+  final double paidFraction;
+  const _DonutChartPainter({required this.paidFraction});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) / 2) - 8;
+    const stroke = 13.0;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final pendingPaint = Paint()
+      ..color = AppTheme.stupaGoldDark
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    final paidPaint = Paint()
+      ..color = AppTheme.successGreen
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    canvas.drawCircle(center, radius, pendingPaint);
+    final sweep = (paidFraction.clamp(0.0, 1.0)) * 2 * math.pi;
+    if (sweep > 0) {
+      canvas.drawArc(rect, -math.pi / 2, sweep, false, paidPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutChartPainter oldDelegate) =>
+      oldDelegate.paidFraction != paidFraction;
 }

@@ -374,6 +374,30 @@ class ApiClient {
     }
   }
 
+  /// Returns primary + all registrations from GET /runners/me (supporting multi-race runners).
+  Future<({RunnerRegistration? registration, List<RunnerRegistration> registrations, bool raceNotChosen})>
+      getRunnerMeOverview() async {
+    try {
+      final data = await get(ApiEndpoints.runnerMe);
+      if (data == null) return (registration: null, registrations: <RunnerRegistration>[], raceNotChosen: false);
+      final map = data as Map<String, dynamic>;
+      final primary = RunnerRegistration.fromJson(map);
+      final rawList = map['registrations'];
+      final list = rawList is List
+          ? rawList
+              .whereType<Map>()
+              .map((e) => RunnerRegistration.fromJson(e.cast<String, dynamic>()))
+              .toList()
+          : <RunnerRegistration>[primary];
+      return (registration: primary, registrations: list.isEmpty ? [primary] : list, raceNotChosen: false);
+    } catch (e) {
+      if (e is ApiException && e.statusCode == 404) {
+        return (registration: null, registrations: <RunnerRegistration>[], raceNotChosen: e.code == 'RACE_NOT_CHOSEN');
+      }
+      rethrow;
+    }
+  }
+
   /// Returns the runner registration or indicates whether the runner has a saved draft (`RACE_NOT_CHOSEN`).
   Future<({RunnerRegistration? registration, bool raceNotChosen})> getRunnerMeStatus() async {
     try {

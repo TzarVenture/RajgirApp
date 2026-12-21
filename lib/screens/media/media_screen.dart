@@ -33,7 +33,7 @@ class MediaScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppTheme.baseCanvas,
         appBar: AppBar(
-          title: const Text('Photos, Videos & Press'),
+          title: const Text('Media'),
           bottom: const TabBar(
             labelColor: AppTheme.crimsonPrimary,
             indicatorColor: AppTheme.crimsonPrimary,
