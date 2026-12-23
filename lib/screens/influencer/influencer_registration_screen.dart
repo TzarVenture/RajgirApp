@@ -1,48 +1,60 @@
 import 'package:flutter/material.dart';
-import '../../config/app_constants.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../core/utils/registration_guard.dart';
 import '../../models/registration_models.dart';
 import '../../models/user_model.dart';
-import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
-import '../../widgets/status_card.dart';
+import '../../widgets/registration_kit.dart';
 import 'influencer_dashboard_screen.dart';
+
+// Same options and defaults as the website (register/influencer/InfluencerRegisterForm.tsx).
+const _platforms = [
+  'Instagram',
+  'YouTube',
+  'Strava',
+  'Facebook',
+  'Twitter / X',
+  'Blog / Website',
+];
 
 class InfluencerRegistrationScreen extends StatefulWidget {
   const InfluencerRegistrationScreen({super.key});
 
   @override
-  State<InfluencerRegistrationScreen> createState() => _InfluencerRegistrationScreenState();
+  State<InfluencerRegistrationScreen> createState() =>
+      _InfluencerRegistrationScreenState();
 }
 
-class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScreen> {
+class _InfluencerRegistrationScreenState
+    extends State<InfluencerRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _handle = TextEditingController();
+  final _profileUrl = TextEditingController();
+  final _followers = TextEditingController(text: '25K+');
+  final _engagement = TextEditingController(text: '4.5%');
+  final _city = TextEditingController(text: 'Patna');
+  final _niche = TextEditingController(text: 'Running & Fitness');
+  final _deliverables = TextEditingController(
+    text: 'Course preview reel, bib reveal post, race day finish line story coverage',
+  );
+  String _platform = _platforms.first;
 
-  final _fullNameController = TextEditingController();
-  final _stageNameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _cityController = TextEditingController();
-  String _selectedPlatform = AppConstants.socialPlatforms[0];
-  final _profileUrlController = TextEditingController();
-  final _followerCountController = TextEditingController();
-  final _engagementRateController = TextEditingController();
-  final _targetNicheController = TextEditingController(text: 'Fitness & Running');
-  final _deliverablesController = TextEditingController();
-
+  ApiUser? _user;
+  bool _loadingUser = true;
   bool _isLoading = false;
-  String? _errorMessage;
+  bool _done = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _prefill();
+    _init();
   }
 
-  Future<void> _prefill() async {
+  Future<void> _init() async {
     final blocked = await RegistrationGuard.enforceScreenAccess(
       context,
       matchesTarget: (r) => r == ApiRole.INFLUENCER,
@@ -50,61 +62,62 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
       dashboardBuilder: (_) => const InfluencerDashboardScreen(),
     );
     if (blocked || !mounted) return;
-    try {
-      final user = await ApiClient().getMe();
-      if (mounted) {
-        _fullNameController.text = user.fullName;
-        _emailController.text = user.email;
-        if (user.phone != null) _phoneController.text = user.phone!;
-      }
-    } catch (_) {}
+    await loadRegistrationUser((u) {
+      if (mounted) setState(() => _user = u);
+    });
+    if (mounted) setState(() => _loadingUser = false);
   }
 
   @override
   void dispose() {
-    _fullNameController.dispose();
-    _stageNameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _cityController.dispose();
-    _profileUrlController.dispose();
-    _followerCountController.dispose();
-    _engagementRateController.dispose();
-    _targetNicheController.dispose();
-    _deliverablesController.dispose();
+    for (final c in [
+      _handle,
+      _profileUrl,
+      _followers,
+      _engagement,
+      _city,
+      _niche,
+      _deliverables,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _handleSubmit() async {
-    if (!_formKey.currentState!.validate()) return;
+  String? _req(String? v) => (v ?? '').trim().isEmpty ? 'Required' : null;
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
+  Future<void> _submit() async {
+    setState(() => _error = null);
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _error = 'Please fill in the highlighted fields.');
+      return;
+    }
+    setState(() => _isLoading = true);
+    String? opt(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
     try {
-      final dto = InfluencerRegistrationDto(
-        stageName: _stageNameController.text.trim().isEmpty ? null : _stageNameController.text.trim(),
-        city: _cityController.text.trim().isEmpty ? 'Patna' : _cityController.text.trim(),
-        primaryPlatform: _selectedPlatform,
-        profileUrl: _profileUrlController.text.trim(),
-        followerCount: _followerCountController.text.trim(),
-        engagementRate: _engagementRateController.text.trim().isEmpty ? null : _engagementRateController.text.trim(),
-        targetNiche: _targetNicheController.text.trim(),
-        collaborationDeliverables: _deliverablesController.text.trim(),
+      await ApiClient().registerInfluencer(
+        InfluencerRegistrationDto(
+          stageName: opt(_handle),
+          city: _city.text.trim(),
+          primaryPlatform: _platform,
+          profileUrl: _profileUrl.text.trim(),
+          followerCount: _followers.text.trim(),
+          engagementRate: opt(_engagement),
+          targetNiche: _niche.text.trim(),
+          collaborationDeliverables: _deliverables.text.trim(),
+        ),
       );
-
-      await ApiClient().registerInfluencer(dto);
-      await ApiClient().getMe();
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const InfluencerDashboardScreen()),
-      );
+      try {
+        await ApiClient().getMe();
+      } catch (_) {}
+      if (mounted) setState(() => _done = true);
     } on ApiException catch (e) {
-      setState(() => _errorMessage = e.message);
+      setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _errorMessage = 'Failed to submit creator profile.');
+      setState(
+        () => _error = 'Could not submit your pitch. Please check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -112,132 +125,142 @@ class _InfluencerRegistrationScreenState extends State<InfluencerRegistrationScr
 
   @override
   Widget build(BuildContext context) {
+    if (_done) {
+      return Scaffold(
+        backgroundColor: AppTheme.baseCanvas,
+        appBar: AppBar(title: const Text('Creator Registration')),
+        body: RegSuccessView(
+          name: _user?.fullName ?? '',
+          roleLabel: 'Influencer / Creator',
+          needsReview: true,
+          onDashboard: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => const InfluencerDashboardScreen(),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: const Text('Creator & Media Accreditation'),
+      appBar: AppBar(title: const Text('Creator Registration')),
+      bottomNavigationBar: RegSubmitBar(
+        label: 'Submit collaboration pitch',
+        loading: _isLoading,
+        onPressed: _user == null ? null : _submit,
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StatusCard(
-                  backgroundColor: const Color(0xFFF5F3FF),
-                  border: Border.all(color: const Color(0xFFDDD6FE)),
-                  child: const Row(
+                const RegHeader(
+                  title: 'Influencer and creator collaboration',
+                  subtitle:
+                      'Amplify the historic spirit of Rajgir. Collaborate as an official media ambassador with '
+                      'exclusive race-day access and creator perks.',
+                ),
+                const SizedBox(height: 18),
+                if (_error != null) RegErrorBanner(_error!),
+                RegAccountCard(
+                  title: 'Creator account',
+                  user: _user,
+                  loading: _loadingUser,
+                ),
+                const SizedBox(height: 14),
+                RegSection(
+                  icon: Icons.alternate_email_rounded,
+                  title: 'Contact and channel',
+                  subtitle:
+                      'How we reach you and where your audience finds you.',
+                  child: Column(
                     children: [
-                      Icon(Icons.camera_indoor_rounded, color: Color(0xFF7C3AED), size: 28),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Content Creators, Journalists, and Fitness Influencers receive media zone access, hospitality lounge passes, and interview privileges.',
-                          style: TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
-                        ),
+                      CustomTextField(
+                        controller: _handle,
+                        label: 'Creator, handle or channel name',
+                        hint: 'e.g. The Patna Runner',
+                      ),
+                      const SizedBox(height: 14),
+                      RegDropdown(
+                        label: 'Primary platform *',
+                        value: _platform,
+                        items: _platforms,
+                        onChanged: (v) => setState(() => _platform = v),
+                      ),
+                      const SizedBox(height: 14),
+                      CustomTextField(
+                        controller: _profileUrl,
+                        label: 'Profile or channel URL *',
+                        hint: 'https://instagram.com/yourhandle',
+                        keyboardType: TextInputType.url,
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          if (t.isEmpty) return 'Required';
+                          final u = Uri.tryParse(t);
+                          return u == null || !u.hasScheme || u.host.isEmpty
+                              ? 'Enter a full link starting with https://'
+                              : null;
+                        },
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.crimsonSoft,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.crimsonBorder),
-                    ),
-                    child: Text(_errorMessage!, style: const TextStyle(color: AppTheme.crimsonPrimary, fontSize: 13)),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                CustomTextField(
-                  controller: _fullNameController,
-                  label: 'Full Name (from your account)',
-                  readOnly: true,
-                ),
                 const SizedBox(height: 14),
-
-                CustomTextField(
-                  controller: _stageNameController,
-                  label: 'Channel / Handle Name (Optional)',
-                  hint: '@fitness_runner or YouTube channel name',
-                ),
-                const SizedBox(height: 14),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
+                RegSection(
+                  icon: Icons.insights_rounded,
+                  title: 'Audience and pitch',
+                  subtitle: 'Share your reach and what you would create for the marathon.',
+                  child: Column(
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Primary Platform', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 54,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceElevated,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppTheme.borderLight),
+                          Expanded(
+                            child: CustomTextField(
+                              controller: _followers,
+                              label: 'Audience or followers *',
+                              hint: 'e.g. 50K',
+                              validator: _req,
                             ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                isExpanded: true,
-                                value: _selectedPlatform,
-                                items: AppConstants.socialPlatforms
-                                    .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _selectedPlatform = val);
-                                },
-                              ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: CustomTextField(
+                              controller: _engagement,
+                              label: 'Avg. engagement rate',
+                              hint: 'e.g. 4.2%',
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: CustomTextField(
-                        controller: _followerCountController,
-                        label: 'Follower / Sub Count',
-                        hint: 'e.g. 50K or 1.2M',
-                        validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                      const SizedBox(height: 14),
+                      CustomTextField(
+                        controller: _city,
+                        label: 'Base city',
+                        hint: 'e.g. Patna, Ranchi',
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                CustomTextField(
-                  controller: _profileUrlController,
-                  label: 'Profile / Channel URL',
-                  hint: 'https://instagram.com/yourhandle',
-                  keyboardType: TextInputType.url,
-                  validator: (v) => v == null || v.isEmpty ? 'Please enter channel link' : null,
-                ),
-                const SizedBox(height: 14),
-
-                CustomTextField(
-                  controller: _deliverablesController,
-                  label: 'Proposed Coverage & Deliverables',
-                  hint: 'e.g. 2 Reels on event weekend, 1 YouTube vlog covering the heritage course...',
-                  maxLines: 3,
-                  validator: (v) => v == null || v.isEmpty ? 'Please outline proposed deliverables' : null,
-                ),
-                const SizedBox(height: 24),
-
-                CustomButton(
-                  text: 'Submit Accreditation Application',
-                  isLoading: _isLoading,
-                  width: double.infinity,
-                  onPressed: _handleSubmit,
+                      const SizedBox(height: 14),
+                      CustomTextField(
+                        controller: _niche,
+                        label: 'Content niche *',
+                        hint: 'e.g. Running, marathon vlogs, Bihar travel',
+                        validator: _req,
+                      ),
+                      const SizedBox(height: 14),
+                      CustomTextField(
+                        controller: _deliverables,
+                        label: 'Proposed deliverables and campaign ideas *',
+                        hint: 'e.g. 3 Instagram reels promoting registration, 1 race-day vlog, live stories from the finish line.',
+                        maxLines: 4,
+                        textInputAction: TextInputAction.newline,
+                        validator: _req,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

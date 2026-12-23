@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/notifications_bell_button.dart';
@@ -66,25 +67,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   onTap: () => setState(() => _currentTab = idx),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: active ? AppTheme.crimsonPrimary : AppTheme.inputFill,
+                      color: active
+                          ? AppTheme.crimsonPrimary
+                          : AppTheme.inputFill,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                        color: active
+                            ? AppTheme.crimsonPrimary
+                            : AppTheme.borderLight,
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(tab.$1, size: 15, color: active ? Colors.white : AppTheme.slateMuted),
+                        Icon(
+                          tab.$1,
+                          size: 15,
+                          color: active ? Colors.white : AppTheme.slateMuted,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           tab.$2,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
-                            color: active ? Colors.white : AppTheme.obsidianHeadings,
+                            color: active
+                                ? Colors.white
+                                : AppTheme.obsidianHeadings,
                           ),
                         ),
                       ],
@@ -99,7 +113,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: IndexedStack(
               index: _currentTab,
               children: [
-                AdminOverviewTab(onJumpToTab: (i) => setState(() => _currentTab = i)),
+                AdminOverviewTab(
+                  onJumpToTab: (i) => setState(() => _currentTab = i),
+                ),
                 const AdminUsersTab(),
                 const AdminEventsTab(),
                 const AdminAppealsTab(),

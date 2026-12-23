@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -52,7 +53,9 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       final order = RunnerOrderResponse.fromJson(raw);
 
       if (order.keyId.isEmpty || order.orderId.isEmpty) {
-        throw ApiException(message: 'Invalid payment order received from server.');
+        throw ApiException(
+          message: 'Invalid payment order received from server.',
+        );
       }
 
       final options = {
@@ -60,16 +63,15 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
         'amount': order.amountPaise,
         'currency': order.currency,
         'name': 'Rajgir Marathon 2027',
-        'description': '${widget.registration.raceTitle} (${widget.registration.registrationNumber})',
+        'description':
+            '${widget.registration.raceTitle} (${widget.registration.registrationNumber})',
         'order_id': order.orderId,
         'prefill': {
           'name': order.prefill.name,
           'email': order.prefill.email,
           'contact': order.prefill.contact,
         },
-        'theme': {
-          'color': '#E51922',
-        },
+        'theme': {'color': '#E51922'},
       };
 
       _razorpay.open(options);
@@ -84,7 +86,8 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _errorMessage = 'Could not initiate Razorpay checkout. Please try again.';
+          _errorMessage =
+              'Could not initiate Razorpay checkout. Please try again.';
         });
       }
     }
@@ -112,7 +115,9 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       setState(() {
         _isProcessing = false;
         _isVerified = true;
-        _confirmedRegNumber = verified['registrationNumber'] as String? ?? widget.registration.registrationNumber;
+        _confirmedRegNumber =
+            verified['registrationNumber'] as String? ??
+            widget.registration.registrationNumber;
       });
     } on ApiException catch (e) {
       if (mounted) {
@@ -125,8 +130,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _errorMessage =
-              'Payment captured, but verification timed out. Please refresh your Runner Hub in a moment.';
+          _errorMessage = 'Payment captured, but verification timed out. Please refresh your Runner Hub in a moment.';
         });
       }
     }
@@ -145,7 +149,11 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
   void _handleExternalWallet(ExternalWalletResponse response) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Redirecting to ${response.walletName ?? 'external wallet'}...')),
+      SnackBar(
+        content: Text(
+          'Redirecting to ${response.walletName ?? 'external wallet'}...',
+        ),
+      ),
     );
   }
 
@@ -206,10 +214,21 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(reg.raceTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          Text(
+                            reg.raceTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text('${reg.distance} • ${reg.bibName}',
-                              style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                          Text(
+                            '${reg.distance} • ${reg.bibName}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
                         ],
                       ),
                       Text(
@@ -238,9 +257,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: const Text('Complete Registration Payment'),
-      ),
+      appBar: AppBar(title: const Text('Complete Registration Payment')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -263,19 +280,32 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        MetricBadge(label: reg.distance, variant: BadgeVariant.primary),
-                        const MetricBadge(label: 'PAYMENT PENDING', variant: BadgeVariant.warning),
+                        MetricBadge(
+                          label: reg.distance,
+                          variant: BadgeVariant.primary,
+                        ),
+                        const MetricBadge(
+                          label: 'PAYMENT PENDING',
+                          variant: BadgeVariant.warning,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
                     Text(
                       reg.raceTitle,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${reg.fullName} • Reg #${reg.registrationNumber}',
-                      style: const TextStyle(fontSize: 13, color: Colors.white70),
+                      'Your registration ${reg.registrationNumber} is saved. It is confirmed as soon as the payment goes through.',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -316,7 +346,11 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppTheme.crimsonPrimary,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -341,11 +375,20 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                   children: [
                     const Text(
                       'Invoice & Fee Breakdown',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.obsidianHeadings,
+                      ),
                     ),
                     const SizedBox(height: 14),
-                    _row('Base Category Fee (${reg.distance})', '₹${reg.baseFee}'),
-                    ...reg.selectedAddons.map((a) => _row('+ ${a.title}', '₹${a.price}')),
+                    _row(
+                      'Base Category Fee (${reg.distance})',
+                      '₹${reg.baseFee}',
+                    ),
+                    ...reg.selectedAddons.map(
+                      (a) => _row('+ ${a.title}', '₹${a.price}'),
+                    ),
                     if ((reg.discountAmount ?? 0) > 0)
                       _row(
                         'Coupon Discount (${reg.couponCode ?? 'APPLIED'})',
@@ -354,7 +397,11 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       ),
                     const Divider(height: 22),
                     _row('Taxable Value', '₹$taxableAmount', muted: true),
-                    _row('Included GST (${RunnerOrderResponse.gstRatePercent}%)', '₹$gstAmount', muted: true),
+                    _row(
+                      'Included GST (${RunnerOrderResponse.gstRatePercent}%)',
+                      '₹$gstAmount',
+                      muted: true,
+                    ),
                     const Divider(height: 22),
                     _row(
                       'Net Payable (GST Inclusive)',
@@ -373,12 +420,20 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                 border: Border.all(color: AppTheme.stupaGoldBorder),
                 child: const Row(
                   children: [
-                    Icon(Icons.lock_outline_rounded, color: AppTheme.stupaGoldDark, size: 24),
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppTheme.stupaGoldDark,
+                      size: 24,
+                    ),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Secured by Razorpay. Your Expo QR Pass and confirmed race entry unlock automatically upon payment verification.',
-                        style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
+                        'Payments are processed securely by Razorpay. We never see your card or UPI details. Closed the payment window or the payment failed? Nothing is lost: tap Pay again. A deducted payment is confirmed automatically.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.charcoalBody,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
@@ -400,7 +455,13 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     );
   }
 
-  Widget _row(String label, String value, {bool isBold = false, bool muted = false, Color? valueColor}) {
+  Widget _row(
+    String label,
+    String value, {
+    bool isBold = false,
+    bool muted = false,
+    Color? valueColor,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -421,7 +482,9 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
             style: TextStyle(
               fontSize: isBold ? 16 : (muted ? 12 : 14),
               fontWeight: isBold ? FontWeight.w900 : FontWeight.w700,
-              color: valueColor ?? (muted ? AppTheme.slateMuted : AppTheme.obsidianHeadings),
+              color:
+                  valueColor ??
+                  (muted ? AppTheme.slateMuted : AppTheme.obsidianHeadings),
             ),
           ),
         ],

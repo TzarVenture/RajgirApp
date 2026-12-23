@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../config/app_theme.dart';
 
 class CustomTextField extends StatelessWidget {
@@ -18,6 +19,7 @@ class CustomTextField extends StatelessWidget {
   final int maxLines;
   final bool readOnly;
   final VoidCallback? onTap;
+  final int? maxLength;
 
   const CustomTextField({
     super.key,
@@ -36,6 +38,7 @@ class CustomTextField extends StatelessWidget {
     this.maxLines = 1,
     this.readOnly = false,
     this.onTap,
+    this.maxLength,
   });
 
   @override
@@ -61,6 +64,7 @@ class CustomTextField extends StatelessWidget {
           onChanged: onChanged,
           inputFormatters: inputFormatters,
           maxLines: maxLines,
+          maxLength: maxLength,
           readOnly: readOnly,
           onTap: onTap,
           style: const TextStyle(
@@ -70,6 +74,7 @@ class CustomTextField extends StatelessWidget {
           ),
           decoration: InputDecoration(
             hintText: hint,
+            counterText: '',
             errorText: errorText,
             prefixIcon: prefixIcon != null
                 ? Icon(prefixIcon, size: 20, color: AppTheme.coolGrey)

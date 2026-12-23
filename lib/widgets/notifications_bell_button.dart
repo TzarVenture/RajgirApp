@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
@@ -46,7 +47,8 @@ class NotificationsBellButton extends StatefulWidget {
   const NotificationsBellButton({super.key, this.onOpenChatTab});
 
   @override
-  State<NotificationsBellButton> createState() => _NotificationsBellButtonState();
+  State<NotificationsBellButton> createState() =>
+      _NotificationsBellButtonState();
 }
 
 class _NotificationsBellButtonState extends State<NotificationsBellButton> {
@@ -76,24 +78,30 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
     }
   }
 
-  VoidCallback? _resolveAction(BuildContext ctx, String? category, String? href, ApiUser user) {
+  VoidCallback? _resolveAction(
+    BuildContext ctx,
+    String? category,
+    String? href,
+    ApiUser user,
+  ) {
     final cat = (category ?? '').toUpperCase();
     final path = (href ?? '').toLowerCase();
     if (cat == 'CHAT' || path.contains('chat')) {
       return () => widget.onOpenChatTab?.call();
     }
-    if (user.role == ApiRole.RUNNER && (cat == 'RACE' || cat == 'PAYMENT' || path.contains('runner'))) {
+    if (user.role == ApiRole.RUNNER &&
+        (cat == 'RACE' || cat == 'PAYMENT' || path.contains('runner'))) {
       return () {
-        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()));
+        Navigator.of(ctx).push(
+          MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()),
+        );
       };
     }
     return null;
   }
 
-  Future<({List<AppNotificationItem> items, int unreadCount})> _loadNotifications(
-    BuildContext ctx, {
-    bool navigate = true,
-  }) async {
+  Future<({List<AppNotificationItem> items, int unreadCount})>
+  _loadNotifications(BuildContext ctx, {bool navigate = true}) async {
     final token = await SessionStorage.getAccessToken();
     final user = await SessionStorage.getCachedUser();
     if (token == null || token.isEmpty || user == null) {
@@ -139,7 +147,11 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
               category: NotificationCategory.race,
               onTap: navigate
                   ? () {
-                      Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()));
+                      Navigator.of(ctx).push(
+                        MaterialPageRoute(
+                          builder: (_) => const RunnerDashboardScreen(),
+                        ),
+                      );
                     }
                   : null,
             ),
@@ -154,7 +166,12 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                 category: NotificationCategory.payments,
                 onTap: navigate
                     ? () {
-                        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)));
+                        Navigator.of(ctx).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RunnerPaymentScreen(registration: reg),
+                          ),
+                        );
                       }
                     : null,
               ),
@@ -169,7 +186,12 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                 category: NotificationCategory.race,
                 onTap: navigate
                     ? () {
-                        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => RunnerMedicalScreen(registration: reg)));
+                        Navigator.of(ctx).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RunnerMedicalScreen(registration: reg),
+                          ),
+                        );
                       }
                     : null,
               ),
@@ -212,7 +234,10 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
       barrierColor: Colors.black.withValues(alpha: 0.45),
       transitionDuration: const Duration(milliseconds: 220),
       transitionBuilder: (ctx, anim, _, child) {
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+        );
         return FadeTransition(
           opacity: curved,
           child: ScaleTransition(
@@ -227,13 +252,20 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final visible = items
-                .where((i) => selectedTab == NotificationCategory.all || i.category == selectedTab)
+                .where(
+                  (i) =>
+                      selectedTab == NotificationCategory.all ||
+                      i.category == selectedTab,
+                )
                 .toList();
             final unreadTotal = items.where((i) => !i.isRead).length;
-            final hasUnreadServer = items.any((i) => i.serverId != null && !i.isRead);
+            final hasUnreadServer = items.any(
+              (i) => i.serverId != null && !i.isRead,
+            );
             final topPad = MediaQuery.of(context).padding.top + 60;
 
-            int countFor(NotificationCategory cat) => cat == NotificationCategory.all
+            int countFor(NotificationCategory cat) =>
+                cat == NotificationCategory.all
                 ? items.length
                 : items.where((i) => i.category == cat).length;
 
@@ -274,13 +306,17 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                     color: Colors.white.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.notifications_active_rounded,
-                                      color: Color(0xFFFDE68A), size: 18),
+                                  child: const Icon(
+                                    Icons.notifications_active_rounded,
+                                    color: Color(0xFFFDE68A),
+                                    size: 18,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Notifications',
@@ -291,7 +327,9 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                         ),
                                       ),
                                       Text(
-                                        unreadTotal > 0 ? '$unreadTotal unread' : 'All caught up',
+                                        unreadTotal > 0
+                                            ? '$unreadTotal unread'
+                                            : 'All caught up',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -305,23 +343,40 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                   TextButton.icon(
                                     onPressed: () async {
                                       try {
-                                        await ApiClient().markAllNotificationsRead();
+                                        await ApiClient()
+                                            .markAllNotificationsRead();
                                         setSheetState(() {
                                           items = items
-                                              .map((e) => e.serverId != null ? e.copyWith(isRead: true) : e)
+                                              .map(
+                                                (e) => e.serverId != null
+                                                    ? e.copyWith(isRead: true)
+                                                    : e,
+                                              )
                                               .toList();
                                         });
                                         if (mounted) {
                                           setState(() {
-                                            _badgeCount = items.where((i) => i.serverId == null).length;
+                                            _badgeCount = items
+                                                .where(
+                                                  (i) => i.serverId == null,
+                                                )
+                                                .length;
                                           });
                                         }
                                       } catch (_) {}
                                     },
-                                    icon: const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFFFDE68A)),
+                                    icon: const Icon(
+                                      Icons.done_all_rounded,
+                                      size: 15,
+                                      color: Color(0xFFFDE68A),
+                                    ),
                                     label: const Text(
                                       'Read all',
-                                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 IconButton(
@@ -329,26 +384,51 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                   onPressed: refreshing
                                       ? null
                                       : () async {
-                                          setSheetState(() => refreshing = true);
-                                          final fresh = await _loadNotifications(ctx, navigate: true);
+                                          setSheetState(
+                                            () => refreshing = true,
+                                          );
+                                          final fresh =
+                                              await _loadNotifications(
+                                                ctx,
+                                                navigate: true,
+                                              );
                                           setSheetState(() {
-                                            items = List<AppNotificationItem>.from(fresh.items);
+                                            items =
+                                                List<AppNotificationItem>.from(
+                                                  fresh.items,
+                                                );
                                             refreshing = false;
                                           });
-                                          if (mounted) setState(() => _badgeCount = fresh.unreadCount);
+                                          if (mounted) {
+                                            setState(
+                                              () => _badgeCount =
+                                                  fresh.unreadCount,
+                                            );
+                                          }
                                         },
                                   icon: refreshing
                                       ? const SizedBox(
                                           width: 16,
                                           height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
                                         )
-                                      : const Icon(Icons.refresh_rounded, color: Colors.white70, size: 20),
+                                      : const Icon(
+                                          Icons.refresh_rounded,
+                                          color: Colors.white70,
+                                          size: 20,
+                                        ),
                                 ),
                                 IconButton(
                                   tooltip: 'Close',
                                   onPressed: () => Navigator.pop(ctx),
-                                  icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: Colors.white70,
+                                    size: 20,
+                                  ),
                                 ),
                               ],
                             ),
@@ -363,16 +443,41 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  _tabChip('All', countFor(NotificationCategory.all), NotificationCategory.all,
-                                      selectedTab, (c) => setSheetState(() => selectedTab = c)),
-                                  _tabChip('Race', countFor(NotificationCategory.race), NotificationCategory.race,
-                                      selectedTab, (c) => setSheetState(() => selectedTab = c)),
-                                  _tabChip('Pay', countFor(NotificationCategory.payments), NotificationCategory.payments,
-                                      selectedTab, (c) => setSheetState(() => selectedTab = c)),
-                                  _tabChip('Chat', countFor(NotificationCategory.chat), NotificationCategory.chat,
-                                      selectedTab, (c) => setSheetState(() => selectedTab = c)),
-                                  _tabChip('System', countFor(NotificationCategory.system), NotificationCategory.system,
-                                      selectedTab, (c) => setSheetState(() => selectedTab = c)),
+                                  _tabChip(
+                                    'All',
+                                    countFor(NotificationCategory.all),
+                                    NotificationCategory.all,
+                                    selectedTab,
+                                    (c) => setSheetState(() => selectedTab = c),
+                                  ),
+                                  _tabChip(
+                                    'Race',
+                                    countFor(NotificationCategory.race),
+                                    NotificationCategory.race,
+                                    selectedTab,
+                                    (c) => setSheetState(() => selectedTab = c),
+                                  ),
+                                  _tabChip(
+                                    'Pay',
+                                    countFor(NotificationCategory.payments),
+                                    NotificationCategory.payments,
+                                    selectedTab,
+                                    (c) => setSheetState(() => selectedTab = c),
+                                  ),
+                                  _tabChip(
+                                    'Chat',
+                                    countFor(NotificationCategory.chat),
+                                    NotificationCategory.chat,
+                                    selectedTab,
+                                    (c) => setSheetState(() => selectedTab = c),
+                                  ),
+                                  _tabChip(
+                                    'System',
+                                    countFor(NotificationCategory.system),
+                                    NotificationCategory.system,
+                                    selectedTab,
+                                    (c) => setSheetState(() => selectedTab = c),
+                                  ),
                                 ],
                               ),
                             ),
@@ -382,25 +487,39 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                           // Notifications List or Empty State
                           if (visible.isEmpty)
                             const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+                              padding: EdgeInsets.symmetric(
+                                vertical: 34,
+                                horizontal: 20,
+                              ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   CircleAvatar(
                                     radius: 26,
                                     backgroundColor: AppTheme.crimsonSoft,
-                                    child: Icon(Icons.notifications_none_rounded, size: 28, color: AppTheme.crimsonPrimary),
+                                    child: Icon(
+                                      Icons.notifications_none_rounded,
+                                      size: 28,
+                                      color: AppTheme.crimsonPrimary,
+                                    ),
                                   ),
                                   SizedBox(height: 12),
                                   Text(
                                     'You are all caught up',
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.obsidianHeadings,
+                                    ),
                                   ),
                                   SizedBox(height: 4),
                                   Text(
                                     'Race updates, payment alerts & messages appear here.',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.slateMuted,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -411,35 +530,57 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                 shrinkWrap: true,
                                 padding: const EdgeInsets.all(12),
                                 itemCount: visible.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 8),
                                 itemBuilder: (_, idx) {
                                   final item = visible[idx];
                                   final unread = !item.isRead;
-                                  final catColor = item.category == NotificationCategory.payments
+                                  final catColor =
+                                      item.category ==
+                                          NotificationCategory.payments
                                       ? AppTheme.stupaGoldDark
-                                      : item.category == NotificationCategory.chat
-                                          ? const Color(0xFF1D4ED8)
-                                          : item.category == NotificationCategory.system
-                                              ? const Color(0xFF0F766E)
-                                              : AppTheme.crimsonPrimary;
-                                  final catIcon = item.category == NotificationCategory.payments
+                                      : item.category ==
+                                            NotificationCategory.chat
+                                      ? const Color(0xFF1D4ED8)
+                                      : item.category ==
+                                            NotificationCategory.system
+                                      ? const Color(0xFF0F766E)
+                                      : AppTheme.crimsonPrimary;
+                                  final catIcon =
+                                      item.category ==
+                                          NotificationCategory.payments
                                       ? Icons.payment_rounded
-                                      : item.category == NotificationCategory.chat
-                                          ? Icons.chat_bubble_rounded
-                                          : item.category == NotificationCategory.system
-                                              ? Icons.campaign_rounded
-                                              : Icons.flag_rounded;
+                                      : item.category ==
+                                            NotificationCategory.chat
+                                      ? Icons.chat_bubble_rounded
+                                      : item.category ==
+                                            NotificationCategory.system
+                                      ? Icons.campaign_rounded
+                                      : Icons.flag_rounded;
 
                                   return Material(
-                                    color: unread ? AppTheme.warmHeritage : AppTheme.baseCanvas,
+                                    color: unread
+                                        ? AppTheme.warmHeritage
+                                        : AppTheme.baseCanvas,
                                     borderRadius: BorderRadius.circular(14),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(14),
                                       onTap: () async {
-                                        if (item.serverId != null && !item.isRead) {
-                                          ApiClient().markNotificationRead(item.serverId!).catchError((_) {});
+                                        if (item.serverId != null &&
+                                            !item.isRead) {
+                                          ApiClient()
+                                              .markNotificationRead(
+                                                item.serverId!,
+                                              )
+                                              .catchError((_) {});
                                           if (mounted) {
-                                            setState(() => _badgeCount = (_badgeCount - 1).clamp(0, 999));
+                                            setState(
+                                              () => _badgeCount =
+                                                  (_badgeCount - 1).clamp(
+                                                    0,
+                                                    999,
+                                                  ),
+                                            );
                                           }
                                         }
                                         Navigator.pop(ctx);
@@ -448,27 +589,40 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                       child: Container(
                                         padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           border: Border.all(
-                                            color: unread ? AppTheme.stupaGoldBorder : AppTheme.borderLight,
+                                            color: unread
+                                                ? AppTheme.stupaGoldBorder
+                                                : AppTheme.borderLight,
                                           ),
                                         ),
                                         child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Container(
                                               width: 36,
                                               height: 36,
                                               decoration: BoxDecoration(
-                                                color: catColor.withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(10),
+                                                color: catColor.withValues(
+                                                  alpha: 0.12,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
                                               ),
-                                              child: Icon(catIcon, color: catColor, size: 18),
+                                              child: Icon(
+                                                catIcon,
+                                                color: catColor,
+                                                size: 18,
+                                              ),
                                             ),
                                             const SizedBox(width: 10),
                                             Expanded(
                                               child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
                                                   Row(
                                                     children: [
@@ -477,8 +631,13 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                                           item.title,
                                                           style: TextStyle(
                                                             fontSize: 13.5,
-                                                            fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
-                                                            color: AppTheme.obsidianHeadings,
+                                                            fontWeight: unread
+                                                                ? FontWeight
+                                                                      .w800
+                                                                : FontWeight
+                                                                      .w700,
+                                                            color: AppTheme
+                                                                .obsidianHeadings,
                                                           ),
                                                         ),
                                                       ),
@@ -486,11 +645,17 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                                         Container(
                                                           width: 8,
                                                           height: 8,
-                                                          margin: const EdgeInsets.only(left: 6),
-                                                          decoration: const BoxDecoration(
-                                                            color: AppTheme.crimsonPrimary,
-                                                            shape: BoxShape.circle,
-                                                          ),
+                                                          margin:
+                                                              const EdgeInsets.only(
+                                                                left: 6,
+                                                              ),
+                                                          decoration:
+                                                              const BoxDecoration(
+                                                                color: AppTheme
+                                                                    .crimsonPrimary,
+                                                                shape: BoxShape
+                                                                    .circle,
+                                                              ),
                                                         ),
                                                     ],
                                                   ),
@@ -498,14 +663,24 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                                                   Text(
                                                     item.subtitle,
                                                     maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.3),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color:
+                                                          AppTheme.slateMuted,
+                                                      height: 1.3,
+                                                    ),
                                                   ),
                                                 ],
                                               ),
                                             ),
                                             const SizedBox(width: 4),
-                                            const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.coolGrey),
+                                            const Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 18,
+                                              color: AppTheme.coolGrey,
+                                            ),
                                           ],
                                         ),
                                       ),
@@ -545,7 +720,9 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
           decoration: BoxDecoration(
             color: active ? AppTheme.crimsonPrimary : Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight),
+            border: Border.all(
+              color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -561,9 +738,14 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
               if (count > 0) ...[
                 const SizedBox(width: 5),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
-                    color: active ? Colors.white.withValues(alpha: 0.24) : AppTheme.crimsonSoft,
+                    color: active
+                        ? Colors.white.withValues(alpha: 0.24)
+                        : AppTheme.crimsonSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -629,7 +811,10 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                 right: -2,
                 top: -2,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   constraints: const BoxConstraints(minWidth: 16),
                   decoration: BoxDecoration(
                     color: AppTheme.crimsonPrimary,
@@ -639,7 +824,11 @@ class _NotificationsBellButtonState extends State<NotificationsBellButton> {
                   child: Text(
                     _badgeCount > 99 ? '99+' : '$_badgeCount',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),

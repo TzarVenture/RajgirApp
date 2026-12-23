@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../models/runner_model.dart';
-import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
-import '../../widgets/labeled_dropdown.dart';
-import '../../widgets/status_card.dart';
+import '../../widgets/registration_kit.dart';
 
+/// Website /dashboard/runner/medical: safety guidance, read-only profile with "Edit details".
 class RunnerMedicalScreen extends StatefulWidget {
   final RunnerRegistration registration;
   const RunnerMedicalScreen({super.key, required this.registration});
@@ -18,62 +18,66 @@ class RunnerMedicalScreen extends StatefulWidget {
 }
 
 class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
+  static const _relations = [
+    'Parent',
+    'Spouse',
+    'Sibling',
+    'Relative',
+    'Friend',
+    'Coach',
+    'Other',
+  ];
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameCtrl;
-  late final TextEditingController _relationCtrl;
-  late final TextEditingController _phoneCtrl;
-  late final TextEditingController _notesCtrl;
-  late String _bloodGroup;
+  late RunnerRegistration _reg = widget.registration;
+  late final _name = TextEditingController(text: _reg.emergencyName);
+  late final _phone = TextEditingController(text: _reg.emergencyPhone);
+  late final _notes = TextEditingController(text: _reg.medicalNotes ?? '');
+  late String _relation = _relations.contains(_reg.emergencyRelation)
+      ? _reg.emergencyRelation
+      : 'Other';
+  late String _blood = AppConstants.bloodGroups.contains(_reg.bloodGroup)
+      ? _reg.bloodGroup
+      : 'O+';
+  bool _editing = false;
   bool _saving = false;
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    final reg = widget.registration;
-    _nameCtrl = TextEditingController(text: reg.emergencyName);
-    _relationCtrl = TextEditingController(text: reg.emergencyRelation);
-    _phoneCtrl = TextEditingController(text: reg.emergencyPhone);
-    _notesCtrl = TextEditingController(text: reg.medicalNotes ?? '');
-    _bloodGroup = AppConstants.bloodGroups.contains(reg.bloodGroup) ? reg.bloodGroup : 'O+';
-  }
-
-  @override
   void dispose() {
-    _nameCtrl.dispose();
-    _relationCtrl.dispose();
-    _phoneCtrl.dispose();
-    _notesCtrl.dispose();
+    _name.dispose();
+    _phone.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
-  Future<void> _saveMedical() async {
+  Future<void> _save() async {
+    setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-
+    setState(() => _saving = true);
     try {
       final updated = await ApiClient().updateRunnerMedical({
-        'emergencyName': _nameCtrl.text.trim(),
-        'emergencyRelation': _relationCtrl.text.trim(),
-        'emergencyPhone': _phoneCtrl.text.trim(),
-        'bloodGroup': _bloodGroup,
-        if (_notesCtrl.text.trim().isNotEmpty) 'medicalNotes': _notesCtrl.text.trim(),
+        'emergencyName': _name.text.trim(),
+        'emergencyRelation': _relation,
+        'emergencyPhone': _phone.text.trim(),
+        'bloodGroup': _blood,
+        if (_notes.text.trim().isNotEmpty) 'medicalNotes': _notes.text.trim(),
       });
       if (!mounted) return;
+      setState(() {
+        _reg = updated;
+        _editing = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Medical & emergency profile saved!'),
-          backgroundColor: AppTheme.successGreen,
+          content: Text(
+            'Medical & emergency details saved. Your bib pass QR is updated.',
+          ),
         ),
       );
-      Navigator.of(context).pop(updated);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Failed to update medical details.');
+      setState(() => _error = 'Could not save your details. Please try again.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -81,131 +85,331 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isVerified = widget.registration.medicalUpdatedAt != null;
-
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Medical & Emergency Profile')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Verification Status Banner
-              StatusCard(
-                backgroundColor: isVerified ? AppTheme.successGreen.withValues(alpha: 0.08) : AppTheme.stupaGoldLight,
-                border: Border.all(
-                  color: isVerified ? AppTheme.successGreen.withValues(alpha: 0.35) : AppTheme.stupaGoldBorder,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      isVerified ? Icons.verified_user_rounded : Icons.warning_amber_rounded,
-                      color: isVerified ? AppTheme.successGreen : AppTheme.stupaGoldDark,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isVerified ? 'Medical Profile Verified' : 'Review Needed Before Race Day',
-                            style: const TextStyle(
-                              fontSize: 14,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_reg);
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.baseCanvas,
+        appBar: AppBar(title: const Text('Medical Profile')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              'Medical & Emergency Safety Profile',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.obsidianHeadings,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Vital athletic safety profile utilized by race-day medics, on-course ambulance dispatchers, and triage stations.',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.slateMuted,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            RegCard(
+              color: AppTheme.crimsonSoft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.local_hospital_outlined,
+                        size: 18,
+                        color: AppTheme.crimsonPrimary,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'On-Course Medical Desk',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 12),
+                  _Tip(
+                    Icons.bloodtype_outlined,
+                    'Blood Group Accuracy',
+                    'Crucial for emergency blood bank matching during acute trauma or severe dehydration.',
+                  ),
+                  _Tip(
+                    Icons.phone_in_talk_outlined,
+                    'Reachable Contact',
+                    'Provide a guardian, spouse, or friend who will be answering calls throughout race morning.',
+                  ),
+                  _Tip(
+                    Icons.medication_outlined,
+                    'Medical Notes & Allergies',
+                    'Note any medications (e.g., insulin, inhaler), cardiac history, or known drug allergies.',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) RegErrorBanner(_error!),
+            RegCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Editable Medical & Emergency Information',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (_reg.medicalUpdatedAt == null && !_editing)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.stupaGoldLight,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Action Recommended',
+                            style: TextStyle(
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
-                              color: AppTheme.obsidianHeadings,
+                              color: AppTheme.stupaGoldDark,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            isVerified
-                                ? 'Your emergency contact and blood group are confirmed for course medical responders.'
-                                : 'Please verify your blood group, emergency contact, and any medical conditions, then tap Save.',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
-                          ),
-                        ],
-                      ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Verify and edit your safety details in real-time. Any updates update your digital bib pass QR and the paramedic dispatch registry immediately.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                      height: 1.4,
                     ),
-                  ],
+                  ),
+                  const Divider(height: 24),
+                  _editing ? _form() : _view(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _view() {
+    Widget row(String l, String v) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              l,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.slateMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              v,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row('Blood group', _reg.bloodGroup),
+        row(
+          'Emergency contact',
+          '${_reg.emergencyName} (${_reg.emergencyRelation})',
+        ),
+        row('Emergency mobile', '+91 ${_reg.emergencyPhone}'),
+        row(
+          'Medical notes',
+          (_reg.medicalNotes ?? '').trim().isEmpty
+              ? 'None declared'
+              : _reg.medicalNotes!.trim(),
+        ),
+        const SizedBox(height: 4),
+        const Row(
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 13,
+              color: AppTheme.slateMuted,
+            ),
+            SizedBox(width: 4),
+            Text(
+              'Shared only with race medical staff.',
+              style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _editing = true),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit details'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _form() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const RegLabel('Blood group *'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final g in AppConstants.bloodGroups)
+                ChoiceChip(
+                  label: Text(g),
+                  selected: _blood == g,
+                  onSelected: (_) => setState(() => _blood = g),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CustomTextField(
+            controller: _name,
+            label: 'Emergency contact name *',
+            validator: (v) => (v ?? '').trim().length < 2
+                ? 'Enter at least 2 characters'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          RegDropdown(
+            label: 'Relationship *',
+            value: _relation,
+            items: _relations,
+            onChanged: (v) => setState(() => _relation = v),
+          ),
+          const SizedBox(height: 14),
+          CustomTextField(
+            controller: _phone,
+            label: 'Emergency mobile (+91) *',
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            validator: (v) => RegExp(r'^\d{10}$').hasMatch((v ?? '').trim())
+                ? null
+                : 'Emergency mobile must be 10 digits',
+          ),
+          const SizedBox(height: 14),
+          CustomTextField(
+            controller: _notes,
+            label: 'Medical notes, allergies or conditions (optional)',
+            hint: 'e.g. Asthma, Penicillin allergy. Leave blank if none.',
+            maxLines: 3,
+            textInputAction: TextInputAction.newline,
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() => _editing = false),
+                  child: const Text('Cancel'),
                 ),
               ),
-              const SizedBox(height: 16),
-
-              if (_error != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.crimsonSoft,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.crimsonBorder),
-                  ),
-                  child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppTheme.errorRed)),
-                ),
-                const SizedBox(height: 14),
-              ],
-
-              StatusCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Course Responder Details',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                    ),
-                    const SizedBox(height: 14),
-                    LabeledDropdown(
-                      label: 'Blood Group',
-                      value: _bloodGroup,
-                      items: AppConstants.bloodGroups,
-                      onChanged: (v) => setState(() => _bloodGroup = v),
-                    ),
-                    const SizedBox(height: 12),
-                    CustomTextField(
-                      controller: _nameCtrl,
-                      label: 'Emergency Contact Name',
-                      validator: (v) => (v ?? '').trim().length < 2 ? 'Enter full contact name' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    CustomTextField(
-                      controller: _relationCtrl,
-                      label: 'Relation (e.g. Spouse, Parent, Friend)',
-                      validator: (v) => (v ?? '').trim().isEmpty ? 'Enter relationship' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    CustomTextField(
-                      controller: _phoneCtrl,
-                      label: 'Emergency Mobile (10 digits)',
-                      keyboardType: TextInputType.phone,
-                      validator: (v) => RegExp(r'^[6-9]\d{9}$').hasMatch((v ?? '').trim())
-                          ? null
-                          : 'Enter valid 10-digit Indian mobile',
-                    ),
-                    const SizedBox(height: 12),
-                    CustomTextField(
-                      controller: _notesCtrl,
-                      label: 'Allergies / Medical Conditions (Optional)',
-                      hint: 'e.g. Asthma, peanut allergy, none',
-                      maxLines: 3,
-                    ),
-                    const SizedBox(height: 20),
-                    CustomButton(
-                      text: 'Confirm & Save Medical Details',
-                      icon: Icons.check_circle_outline_rounded,
-                      width: double.infinity,
-                      isLoading: _saving,
-                      onPressed: _saveMedical,
-                    ),
-                  ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Save details'),
                 ),
               ),
             ],
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tip extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String body;
+  const _Tip(this.icon, this.title, this.body);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppTheme.crimsonPrimary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.charcoalBody,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

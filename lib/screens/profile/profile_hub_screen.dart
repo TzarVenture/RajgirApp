@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -75,13 +76,24 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Change Password',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (dialogError != null) ...[
-                Text(dialogError!, style: const TextStyle(color: AppTheme.errorRed, fontSize: 12)),
+                Text(
+                  dialogError!,
+                  style: const TextStyle(
+                    color: AppTheme.errorRed,
+                    fontSize: 12,
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
               CustomTextField(
@@ -90,11 +102,14 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                 obscureText: obscureCurrent,
                 suffixIcon: IconButton(
                   icon: Icon(
-                    obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    obscureCurrent
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                     size: 18,
                     color: AppTheme.coolGrey,
                   ),
-                  onPressed: () => setDialogState(() => obscureCurrent = !obscureCurrent),
+                  onPressed: () =>
+                      setDialogState(() => obscureCurrent = !obscureCurrent),
                 ),
               ),
               const SizedBox(height: 12),
@@ -104,11 +119,14 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                 obscureText: obscureNew,
                 suffixIcon: IconButton(
                   icon: Icon(
-                    obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    obscureNew
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                     size: 18,
                     color: AppTheme.coolGrey,
                   ),
-                  onPressed: () => setDialogState(() => obscureNew = !obscureNew),
+                  onPressed: () =>
+                      setDialogState(() => obscureNew = !obscureNew),
                 ),
               ),
             ],
@@ -123,11 +141,17 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                   ? null
                   : () async {
                       if (currentPassController.text.isEmpty) {
-                        setDialogState(() => dialogError = 'Enter your current password');
+                        setDialogState(
+                          () => dialogError = 'Enter your current password',
+                        );
                         return;
                       }
-                      if (newPassController.text.length < 8 || newPassController.text.length > 72) {
-                        setDialogState(() => dialogError = 'Password must be 8 to 72 characters');
+                      if (newPassController.text.length < 8 ||
+                          newPassController.text.length > 72) {
+                        setDialogState(
+                          () => dialogError =
+                              'Password must be 8 to 72 characters',
+                        );
                         return;
                       }
                       setDialogState(() => isSaving = true);
@@ -139,7 +163,11 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                         if (mounted) {
                           Navigator.of(ctx).pop();
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Password updated. Other devices have been signed out.')),
+                            const SnackBar(
+                              content: Text(
+                                'Password updated. Other devices have been signed out.',
+                              ),
+                            ),
                           );
                         }
                       } catch (e) {
@@ -163,16 +191,28 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Account?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        title: const Text(
+          'Delete Account?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
         content: const Text(
           'This permanently deletes your account and cancels all your registrations '
           '(runner, volunteer, group or partner). This cannot be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete', style: TextStyle(color: AppTheme.errorRed, fontWeight: FontWeight.w700)),
+            child: const Text(
+              'Delete',
+              style: TextStyle(
+                color: AppTheme.errorRed,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -181,13 +221,18 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
     try {
       await ApiClient().deleteAccount();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your account has been deleted.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your account has been deleted.')),
+      );
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -197,7 +242,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Backend API Endpoint', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: const Text(
+          'Backend API Endpoint',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,23 +265,35 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
               spacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('Production', style: TextStyle(fontSize: 11)),
-                  onPressed: () => urlController.text = AppConstants.defaultApiUrl,
+                  label: const Text(
+                    'Production',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onPressed: () =>
+                      urlController.text = AppConstants.defaultApiUrl,
                 ),
                 ActionChip(
-                  label: const Text('Android Emu', style: TextStyle(fontSize: 11)),
-                  onPressed: () => urlController.text = AppConstants.localApiUrl,
+                  label: const Text(
+                    'Android Emu',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onPressed: () =>
+                      urlController.text = AppConstants.localApiUrl,
                 ),
                 ActionChip(
                   label: const Text('Desktop', style: TextStyle(fontSize: 11)),
-                  onPressed: () => urlController.text = AppConstants.desktopApiUrl,
+                  onPressed: () =>
+                      urlController.text = AppConstants.desktopApiUrl,
                 ),
               ],
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               await SessionStorage.setApiBaseUrl(urlController.text.trim());
@@ -251,11 +311,11 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: const Text('Account Profile'),
-      ),
+      appBar: AppBar(title: const Text('Account Profile')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -273,7 +333,11 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                               color: AppTheme.crimsonSoft,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.person_rounded, size: 36, color: AppTheme.crimsonPrimary),
+                            child: const Icon(
+                              Icons.person_rounded,
+                              size: 36,
+                              color: AppTheme.crimsonPrimary,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -291,7 +355,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   _user!.email,
-                                  style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppTheme.slateMuted,
+                                  ),
                                 ),
                                 const SizedBox(height: 8),
                                 Wrap(
@@ -304,7 +371,8 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                                     ),
                                     MetricBadge(
                                       label: _user!.status.name,
-                                      variant: _user!.status == AccountStatus.ACTIVE
+                                      variant:
+                                          _user!.status == AccountStatus.ACTIVE
                                           ? BadgeVariant.success
                                           : BadgeVariant.neutral,
                                     ),
@@ -322,22 +390,32 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                         children: [
                           const Text(
                             'Sign In to Access Personalized Features',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           const Text(
                             'Connect your profile to track your bib, shifts, and credentials.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.slateMuted,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           CustomButton(
                             text: 'Sign In',
                             width: double.infinity,
                             onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                              ).then((_) => _loadProfile());
+                              Navigator.of(context)
+                                  .push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                  )
+                                  .then((_) => _loadProfile());
                             },
                           ),
                         ],
@@ -349,7 +427,11 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                   // Actions & Settings
                   const Text(
                     'Settings & Preferences',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   const SizedBox(height: 10),
 
@@ -357,10 +439,14 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                     _buildSettingsTile(
                       icon: Icons.support_agent_rounded,
                       title: 'Help & Support Desk',
-                      subtitle: 'Raise a ticket or track your existing requests',
+                      subtitle:
+                          'Raise a ticket or track your existing requests',
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: _user?.role)),
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                SupportTicketsScreen(userRole: _user?.role),
+                          ),
                         );
                       },
                     ),
@@ -397,7 +483,9 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                         await ApiClient().logout();
                         if (!context.mounted) return;
                         Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const LoginScreen(),
+                          ),
                           (route) => false,
                         );
                       },
@@ -409,7 +497,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                         onPressed: _confirmDeleteAccount,
                         child: const Text(
                           'Delete Account',
-                          style: TextStyle(color: AppTheme.errorRed, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: AppTheme.errorRed,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -439,13 +530,29 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.coolGrey),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: AppTheme.coolGrey,
+            ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 class StatusCard extends StatelessWidget {
@@ -47,7 +48,9 @@ class StatusCard extends StatelessWidget {
         color: backgroundColor ?? AppTheme.surfaceElevated,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: border?.top ?? const BorderSide(color: AppTheme.borderLight, width: 1),
+          side:
+              border?.top ??
+              const BorderSide(color: AppTheme.borderLight, width: 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: body,

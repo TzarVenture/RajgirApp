@@ -1,21 +1,20 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../main_shell.dart';
+import 'role_chooser_screen.dart';
 import 'login_screen.dart';
 
 class SignupScreen extends StatefulWidget {
   final VoidCallback? onSignupSuccess;
   final String? intendedRoleLabel;
-  const SignupScreen({
-    super.key,
-    this.onSignupSuccess,
-    this.intendedRoleLabel,
-  });
+  const SignupScreen({super.key, this.onSignupSuccess, this.intendedRoleLabel});
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -28,6 +27,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _emailController = TextEditingController();
   final _mobileController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -55,14 +55,20 @@ class _SignupScreenState extends State<SignupScreen> {
         _mobileTakenMsg = null;
       });
     }
-    if (!email.contains('@') || !email.contains('.') || !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
+    if (!email.contains('@') ||
+        !email.contains('.') ||
+        !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
       return;
     }
     _availabilityTimer = Timer(const Duration(milliseconds: 650), () async {
       try {
-        final res = await ApiClient().checkAvailability(email: email, mobile: mobile);
+        final res = await ApiClient().checkAvailability(
+          email: email,
+          mobile: mobile,
+        );
         if (!mounted) return;
-        if (_emailController.text.trim() == email && _mobileController.text.trim() == mobile) {
+        if (_emailController.text.trim() == email &&
+            _mobileController.text.trim() == mobile) {
           setState(() {
             _emailTakenMsg = (res['emailTaken'] as bool? ?? false)
                 ? 'This email is already registered.'
@@ -84,6 +90,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _mobileController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -107,13 +114,17 @@ class _SignupScreenState extends State<SignupScreen> {
         if (emailTaken || mobileTaken) {
           if (mounted) {
             setState(() {
-              _emailTakenMsg = emailTaken ? 'This email is already registered.' : null;
-              _mobileTakenMsg = mobileTaken ? 'This mobile number is already registered.' : null;
+              _emailTakenMsg = emailTaken
+                  ? 'This email is already registered.'
+                  : null;
+              _mobileTakenMsg = mobileTaken
+                  ? 'This mobile number is already registered.'
+                  : null;
               _errorMessage = emailTaken && mobileTaken
                   ? 'An account with this email and mobile number already exists. Try signing in instead.'
                   : emailTaken
-                      ? 'An account with this email already exists. Try signing in instead.'
-                      : 'An account with this mobile number already exists. Try signing in instead.';
+                  ? 'An account with this email already exists. Try signing in instead.'
+                  : 'An account with this mobile number already exists. Try signing in instead.';
               _isLoading = false;
             });
           }
@@ -201,14 +212,15 @@ class _SignupScreenState extends State<SignupScreen> {
                 CustomButton(
                   text: _needsEmailVerification
                       ? (widget.intendedRoleLabel != null
-                          ? 'Sign In for ${widget.intendedRoleLabel} Registration'
-                          : 'Sign In After Verifying')
+                            ? 'Sign In for ${widget.intendedRoleLabel} Registration'
+                            : 'Sign In After Verifying')
                       : (widget.intendedRoleLabel != null
-                          ? 'Continue to ${widget.intendedRoleLabel} Registration'
-                          : 'Continue to Platform'),
+                            ? 'Continue to ${widget.intendedRoleLabel} Registration'
+                            : 'Choose How You Take Part'),
                   width: double.infinity,
                   onPressed: () {
-                    if (!_needsEmailVerification && widget.onSignupSuccess != null) {
+                    if (!_needsEmailVerification &&
+                        widget.onSignupSuccess != null) {
                       widget.onSignupSuccess!();
                     } else if (_needsEmailVerification) {
                       Navigator.of(context).pushReplacement(
@@ -221,9 +233,18 @@ class _SignupScreenState extends State<SignupScreen> {
                         ),
                       );
                     } else {
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const MainShellScreen()),
+                      // Same as the website: after creating the account, choose a role to register as.
+                      final nav = Navigator.of(context);
+                      nav.pushAndRemoveUntil(
+                        MaterialPageRoute(
+                          builder: (_) => const MainShellScreen(),
+                        ),
                         (route) => false,
+                      );
+                      nav.push(
+                        MaterialPageRoute(
+                          builder: (_) => const RoleChooserScreen(),
+                        ),
                       );
                     }
                   },
@@ -263,7 +284,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       Color(0xFF3B0D14),
                     ],
                   ),
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(28),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,7 +294,10 @@ class _SignupScreenState extends State<SignupScreen> {
                     if (canPop) ...[
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: Colors.white,
+                        ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
@@ -286,7 +312,9 @@ class _SignupScreenState extends State<SignupScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.stupaGold.withValues(alpha: 0.5)),
+                            border: Border.all(
+                              color: AppTheme.stupaGold.withValues(alpha: 0.5),
+                            ),
                           ),
                           child: Image.asset(
                             'assets/images/rajgir_new_logo.png',
@@ -304,9 +332,14 @@ class _SignupScreenState extends State<SignupScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.25),
+                                  color: AppTheme.crimsonPrimary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: const Text(
@@ -336,8 +369,12 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'One account for every role — runner, volunteer, club, company, school or partner.',
-                      style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.45),
+                      'Just the basics. You will add the rest on the registration form.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                        height: 1.45,
+                      ),
                     ),
                   ],
                 ),
@@ -353,7 +390,10 @@ class _SignupScreenState extends State<SignupScreen> {
                       if (widget.intendedRoleLabel != null) ...[
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.warmHeritage,
                             borderRadius: BorderRadius.circular(12),
@@ -361,12 +401,20 @@ class _SignupScreenState extends State<SignupScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.person_add_alt_1_rounded, size: 18, color: AppTheme.stupaGoldDark),
+                              const Icon(
+                                Icons.person_add_alt_1_rounded,
+                                size: 18,
+                                color: AppTheme.stupaGoldDark,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   '${widget.intendedRoleLabel} Sign-Up · Step 1: Create your account',
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.obsidianHeadings,
+                                  ),
                                 ),
                               ),
                             ],
@@ -399,11 +447,17 @@ class _SignupScreenState extends State<SignupScreen> {
                                 decoration: BoxDecoration(
                                   color: AppTheme.crimsonSoft,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppTheme.crimsonBorder),
+                                  border: Border.all(
+                                    color: AppTheme.crimsonBorder,
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.error_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: AppTheme.crimsonPrimary,
+                                      size: 20,
+                                    ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
@@ -433,7 +487,9 @@ class _SignupScreenState extends State<SignupScreen> {
                                     validator: (val) {
                                       final v = val?.trim() ?? '';
                                       if (v.isEmpty) return 'Enter first name';
-                                      if (v.length > 64) return 'Max 64 characters';
+                                      if (v.length > 64) {
+                                        return 'Max 64 characters';
+                                      }
                                       return null;
                                     },
                                   ),
@@ -447,7 +503,9 @@ class _SignupScreenState extends State<SignupScreen> {
                                     validator: (val) {
                                       final v = val?.trim() ?? '';
                                       if (v.isEmpty) return 'Enter last name';
-                                      if (v.length > 64) return 'Max 64 characters';
+                                      if (v.length > 64) {
+                                        return 'Max 64 characters';
+                                      }
                                       return null;
                                     },
                                   ),
@@ -463,7 +521,9 @@ class _SignupScreenState extends State<SignupScreen> {
                               prefixIcon: Icons.email_outlined,
                               keyboardType: TextInputType.emailAddress,
                               validator: (val) {
-                                if (val == null || !val.contains('@') || !val.contains('.')) {
+                                if (val == null ||
+                                    !val.contains('@') ||
+                                    !val.contains('.')) {
                                   return 'Enter a valid email address';
                                 }
                                 return null;
@@ -471,7 +531,14 @@ class _SignupScreenState extends State<SignupScreen> {
                             ),
                             if (_emailTakenMsg != null) ...[
                               const SizedBox(height: 6),
-                              Text(_emailTakenMsg!, style: const TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                              Text(
+                                _emailTakenMsg!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.errorRed,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: 16),
 
@@ -490,7 +557,14 @@ class _SignupScreenState extends State<SignupScreen> {
                             ),
                             if (_mobileTakenMsg != null) ...[
                               const SizedBox(height: 6),
-                              Text(_mobileTakenMsg!, style: const TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+                              Text(
+                                _mobileTakenMsg!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.errorRed,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: 16),
 
@@ -500,10 +574,12 @@ class _SignupScreenState extends State<SignupScreen> {
                               hint: 'Minimum 8 characters',
                               prefixIcon: Icons.lock_outline_rounded,
                               obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
+                              textInputAction: TextInputAction.next,
                               suffixIcon: IconButton(
                                 icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
                                   color: AppTheme.coolGrey,
                                   size: 20,
                                 ),
@@ -514,13 +590,36 @@ class _SignupScreenState extends State<SignupScreen> {
                                 },
                               ),
                               validator: (val) {
-                                if (val == null || val.length < 8) {
+                                if (val == null ||
+                                    val.length < 8 ||
+                                    val.length > 72) {
                                   return 'Password must be 8 to 72 characters long';
                                 }
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _confirmController,
+                              label: 'Confirm password',
+                              hint: 'Re-enter your password',
+                              prefixIcon: Icons.lock_outline_rounded,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              validator: (val) =>
+                                  val != _passwordController.text
+                                  ? 'Passwords do not match'
+                                  : null,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'By creating an account you agree to receive race updates by email and SMS.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.slateMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
 
                             CustomButton(
                               text: 'Create Account',
@@ -548,7 +647,11 @@ class _SignupScreenState extends State<SignupScreen> {
                           children: [
                             const Text(
                               'Already registered?',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateMuted,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             CustomButton(
@@ -561,7 +664,8 @@ class _SignupScreenState extends State<SignupScreen> {
                                   MaterialPageRoute(
                                     builder: (_) => LoginScreen(
                                       onLoginSuccess: widget.onSignupSuccess,
-                                      intendedRoleLabel: widget.intendedRoleLabel,
+                                      intendedRoleLabel:
+                                          widget.intendedRoleLabel,
                                     ),
                                   ),
                                 );
@@ -574,7 +678,11 @@ class _SignupScreenState extends State<SignupScreen> {
                       const Center(
                         child: Text(
                           '21 Nov 2027 · Vishwa Shanti Stupa, Rajgir',
-                          style: TextStyle(fontSize: 11.5, color: AppTheme.coolGrey, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.coolGrey,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],

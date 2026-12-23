@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 import 'animated_reveal.dart';
 
@@ -38,9 +39,15 @@ class FactsMarqueeBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
                     ),
-                    child: Icon(_facts[i].$1, size: 15, color: const Color(0xFFFF8A8F)),
+                    child: Icon(
+                      _facts[i].$1,
+                      size: 15,
+                      color: const Color(0xFFFF8A8F),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -153,10 +160,26 @@ class HowItWorksSection extends StatelessWidget {
   const HowItWorksSection({super.key});
 
   static const _steps = [
-    (Icons.person_add_alt_1_rounded, 'Create your account', 'Sign up with your email and verify it.'),
-    (Icons.groups_rounded, 'Tell us who you are', 'Runner, club, company, school or partner.'),
-    (Icons.confirmation_number_outlined, 'Complete your registration', 'Pick your category or package. You only pay if your role has a fee.'),
-    (Icons.dashboard_customize_outlined, 'Use your dashboard', 'Bib, schedule, roster, invoices and support in one place.'),
+    (
+      Icons.person_add_alt_1_rounded,
+      'Create your account',
+      'Sign up with your email and verify it.',
+    ),
+    (
+      Icons.groups_rounded,
+      'Tell us who you are',
+      'Runner, club, company, school or partner.',
+    ),
+    (
+      Icons.confirmation_number_outlined,
+      'Complete your registration',
+      'Pick your category or package. You only pay if your role has a fee.',
+    ),
+    (
+      Icons.dashboard_customize_outlined,
+      'Use your dashboard',
+      'Bib, schedule, roster, invoices and support in one place.',
+    ),
   ];
 
   @override
@@ -205,7 +228,11 @@ class HowItWorksSection extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: AppTheme.crimsonBorder),
                       ),
-                      child: Icon(_steps[i].$1, size: 20, color: AppTheme.crimsonPrimary),
+                      child: Icon(
+                        _steps[i].$1,
+                        size: 20,
+                        color: AppTheme.crimsonPrimary,
+                      ),
                     ),
                     Positioned(
                       right: -3,
@@ -220,7 +247,11 @@ class HowItWorksSection extends StatelessWidget {
                         child: Center(
                           child: Text(
                             '${i + 1}',
-                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -279,11 +310,7 @@ class WhyRajgirCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF1B1F4B),
-            Color(0xFF6B366B),
-            Color(0xFFD97254),
-          ],
+          colors: [Color(0xFF1B1F4B), Color(0xFF6B366B), Color(0xFFD97254)],
         ),
         boxShadow: [
           BoxShadow(
@@ -354,7 +381,11 @@ class WhyRajgirCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: 6),
-                  Icon(Icons.arrow_forward_rounded, size: 16, color: AppTheme.obsidianHeadings),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ],
               ),
             ),
@@ -377,11 +408,18 @@ class _HeritageStat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         Text(
           label,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5),
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.78),
+            fontSize: 11.5,
+          ),
         ),
       ],
     );
@@ -454,9 +492,13 @@ class FaqSection extends StatelessWidget {
             children: [
               for (int i = 0; i < _items.length; i++) ...[
                 Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  data: Theme.of(context)
+                      .copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    tilePadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 2,
+                    ),
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     title: Text(
                       _items[i].$1,
@@ -483,7 +525,8 @@ class FaqSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (i < _items.length - 1) const Divider(height: 1, color: AppTheme.borderLight),
+                if (i < _items.length - 1)
+                  const Divider(height: 1, color: AppTheme.borderLight),
               ],
             ],
           ),

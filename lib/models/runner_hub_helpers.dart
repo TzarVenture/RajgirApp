@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'runner_model.dart';
 
 /// Shared event constants & derived race-day helpers matching the web production dashboard
@@ -10,11 +11,20 @@ class RunnerEventInfo {
   static const String startFinishVenue = 'Vishwa Shanti Stupa, Ratnagiri Hills';
   static const String expoVenue = 'Kund Ground, Rajgir';
   static const List<({String date, String label, String hours})> expoDays = [
-    (date: '2027-11-19', label: 'Fri, 19 Nov 2027', hours: '10:00 AM – 8:00 PM'),
-    (date: '2027-11-20', label: 'Sat, 20 Nov 2027', hours: '10:00 AM – 6:00 PM'),
+    (
+      date: '2027-11-19',
+      label: 'Fri, 19 Nov 2027',
+      hours: '10:00 AM – 8:00 PM',
+    ),
+    (
+      date: '2027-11-20',
+      label: 'Sat, 20 Nov 2027',
+      hours: '10:00 AM – 6:00 PM',
+    ),
   ];
   static const String helpEmail = 'rajgirmarathon@gmail.com';
-  static const String organizerLegalName = 'Rajgir Marathon Organizing Committee';
+  static const String organizerLegalName =
+      'Rajgir Marathon Organizing Committee';
   static const String organizerState = 'Bihar';
   static const int gstRatePercent = 18;
 }
@@ -54,7 +64,9 @@ class RunnerCategoryOps {
 
   factory RunnerCategoryOps.fromRegistration(RunnerRegistration reg) {
     final cat = reg.raceCategory;
-    final distance = cat?.distance.isNotEmpty == true ? cat!.distance : reg.distance;
+    final distance = cat?.distance.isNotEmpty == true
+        ? cat!.distance
+        : reg.distance;
     final startTime = cat?.startTime ?? _defaultStartTime(distance);
     final cutoffMinutes = cat?.cutoffMinutes ?? _defaultCutoff(distance);
     final isTimed = cat?.isTimed ?? _defaultTimed(distance);
@@ -78,7 +90,9 @@ class RunnerCategoryOps {
   }
 
   static double parseDistanceKm(String distance) {
-    final clean = RegExp(r'[\d.]+').firstMatch(distance.replaceAll(',', '.'))?.group(0);
+    final clean = RegExp(r'[\d.]+')
+        .firstMatch(distance.replaceAll(',', '.'))
+        ?.group(0);
     final km = double.tryParse(clean ?? '') ?? 0;
     if (km <= 0) return 0;
     if ((km - 42.2).abs() < 0.06) return 42.195;
@@ -109,7 +123,9 @@ class RunnerCategoryOps {
     if ((km - 42.2).abs() < 0.5) return (const Color(0xFFE31B23), Colors.white);
     if ((km - 21.1).abs() < 0.5) return (const Color(0xFF1D4ED8), Colors.white);
     if ((km - 10).abs() < 0.5) return (const Color(0xFF15803D), Colors.white);
-    if ((km - 5).abs() < 0.5) return (const Color(0xFFF5A623), const Color(0xFF111827));
+    if ((km - 5).abs() < 0.5) {
+      return (const Color(0xFFF5A623), const Color(0xFF111827));
+    }
     if (km <= 3.5) return (const Color(0xFF4D7C0F), Colors.white);
     return (const Color(0xFF0F766E), Colors.white);
   }
@@ -134,7 +150,15 @@ class RunnerCategoryOps {
     if ((km - 10).abs() < 0.5) return (8, 30, 12);
     if ((km - 5).abs() < 0.5) return (6, 20, 7);
     if (km <= 3.5) return (4, 12, 4);
-    final planWeeks = km >= 30 ? 16 : km >= 15 ? 12 : km >= 8 ? 8 : km >= 4 ? 6 : 4;
+    final planWeeks = km >= 30
+        ? 16
+        : km >= 15
+        ? 12
+        : km >= 8
+        ? 8
+        : km >= 4
+        ? 6
+        : 4;
     final peakWeekly = (km * 1.45 + 2).round().clamp(12, 70);
     final peakLong = (km * 0.78).round().clamp(4, 32);
     return (planWeeks, peakWeekly, peakLong);
@@ -156,17 +180,27 @@ class RunnerCategoryOps {
     final total = h * 60 + m + cutoffMinutes;
     final endH = (total ~/ 60) % 24;
     final endM = total % 60;
-    return formatClock('${endH.toString().padLeft(2, '0')}:${endM.toString().padLeft(2, '0')}');
+    return formatClock(
+      '${endH.toString().padLeft(2, '0')}:${endM.toString().padLeft(2, '0')}',
+    );
   }
 
   DateTime get gunStartDateTimeIst {
     final parts = startTime.split(':');
     final h = int.tryParse(parts.isNotEmpty ? parts[0] : '6') ?? 6;
     final m = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
-    return DateTime.utc(2027, 11, 21, h, m).subtract(const Duration(hours: 5, minutes: 30));
+    return DateTime.utc(
+      2027,
+      11,
+      21,
+      h,
+      m,
+    ).subtract(const Duration(hours: 5, minutes: 30));
   }
 
-  bool get isRaceOver => DateTime.now().toUtc().isAfter(gunStartDateTimeIst.add(Duration(minutes: cutoffMinutes)));
+  bool get isRaceOver => DateTime.now().toUtc().isAfter(
+    gunStartDateTimeIst.add(Duration(minutes: cutoffMinutes)),
+  );
 
   static String formatClock(String hhmm) {
     final parts = hhmm.split(':');
@@ -179,27 +213,28 @@ class RunnerCategoryOps {
   }
 
   String ageGroupFor(RunnerRegistration reg) {
-    if (reg.result?.ageCategory != null && reg.result!.ageCategory!.isNotEmpty) {
+    if (reg.result?.ageCategory != null &&
+        reg.result!.ageCategory!.isNotEmpty) {
       return reg.result!.ageCategory!;
     }
     if (!isTimed) return 'Open (non-competitive)';
     final prefix = reg.gender == 'Female'
         ? 'Women'
         : reg.gender == 'Male'
-            ? 'Men'
-            : 'Open';
+        ? 'Men'
+        : 'Open';
     final age = reg.ageOnRaceDay;
     final band = age < 18
         ? 'Junior U18'
         : age < 35
-            ? 'Open 18-34'
-            : age < 45
-                ? 'Veterans 35-44'
-                : age < 55
-                    ? 'Veterans 45-54'
-                    : age < 65
-                        ? 'Seniors 55-64'
-                        : 'Seniors 65+';
+        ? 'Open 18-34'
+        : age < 45
+        ? 'Veterans 35-44'
+        : age < 55
+        ? 'Veterans 45-54'
+        : age < 65
+        ? 'Seniors 55-64'
+        : 'Seniors 65+';
     return '$prefix $band';
   }
 
@@ -217,7 +252,9 @@ class RunnerCategoryOps {
     final h = seconds ~/ 3600;
     final m = (seconds % 3600) ~/ 60;
     final s = seconds % 60;
-    if (h > 0) return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
@@ -314,7 +351,9 @@ class TrainingPlanSummary {
     }
 
     final elapsedDays = current.difference(planStart).inDays;
-    final currentWeek = elapsedDays < 0 ? 0 : ((elapsedDays ~/ 7) + 1).clamp(1, n + 1);
+    final currentWeek = elapsedDays < 0
+        ? 0
+        : ((elapsedDays ~/ 7) + 1).clamp(1, n + 1);
     final daysToRace = raceDay.difference(current).inDays;
     final weeksUntilStart = elapsedDays < 0 ? ((-elapsedDays) / 7).ceil() : 0;
 
@@ -348,7 +387,9 @@ class GstBreakdown {
   factory GstBreakdown.compute(int netAmount, String state) {
     final taxable = (netAmount / 1.18).round();
     final totalGst = netAmount - taxable;
-    final sameState = state.trim().toLowerCase() == RunnerEventInfo.organizerState.toLowerCase();
+    final sameState =
+        state.trim().toLowerCase() ==
+        RunnerEventInfo.organizerState.toLowerCase();
     if (sameState) {
       final cgst = totalGst ~/ 2;
       final sgst = totalGst - cgst;
@@ -387,9 +428,14 @@ class CertificateInfo {
     this.ageGroup,
   });
 
-  factory CertificateInfo.evaluate(RunnerRegistration reg, RunnerCategoryOps ops) {
+  factory CertificateInfo.evaluate(
+    RunnerRegistration reg,
+    RunnerCategoryOps ops,
+  ) {
     final isTimed = ops.isTimed;
-    final title = isTimed ? 'Official Finisher Certificate' : 'Participation Certificate';
+    final title = isTimed
+        ? 'Official Finisher Certificate'
+        : 'Participation Certificate';
     final isPaid = reg.paymentStatus == 'CONFIRMED';
 
     if (!isPaid) {
@@ -413,7 +459,8 @@ class CertificateInfo {
         return CertificateInfo(
           available: false,
           title: title,
-          lockedReason: 'Certificate is issued only for official finishers (status: ${res.status}).',
+          lockedReason:
+              'Certificate is issued only for official finishers (status: ${res.status}).',
         );
       }
       return CertificateInfo(

@@ -1,151 +1,512 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
-import '../../core/utils/registration_guard.dart';
 import '../../models/registration_models.dart';
-import '../../widgets/custom_button.dart';
+import '../../models/user_model.dart';
 import '../../widgets/custom_text_field.dart';
-import '../../widgets/labeled_dropdown.dart';
-import '../../widgets/status_card.dart';
+import '../../widgets/registration_kit.dart';
 import 'group_partner_dashboard_screen.dart';
 
-/// One input of a track form. [options] makes it a dropdown, [isBool] a switch,
-/// [min]/[max] a number input (limits mirror the backend DTOs).
-class _Field {
+/// One form input. [options] = (value sent to the API, label shown) makes a dropdown;
+/// [isBool] a checkbox; [min]/[max] a number field. Mirrors the website register pages.
+class _F {
   final String key;
   final String label;
+  final String? hint;
+  final String? help;
   final bool required;
-  final List<String>? options;
+  final List<(String, String)>? options;
   final bool isBool;
   final int? min;
   final int? max;
   final String? initial;
   final int maxLines;
-  const _Field(this.key, this.label,
-      {this.required = true, this.options, this.isBool = false, this.min, this.max, this.initial, this.maxLines = 1});
-  bool get isNumber => min != null;
+  final int? maxLength;
+  final TextInputType? keyboard;
+  const _F(
+    this.key,
+    this.label, {
+    this.hint,
+    this.help,
+    this.required = true,
+    this.options,
+    this.isBool = false,
+    this.min,
+    this.max,
+    this.initial,
+    this.maxLines = 1,
+    this.maxLength,
+    this.keyboard,
+  });
 }
 
 class _Track {
-  final String title;
-  final String type; // team | corporate | school | sponsor | vendor | tourism
-  final List<_Field> fields;
-  const _Track(this.title, this.type, this.fields);
+  final String type,
+      tab,
+      title,
+      subtitle,
+      accountTitle,
+      sectionTitle,
+      sectionSubtitle,
+      roleLabel,
+      submit;
+  final IconData icon;
+  final bool needsReview;
+  final List<_F> fields;
+  const _Track({
+    required this.type,
+    required this.tab,
+    required this.title,
+    required this.subtitle,
+    required this.accountTitle,
+    required this.sectionTitle,
+    required this.sectionSubtitle,
+    required this.roleLabel,
+    required this.submit,
+    required this.icon,
+    required this.needsReview,
+    required this.fields,
+  });
 }
 
-// Option lists match the website forms (frontend/src/app/(site)/register/*).
-const _tracks = <_Track>[
-  _Track('Running Club / Team', 'team', [
-    _Field('teamName', 'Team / Club Name'),
-    _Field('city', 'City or Base'),
-    _Field('clubAffiliation', 'Club / Association Affiliation', required: false),
-    _Field('estimatedMembers', 'Estimated Squad Size (2-50)', min: 2, max: 50, initial: '5'),
-    _Field('notes', 'Target Distances or Notes', required: false, maxLines: 3),
-  ]),
-  _Track('Corporate Passes', 'corporate', [
-    _Field('companyName', 'Company / Enterprise Name'),
-    _Field('officialEmailDomain', 'Official Email Domain (e.g. acme.com)'),
-    _Field('designation', 'Your Designation'),
-    _Field('estimatedPasses', 'Estimated Passes (5-50)', min: 5, max: 50, initial: '25'),
-    _Field('gstin', 'GSTIN', required: false),
-    _Field('csrFocus', 'CSR Focus', required: false, initial: 'Employee Health & Wellness'),
-    _Field('billingAddress', 'Billing Address', required: false, maxLines: 2),
-  ]),
-  _Track('School / College', 'school', [
-    _Field('schoolName', 'School / College Name'),
-    _Field('boardAffiliation', 'Board / University Affiliation', options: [
-      'CBSE', 'ICSE / ISC', 'Bihar State Board (BSEB)', 'State University / UGC', 'Autonomous / Other'
-    ]),
-    _Field('city', 'City / Location'),
-    _Field('teacherInCharge', 'Teacher / Coordinator In-Charge'),
-    _Field('teacherDesignation', 'Teacher Designation', initial: 'Sports Director / Physical Education Head'),
-    _Field('estimatedStudents', 'Estimated Students (5-50)', min: 5, max: 50, initial: '25'),
-    _Field('parentalConsentAgreed', 'Parental consent will be collected for all students', isBool: true),
-  ]),
-  _Track('Sponsor Partnership', 'sponsor', [
-    _Field('brandName', 'Brand / Corporation Name'),
-    _Field('industry', 'Industry Domain', options: [
-      'Sports & Nutrition', 'Beverages & Water', 'Footwear & Apparel', 'Banking & Financial Services',
-      'Automobile & Mobility', 'Healthcare & Diagnostics', 'Technology & Telecommunications', 'Hospitality & Tourism'
-    ]),
-    _Field('tierInterest', 'Preferred Sponsorship Category', options: [
-      'Title / Presenting Sponsor', 'Powered By Partner', 'Hydration & Energy Partner', 'Recovery Zone Partner',
-      'Official Timing Partner', 'Running Kit / Apparel Partner', 'Medical & Safety Partner',
-      'Associate / Supporting Sponsor'
-    ]),
-    _Field('budgetBand', 'Indicative Budget Band', options: [
-      '₹2 Lakhs - ₹5 Lakhs', '₹5 Lakhs - ₹15 Lakhs', '₹15 Lakhs - ₹35 Lakhs', '₹35 Lakhs - ₹75 Lakhs',
-      '₹75 Lakhs+ (Title Tier)'
-    ]),
-    _Field('brandWebsite', 'Brand Website (optional)', required: false),
-    _Field('proposalDeliverables', 'Proposal / Deliverables', required: false, maxLines: 3),
-  ]),
-  _Track('Expo / Food Stall', 'vendor', [
-    _Field('businessName', 'Business / Brand Name'),
-    // Mirrors backend/src/common/constants/vendors.ts (VENDOR_CATEGORIES).
-    _Field('stallCategory', 'Stall Category', options: [
-      'Running Apparel & Shoes', 'Sports Nutrition & Energy', 'Healthy Food & Refreshments',
-      'Street Food & Snacks', 'Beverages, Tea & Coffee', 'Sports Tech & Wearables',
-      'Physiotherapy & Recovery', 'Health, Fitness & Wellness', 'Bihar Handicrafts & Souvenirs',
-      'Books, Art & Photography', 'Travel, Hotels & Tourism', 'Banking, Insurance & Finance',
-      'NGO & Social Cause', 'Other'
-    ]),
-    _Field('categoryOther', 'If "Other": what will you sell?', required: false),
-    _Field('stallSize', 'Stall Footprint', options: [
-      'Standard Expo Stall (3x3m)', 'Double Premium Stall (6x3m)', 'Outdoor Food Kiosk Space'
-    ]),
-    _Field('fssaiNumber', 'FSSAI No. (14 digits, required for food & drink)', required: false),
-    _Field('electricPowerRequired', 'Electric power required at stall', isBool: true),
-  ]),
-  _Track('Tourism & Hospitality', 'tourism', [
-    _Field('businessName', 'Hotel / Business Name'),
-    _Field('serviceType', 'Service Type', options: [
-      'Hotel / Resort', 'Homestay / Guest House', 'Transport & Shuttle Fleet', 'Heritage Guided Tours',
-      'Kund Wellness & Thermal Spa'
-    ]),
-    _Field('location', 'Location in Rajgir'),
-    _Field('distanceFromStartLine', 'Distance to Start Line', required: false, initial: 'Under 2 KM'),
-    _Field('inventoryCapacity', 'Available Room / Vehicle Capacity'),
-    _Field('discountOffering', 'Offer for Registered Runners', required: false),
-  ]),
+List<(String, String)> _same(List<String> v) => [for (final s in v) (s, s)];
+
+final _tracks = <_Track>[
+  _Track(
+    type: 'team',
+    tab: 'Team / Club',
+    title: 'Team captain registration',
+    subtitle: 'Lead your running squad. Create an official team profile, receive your squad invite code, and manage team entries.',
+    accountTitle: 'Team captain account',
+    sectionTitle: 'Team and squad information',
+    sectionSubtitle: 'Tell us about your club or running group.',
+    roleLabel: 'Team / Running Club',
+    submit: 'Create team and generate join code',
+    icon: Icons.groups_rounded,
+    needsReview: false,
+    fields: const [
+      _F(
+        'teamName',
+        'Team or club name *',
+        hint: 'e.g. Patna Striders Running Club',
+      ),
+      _F('city', 'City or base *', hint: 'e.g. Patna, Nalanda, Gaya'),
+      _F(
+        'estimatedMembers',
+        'Estimated squad size *',
+        min: 2,
+        max: 50,
+        initial: '10',
+        help: 'Minimum 2, maximum 50 members initially (you can appeal to Admin for 50+ later).',
+      ),
+      _F(
+        'clubAffiliation',
+        'Club or association affiliation (optional)',
+        hint: 'e.g. Bihar Athletics Association',
+        required: false,
+      ),
+      _F(
+        'notes',
+        'Target distances or notes (optional)',
+        hint: 'e.g. Running 21.1K and 10K categories. Aiming for team podium.',
+        required: false,
+        maxLines: 3,
+      ),
+    ],
+  ),
+  _Track(
+    type: 'corporate',
+    tab: 'Company',
+    title: 'Corporate delegation',
+    subtitle: 'Promote employee health and CSR wellness. Register your company delegation with bulk pass management and GST invoicing.',
+    accountTitle: 'Corporate representative account',
+    sectionTitle: 'Company and package details',
+    sectionSubtitle: 'Details used for bulk passes and GST invoicing.',
+    roleLabel: 'Company',
+    submit: 'Submit corporate delegation proposal',
+    icon: Icons.business_rounded,
+    needsReview: true,
+    fields: [
+      const _F(
+        'companyName',
+        'Company or organization name *',
+        hint: 'e.g. Tata Steel / Infosys / NTPC',
+      ),
+      const _F(
+        'designation',
+        'Official designation *',
+        hint: 'e.g. HR Director, CSR Lead',
+      ),
+      const _F(
+        'officialEmailDomain',
+        'Corporate email domain *',
+        hint: 'e.g. tatasteel.com',
+        help: 'Domain used to verify employee corporate passes.',
+        keyboard: TextInputType.url,
+      ),
+      const _F(
+        'estimatedPasses',
+        'Estimated delegation passes *',
+        min: 5,
+        max: 50,
+        initial: '25',
+        help: 'Minimum 5, maximum 50 passes initially (you can appeal to Admin for 50+ later).',
+      ),
+      const _F(
+        'gstin',
+        'GSTIN or tax ID (optional)',
+        hint: 'e.g. 10AAACT2727Q1ZB',
+        help: 'Needed for a GST invoice.',
+        required: false,
+      ),
+      _F(
+        'csrFocus',
+        'CSR or initiative focus',
+        options: _same([
+          'Employee Health & Wellness',
+          'CSR Youth Fitness Support',
+          'Brand Marathon Sponsorship',
+          'Environmental Awareness',
+        ]),
+      ),
+      const _F(
+        'billingAddress',
+        'Official billing address (optional)',
+        hint: 'Full registered company address for B2B invoice generation',
+        required: false,
+        maxLines: 3,
+      ),
+    ],
+  ),
+  _Track(
+    type: 'school',
+    tab: 'School',
+    title: 'School and college delegation',
+    subtitle: 'Inspire youth fitness and sports excellence. Register student contingents with a dedicated school liaison and student fee tiers.',
+    accountTitle: 'Institutional coordinator',
+    sectionTitle: 'School or college information',
+    sectionSubtitle:
+        'Tell us about the institution and who is leading the contingent.',
+    roleLabel: 'School / College',
+    submit: 'Submit school contingent',
+    icon: Icons.school_rounded,
+    needsReview: true,
+    fields: [
+      const _F(
+        'schoolName',
+        'School / college name *',
+        hint: "e.g. St. Xavier's High School / Nalanda College",
+      ),
+      _F(
+        'boardAffiliation',
+        'Board / university affiliation *',
+        options: _same([
+          'CBSE',
+          'ICSE / ISC',
+          'Bihar State Board (BSEB)',
+          'State University / UGC',
+          'Autonomous / Other',
+        ]),
+      ),
+      const _F(
+        'city',
+        'City / location *',
+        hint: 'e.g. Rajgir, Nalanda, Patna',
+      ),
+      const _F(
+        'estimatedStudents',
+        'Estimated student contingent *',
+        min: 5,
+        max: 50,
+        initial: '50',
+        help: 'Minimum 5, maximum 50 students initially (you can appeal to Admin for 50+ later).',
+      ),
+      const _F(
+        'teacherInCharge',
+        'Teacher / coordinator in charge *',
+        hint: 'e.g. Anand Kumar',
+      ),
+      const _F(
+        'teacherDesignation',
+        'Teacher designation *',
+        hint: 'e.g. Sports Director / Principal',
+        initial: 'Sports Director / Physical Education Head',
+      ),
+      const _F(
+        'parentalConsentAgreed',
+        'I declare that this registration is authorized by the school or college administration, and that written parental consent and medical fitness forms will be obtained for all student participants before race day.',
+        isBool: true,
+      ),
+    ],
+  ),
+  _Track(
+    type: 'sponsor',
+    tab: 'Sponsor',
+    title: 'Official brand sponsorship',
+    subtitle: "Amplify your brand visibility across Bihar's premier international running festival. Connect with thousands of passionate runners and visitors.",
+    accountTitle: 'Brand partnership liaison',
+    sectionTitle: 'Brand proposal and tier interest',
+    sectionSubtitle:
+        'Share your brand and the kind of partnership you are looking for.',
+    roleLabel: 'Sponsor',
+    submit: 'Submit sponsorship proposal',
+    icon: Icons.workspace_premium_rounded,
+    needsReview: true,
+    fields: [
+      const _F(
+        'brandName',
+        'Brand / corporation name *',
+        hint: 'e.g. Amrit Mineral Waters / Fast&Up',
+      ),
+      const _F(
+        'industry',
+        'Industry domain *',
+        initial: 'Sports & Nutrition',
+        options: [
+          ('Sports & Nutrition', 'Sports, Energy & Nutrition'),
+          ('Beverages & Water', 'Beverages & Water'),
+          ('Footwear & Apparel', 'Footwear & Apparel'),
+          ('Banking & Financial Services', 'Banking & Financial Services'),
+          ('Automobile & Mobility', 'Automobile & Mobility'),
+          ('Healthcare & Diagnostics', 'Healthcare & Diagnostics'),
+          (
+            'Technology & Telecommunications',
+            'Technology & Telecommunications',
+          ),
+          ('Hospitality & Tourism', 'Hospitality & Tourism'),
+        ],
+      ),
+      const _F(
+        'tierInterest',
+        'Preferred sponsorship category *',
+        initial: 'Hydration & Energy Partner',
+        options: [
+          ('Title / Presenting Sponsor', 'Title / Presenting Sponsor'),
+          ('Powered By Partner', 'Powered By Partner'),
+          ('Hydration & Energy Partner', 'Official Hydration & Energy Partner'),
+          ('Recovery Zone Partner', 'Recovery Zone Partner'),
+          ('Official Timing Partner', 'Official Timing & Technology Partner'),
+          ('Running Kit / Apparel Partner', 'Official Kit / Apparel Partner'),
+          ('Medical & Safety Partner', 'Medical & Safety Partner'),
+          ('Associate / Supporting Sponsor', 'Associate / Supporting Sponsor'),
+        ],
+      ),
+      const _F(
+        'budgetBand',
+        'Indicative budget band *',
+        initial: '₹5 Lakhs - ₹15 Lakhs',
+        options: [
+          ('₹2 Lakhs - ₹5 Lakhs', '₹2 Lakhs - ₹5 Lakhs'),
+          ('₹5 Lakhs - ₹15 Lakhs', '₹5 Lakhs - ₹15 Lakhs'),
+          ('₹15 Lakhs - ₹35 Lakhs', '₹15 Lakhs - ₹35 Lakhs'),
+          ('₹35 Lakhs - ₹75 Lakhs', '₹35 Lakhs - ₹75 Lakhs'),
+          ('₹75 Lakhs+ (Title Tier)', '₹75 Lakhs+ (Title Tier)'),
+        ],
+      ),
+      const _F(
+        'brandWebsite',
+        'Brand website / portfolio URL (optional)',
+        hint: 'https://yourbrand.com',
+        required: false,
+        keyboard: TextInputType.url,
+      ),
+      const _F(
+        'proposalDeliverables',
+        'Specific deliverables or activation ideas (optional)',
+        hint: 'Describe your brand activation goals (e.g. sampling at the finish line, branding on bibs, experiential recovery booth).',
+        required: false,
+        maxLines: 4,
+      ),
+    ],
+  ),
+  _Track(
+    type: 'vendor',
+    tab: 'Vendor',
+    title: 'Marathon expo stall booking',
+    subtitle: 'Showcase sports merchandise, healthy foods and regional arts directly to 10,000+ athletes and spectators at the official Marathon Expo.',
+    accountTitle: 'Vendor proprietor',
+    sectionTitle: 'Expo stall preferences',
+    sectionSubtitle: 'Tell us what you sell and the space you need.',
+    roleLabel: 'Vendor',
+    submit: 'Apply for expo stall',
+    icon: Icons.storefront_rounded,
+    needsReview: true,
+    fields: const [
+      _F(
+        'businessName',
+        'Business / store / brand name *',
+        hint: 'e.g. Magadh Sports Wear & Nutrition',
+      ),
+      // Values = backend VENDOR_CATEGORIES; labels = website wording.
+      _F(
+        'stallCategory',
+        'Stall / merchandise category *',
+        options: [
+          ('Running Apparel & Shoes', 'Running Apparel & Footwear'),
+          ('Sports Nutrition & Energy', 'Sports Nutrition, Supplements & Bars'),
+          ('Healthy Food & Refreshments', 'Healthy Food, Salads & Juices'),
+          (
+            'Street Food & Snacks',
+            'Street Food & Local Snacks (Litti-Chokha etc.)',
+          ),
+          ('Beverages, Tea & Coffee', 'Beverages, Tea, Coffee & Hydration'),
+          ('Sports Tech & Wearables', 'Sports Tech, GPS Watches & Audio'),
+          ('Physiotherapy & Recovery', 'Physiotherapy, Massage & Taping'),
+          ('Health, Fitness & Wellness', 'Health, Fitness, Yoga & Wellness'),
+          (
+            'Bihar Handicrafts & Souvenirs',
+            'Local Heritage, Silk & Handicrafts',
+          ),
+          ('Books, Art & Photography', 'Books, Art & Photography'),
+          ('Travel, Hotels & Tourism', 'Travel, Hotels & Tourism'),
+          ('Banking, Insurance & Finance', 'Banking, Insurance & Finance'),
+          ('NGO & Social Cause', 'NGO & Social Cause'),
+          ('Other', 'Other (tell us what you sell)'),
+        ],
+      ),
+      _F(
+        'categoryOther',
+        'What will you sell? *',
+        hint: 'e.g. Handmade running caps',
+        required: false,
+        maxLength: 64,
+      ),
+      _F(
+        'stallSize',
+        'Stall footprint size *',
+        options: [
+          ('Standard Expo Stall (3x3m)', 'Standard Expo Stall (3m × 3m)'),
+          ('Double Premium Stall (6x3m)', 'Double Premium Stall (6m × 3m)'),
+          ('Outdoor Food Kiosk Space', 'Outdoor Food Kiosk / Truck Bay'),
+        ],
+      ),
+      _F(
+        'fssaiNumber',
+        'FSSAI registration / food licence no.',
+        hint: 'e.g. 10014022002727',
+        help: 'Only needed if you serve food, drinks or supplements.',
+        required: false,
+        maxLength: 14,
+        keyboard: TextInputType.number,
+      ),
+      _F(
+        'electricPowerRequired',
+        'Dedicated 15A electrical power connection required at stall',
+        isBool: true,
+      ),
+    ],
+  ),
+  _Track(
+    type: 'tourism',
+    tab: 'Hotel & Tourism',
+    title: 'Tourism and hospitality partnership',
+    subtitle: 'Welcome thousands of runners and families to historic Rajgir. List your hotel, transport fleet or guided heritage tours on the official race portal.',
+    accountTitle: 'Hospitality partner',
+    sectionTitle: 'Hospitality and service listing',
+    sectionSubtitle: 'Tell runners and visitors what you offer in Rajgir.',
+    roleLabel: 'Hotel & Tourism',
+    submit: 'Apply for tourism partnership',
+    icon: Icons.hotel_rounded,
+    needsReview: true,
+    fields: const [
+      _F(
+        'businessName',
+        'Hotel / business name *',
+        hint: 'e.g. Rajgir Residency / Nalanda Heritage Resort',
+      ),
+      _F(
+        'serviceType',
+        'Hospitality / service type *',
+        options: [
+          ('Hotel / Resort', 'Hotel / Star Resort'),
+          ('Homestay / Guest House', 'Heritage Homestay / Guest House'),
+          ('Transport & Shuttle Fleet', 'Travel Fleet & Marathon Shuttles'),
+          ('Heritage Guided Tours', 'Vishwa Shanti Stupa & Nalanda Tour Guide'),
+          ('Kund Wellness & Thermal Spa', 'Hot Springs / Kund Wellness Spa'),
+        ],
+      ),
+      _F(
+        'location',
+        'Location in Rajgir *',
+        hint: 'e.g. Near Brahmakund / Kund Market Road, Rajgir',
+      ),
+      _F(
+        'distanceFromStartLine',
+        'Distance to start line (approx.)',
+        hint: 'e.g. 1.2 KM / 5 mins walk',
+        required: false,
+        initial: 'Under 2 KM',
+      ),
+      _F(
+        'inventoryCapacity',
+        'Available room / vehicle capacity *',
+        hint: 'e.g. 40 AC Deluxe Rooms, 8 Family Suites',
+        initial: '30 Deluxe Rooms',
+      ),
+      _F(
+        'discountOffering',
+        'Special discount or offer for registered runners',
+        hint:
+            'e.g. 15% discount for verified bib holders + early 5 AM breakfast',
+        help: 'Offers will be featured on the official Rajgir Marathon runner guide and tourism portal.',
+        required: false,
+        initial: '15% Discount on accommodation + 5:00 AM runner breakfast',
+        maxLines: 2,
+      ),
+    ],
+  ),
 ];
 
+const _foodCategories = {
+  'Sports Nutrition & Energy',
+  'Healthy Food & Refreshments',
+  'Street Food & Snacks',
+  'Beverages, Tea & Coffee',
+};
+
+/// Team, company, school, sponsor, vendor and hotel/tourism registration (website `/register/<type>`).
+/// With [initialTrack] only that role's form is shown, like the website's per-role pages.
 class GroupPartnerRegistrationScreen extends StatefulWidget {
   final String? initialTrack;
   const GroupPartnerRegistrationScreen({super.key, this.initialTrack});
 
   @override
-  State<GroupPartnerRegistrationScreen> createState() => _GroupPartnerRegistrationScreenState();
+  State<GroupPartnerRegistrationScreen> createState() =>
+      _GroupPartnerRegistrationScreenState();
 }
 
-class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistrationScreen> {
-  int _trackIndex = 0;
-  bool _isLoading = false;
-  String? _errorMessage;
+class _GroupPartnerRegistrationScreenState
+    extends State<GroupPartnerRegistrationScreen> {
+  int _index = 0;
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _text = {};
   final Map<String, String> _select = {};
   final Map<String, bool> _bools = {};
 
-  _Track get _track => _tracks[_trackIndex];
+  ApiUser? _user;
+  bool _loadingUser = true;
+  bool _isLoading = false;
+  String? _error;
+  String? _doneExtra;
+  bool _done = false;
+
+  _Track get _track => _tracks[_index];
+  bool get _locked => widget.initialTrack != null;
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialTrack != null) {
-      final idx = _tracks.indexWhere((t) => t.type == widget.initialTrack);
-      if (idx >= 0) _trackIndex = idx;
-    }
+    final i = _tracks.indexWhere((t) => t.type == widget.initialTrack);
+    if (i >= 0) _index = i;
     _initFields();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    loadRegistrationUser((u) {
       if (!mounted) return;
-      RegistrationGuard.enforceScreenAccess(
-        context,
-        matchesTarget: isGroupOrPartnerRole,
-        attemptedRoleLabel: 'Group or Partner',
-        dashboardBuilder: (_) => const GroupPartnerDashboardScreen(),
-      );
+      setState(() => _user = u);
+      _applyUserDefaults();
+    }).whenComplete(() {
+      if (mounted) setState(() => _loadingUser = false);
     });
   }
 
@@ -158,13 +519,26 @@ class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistratio
     _bools.clear();
     for (final f in _track.fields) {
       if (f.isBool) {
-        _bools[f.key] = f.key == 'parentalConsentAgreed';
+        _bools[f.key] = false;
       } else if (f.options != null) {
-        _select[f.key] = f.options!.first;
+        _select[f.key] = f.initial ?? f.options!.first.$1;
       } else {
         _text[f.key] = TextEditingController(text: f.initial ?? '');
       }
     }
+    _applyUserDefaults();
+  }
+
+  /// Website prefills: company domain from the account email, school coordinator from the account name.
+  void _applyUserDefaults() {
+    final u = _user;
+    if (u == null) return;
+    final domain = _text['officialEmailDomain'];
+    if (domain != null && domain.text.isEmpty && u.email.contains('@')) {
+      domain.text = u.email.split('@').last;
+    }
+    final teacher = _text['teacherInCharge'];
+    if (teacher != null && teacher.text.isEmpty) teacher.text = u.fullName;
   }
 
   @override
@@ -179,236 +553,327 @@ class _GroupPartnerRegistrationScreenState extends State<GroupPartnerRegistratio
   String? _opt(String k) => _s(k).isEmpty ? null : _s(k);
   int _n(String k) => int.tryParse(_s(k)) ?? 0;
 
-  String? _validate(_Field f, String? v) {
-    final val = v?.trim() ?? '';
-    if (f.required && val.isEmpty) return 'Required';
-    if (f.isNumber) {
-      final n = int.tryParse(val);
-      if (n == null || n < f.min! || n > f.max!) {
-        return n != null && n > f.max!
-            ? 'Max ${f.max}. Request more from your dashboard after approval.'
-            : 'Enter ${f.min}-${f.max}';
+  String? _validate(_F f, String? v) {
+    final t = (v ?? '').trim();
+    if (f.required && t.isEmpty) return 'Required';
+    if (f.min != null) {
+      final n = int.tryParse(t);
+      if (n == null || n < f.min!) return 'Minimum ${f.min}';
+      if (n > f.max!) {
+        return 'Maximum ${f.max} for now. Appeal to Admin from your dashboard for more.';
+      }
+    }
+    if (f.keyboard == TextInputType.url &&
+        t.isNotEmpty &&
+        f.key == 'brandWebsite') {
+      final u = Uri.tryParse(t);
+      if (u == null || !u.hasScheme || u.host.isEmpty) {
+        return 'Enter a full link starting with https://';
       }
     }
     return null;
   }
 
+  String? _extraCheck() {
+    switch (_track.type) {
+      case 'school':
+        return _bools['parentalConsentAgreed'] == true
+            ? null
+            : 'Please confirm the school authorization and parental consent declaration.';
+      case 'vendor':
+        final fssai = _s('fssaiNumber');
+        if (_s('stallCategory') == 'Other' && _s('categoryOther').isEmpty) {
+          return 'Tell us what you will sell when you choose "Other".';
+        }
+        if (fssai.isNotEmpty && !RegExp(r'^\d{14}$').hasMatch(fssai)) {
+          return 'An FSSAI number has exactly 14 digits.';
+        }
+        if (fssai.isEmpty &&
+            (_foodCategories.contains(_s('stallCategory')) ||
+                _s('stallSize') == 'Outdoor Food Kiosk Space')) {
+          return 'An FSSAI number is required for food and drink stalls.';
+        }
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_track.type == 'school' && _bools['parentalConsentAgreed'] != true) {
-      setState(() => _errorMessage = 'Parental consent confirmation is required.');
+    setState(() => _error = null);
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _error = 'Please fill in the highlighted fields.');
       return;
     }
-    if (_track.type == 'vendor') {
-      const food = {'Sports Nutrition & Energy', 'Healthy Food & Refreshments', 'Street Food & Snacks', 'Beverages, Tea & Coffee'};
-      final fssai = _s('fssaiNumber');
-      String? err;
-      if (_s('stallCategory') == 'Other' && _s('categoryOther').isEmpty) {
-        err = 'Tell us what you will sell when you choose "Other".';
-      } else if (fssai.isNotEmpty && !RegExp(r'^\d{14}$').hasMatch(fssai)) {
-        err = 'An FSSAI number has exactly 14 digits.';
-      } else if (fssai.isEmpty && (food.contains(_s('stallCategory')) || _s('stallSize') == 'Outdoor Food Kiosk Space')) {
-        err = 'An FSSAI number is required for food and drink stalls.';
-      }
-      if (err != null) {
-        setState(() => _errorMessage = err);
-        return;
-      }
+    final extra = _extraCheck();
+    if (extra != null) {
+      setState(() => _error = extra);
+      return;
     }
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
+    setState(() => _isLoading = true);
     final api = ApiClient();
     try {
-      String message;
       switch (_track.type) {
         case 'team':
-          final res = await api.registerTeam(TeamRegistrationDto(
-            teamName: _s('teamName'),
-            city: _s('city'),
-            clubAffiliation: _opt('clubAffiliation'),
-            estimatedMembers: _n('estimatedMembers'),
-            notes: _opt('notes'),
-          ));
-          message = 'Team registered! Join code: ${res['teamJoinCode'] ?? '-'}';
+          final res = await api.registerTeam(
+            TeamRegistrationDto(
+              teamName: _s('teamName'),
+              city: _s('city'),
+              estimatedMembers: _n('estimatedMembers'),
+              clubAffiliation: _opt('clubAffiliation'),
+              notes: _opt('notes'),
+            ),
+          );
+          final code =
+              res['teamJoinCode'] ??
+              (res['profile'] is Map ? res['profile']['teamJoinCode'] : null);
+          _doneExtra = code == null
+              ? null
+              : 'Your squad join code is $code. Share it with your team members.';
           break;
         case 'corporate':
-          await api.registerCorporate(CorporateRegistrationDto(
-            companyName: _s('companyName'),
-            officialEmailDomain: _s('officialEmailDomain'),
-            designation: _s('designation'),
-            estimatedPasses: _n('estimatedPasses'),
-            gstin: _opt('gstin'),
-            csrFocus: _opt('csrFocus'),
-            billingAddress: _opt('billingAddress'),
-          ));
-          message = 'Corporate application submitted for review.';
+          await api.registerCorporate(
+            CorporateRegistrationDto(
+              companyName: _s('companyName'),
+              designation: _s('designation'),
+              officialEmailDomain: _s('officialEmailDomain'),
+              estimatedPasses: _n('estimatedPasses'),
+              gstin: _opt('gstin'),
+              csrFocus: _opt('csrFocus'),
+              billingAddress: _opt('billingAddress'),
+            ),
+          );
           break;
         case 'school':
-          await api.registerSchool(SchoolRegistrationDto(
-            schoolName: _s('schoolName'),
-            boardAffiliation: _s('boardAffiliation'),
-            city: _s('city'),
-            teacherInCharge: _s('teacherInCharge'),
-            teacherDesignation: _s('teacherDesignation'),
-            estimatedStudents: _n('estimatedStudents'),
-            parentalConsentAgreed: true,
-          ));
-          message = 'School / college application submitted for review.';
+          await api.registerSchool(
+            SchoolRegistrationDto(
+              schoolName: _s('schoolName'),
+              boardAffiliation: _s('boardAffiliation'),
+              city: _s('city'),
+              estimatedStudents: _n('estimatedStudents'),
+              teacherInCharge: _s('teacherInCharge'),
+              teacherDesignation: _s('teacherDesignation'),
+              parentalConsentAgreed: true,
+            ),
+          );
           break;
         case 'sponsor':
-          await api.registerSponsor(SponsorRegistrationDto(
-            brandName: _s('brandName'),
-            industry: _s('industry'),
-            tierInterest: _s('tierInterest'),
-            budgetBand: _s('budgetBand'),
-            brandWebsite: _opt('brandWebsite'),
-            proposalDeliverables: _opt('proposalDeliverables'),
-          ));
-          message = 'Sponsorship proposal received.';
+          await api.registerSponsor(
+            SponsorRegistrationDto(
+              brandName: _s('brandName'),
+              industry: _s('industry'),
+              tierInterest: _s('tierInterest'),
+              budgetBand: _s('budgetBand'),
+              brandWebsite: _opt('brandWebsite'),
+              proposalDeliverables: _opt('proposalDeliverables'),
+            ),
+          );
           break;
         case 'vendor':
-          await api.registerVendor(VendorRegistrationDto(
-            businessName: _s('businessName'),
-            stallCategory: _s('stallCategory'),
-            stallSize: _s('stallSize'),
-            categoryOther: _s('stallCategory') == 'Other' ? _opt('categoryOther') : null,
-            fssaiNumber: _opt('fssaiNumber'),
-            electricPowerRequired: _bools['electricPowerRequired'] ?? false,
-          ));
-          message = 'Stall application submitted.';
+          await api.registerVendor(
+            VendorRegistrationDto(
+              businessName: _s('businessName'),
+              stallCategory: _s('stallCategory'),
+              categoryOther: _s('stallCategory') == 'Other'
+                  ? _opt('categoryOther')
+                  : null,
+              stallSize: _s('stallSize'),
+              fssaiNumber: _opt('fssaiNumber'),
+              electricPowerRequired: _bools['electricPowerRequired'] ?? false,
+            ),
+          );
           break;
         default:
-          await api.registerTourism(TourismRegistrationDto(
-            businessName: _s('businessName'),
-            serviceType: _s('serviceType'),
-            location: _s('location'),
-            distanceFromStartLine: _opt('distanceFromStartLine'),
-            inventoryCapacity: _s('inventoryCapacity'),
-            discountOffering: _opt('discountOffering'),
-          ));
-          message = 'Hospitality listing submitted.';
+          await api.registerTourism(
+            TourismRegistrationDto(
+              businessName: _s('businessName'),
+              serviceType: _s('serviceType'),
+              location: _s('location'),
+              distanceFromStartLine: _opt('distanceFromStartLine'),
+              inventoryCapacity: _s('inventoryCapacity'),
+              discountOffering: _opt('discountOffering'),
+            ),
+          );
       }
-      await api.getMe(); // refresh cached role
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const GroupPartnerDashboardScreen()),
-      );
+      try {
+        await api.getMe(); // refresh cached role
+      } catch (_) {}
+      if (mounted) setState(() => _done = true);
     } on ApiException catch (e) {
-      setState(() => _errorMessage = e.message);
+      setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _errorMessage = 'Submission failed. Please check your connection and try again.');
+      setState(
+        () => _error =
+            'Submission failed. Please check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Widget _buildField(_Field f) {
+  Widget _field(_F f) {
+    if (f.key == 'categoryOther' && _s('stallCategory') != 'Other') {
+      return const SizedBox.shrink();
+    }
+    Widget child;
     if (f.isBool) {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        activeColor: AppTheme.crimsonPrimary,
-        title: Text(f.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      child = RegCheckRow(
         value: _bools[f.key] ?? false,
+        label: f.label,
         onChanged: (v) => setState(() => _bools[f.key] = v),
       );
-    }
-    if (f.options != null) {
-      return LabeledDropdown(
+    } else if (f.options != null) {
+      final value = _select[f.key] ?? f.options!.first.$1;
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RegLabel(f.label),
+          Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.borderLight),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: value,
+                items: [
+                  for (final (v, l) in f.options!)
+                    DropdownMenuItem(
+                      value: v,
+                      child: Text(l, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _select[f.key] = v);
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    } else {
+      child = CustomTextField(
+        controller: _text[f.key],
         label: f.label,
-        value: _select[f.key] ?? f.options!.first,
-        items: f.options!,
-        onChanged: (v) => setState(() => _select[f.key] = v),
+        hint: f.hint,
+        maxLines: f.maxLines,
+        maxLength: f.maxLength,
+        keyboardType: f.min != null
+            ? TextInputType.number
+            : (f.keyboard ??
+                  (f.maxLines > 1
+                      ? TextInputType.multiline
+                      : TextInputType.text)),
+        textInputAction: f.maxLines > 1
+            ? TextInputAction.newline
+            : TextInputAction.next,
+        validator: (v) => _validate(f, v),
       );
     }
-    return CustomTextField(
-      controller: _text[f.key],
-      label: f.label,
-      maxLines: f.maxLines,
-      keyboardType: f.isNumber ? TextInputType.number : TextInputType.text,
-      validator: (v) => _validate(f, v),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          child,
+          if (f.help != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              f.help!,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppTheme.slateMuted,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = _track;
+    if (_done) {
+      return Scaffold(
+        backgroundColor: AppTheme.baseCanvas,
+        appBar: AppBar(title: Text('${t.roleLabel} Registration')),
+        body: RegSuccessView(
+          name: _user?.fullName ?? '',
+          roleLabel: t.roleLabel,
+          needsReview: t.needsReview,
+          extra: _doneExtra,
+          onDashboard: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => const GroupPartnerDashboardScreen(),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Group & Partner Onboarding')),
+      appBar: AppBar(
+        title: Text(
+          _locked
+              ? '${t.roleLabel} Registration'
+              : 'Group & Partner Registration',
+        ),
+      ),
+      bottomNavigationBar: RegSubmitBar(
+        label: t.submit,
+        loading: _isLoading,
+        onPressed: _user == null ? null : _submit,
+      ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _tracks.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) => ChoiceChip(
-                    label: Text(_tracks[i].title),
-                    selected: i == _trackIndex,
-                    selectedColor: AppTheme.crimsonPrimary,
-                    labelStyle: TextStyle(
-                      color: i == _trackIndex ? Colors.white : AppTheme.charcoalBody,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+              if (!_locked) ...[
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _tracks.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => ChoiceChip(
+                      label: Text(_tracks[i].tab),
+                      selected: i == _index,
+                      onSelected: (_) => setState(() {
+                        _index = i;
+                        _error = null;
+                        _initFields();
+                      }),
                     ),
-                    onSelected: (_) => setState(() {
-                      _trackIndex = i;
-                      _errorMessage = null;
-                      _initFields();
-                    }),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'One registration per account. Contact name, email and mobile come from your account.',
-                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-              ),
-              const SizedBox(height: 12),
-              if (_errorMessage != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.crimsonSoft,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.crimsonBorder),
-                  ),
-                  child: Text(_errorMessage!, style: const TextStyle(color: AppTheme.crimsonPrimary, fontSize: 13)),
                 ),
                 const SizedBox(height: 16),
               ],
-              StatusCard(
-                child: Form(
-                  key: _formKey,
+              RegHeader(title: t.title, subtitle: t.subtitle),
+              const SizedBox(height: 18),
+              if (_error != null) RegErrorBanner(_error!),
+              RegAccountCard(
+                title: t.accountTitle,
+                user: _user,
+                loading: _loadingUser,
+              ),
+              const SizedBox(height: 14),
+              Form(
+                key: _formKey,
+                child: RegSection(
+                  icon: t.icon,
+                  title: t.sectionTitle,
+                  subtitle: t.sectionSubtitle,
                   child: Column(
+                    key: ValueKey(t.type),
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _track.title,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                      ),
-                      const SizedBox(height: 14),
-                      for (final f in _track.fields) ...[
-                        KeyedSubtree(key: ValueKey('${_track.type}-${f.key}'), child: _buildField(f)),
-                        const SizedBox(height: 14),
-                      ],
-                      const SizedBox(height: 10),
-                      CustomButton(
-                        text: 'Submit Application',
-                        isLoading: _isLoading,
-                        width: double.infinity,
-                        onPressed: _submit,
-                      ),
-                    ],
+                    children: [for (final f in t.fields) _field(f)],
                   ),
                 ),
               ),

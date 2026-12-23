@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -10,7 +11,8 @@ class AdminSupportPaymentsTab extends StatefulWidget {
   const AdminSupportPaymentsTab({super.key});
 
   @override
-  State<AdminSupportPaymentsTab> createState() => _AdminSupportPaymentsTabState();
+  State<AdminSupportPaymentsTab> createState() =>
+      _AdminSupportPaymentsTabState();
 }
 
 class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
@@ -48,7 +50,10 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
       await ApiClient().updateAdminSupportTicket(id, {'status': status});
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -57,7 +62,10 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
       await ApiClient().updateAdminPaymentStatus(id, status);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -91,7 +99,11 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
         ),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.crimsonPrimary,
+                  ),
+                )
               : RefreshIndicator(
                   color: AppTheme.crimsonPrimary,
                   onRefresh: _load,
@@ -104,7 +116,14 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
 
   Widget _buildTickets() {
     if (_tickets.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No support tickets.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No support tickets.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -122,19 +141,42 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(t['subject'] as String? ?? 'Ticket',
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        t['subject'] as String? ?? 'Ticket',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    MetricBadge(label: status, variant: status == 'OPEN' ? BadgeVariant.warning : BadgeVariant.success),
+                    MetricBadge(
+                      label: status,
+                      variant: status == 'OPEN'
+                          ? BadgeVariant.warning
+                          : BadgeVariant.success,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('${t['topic'] ?? 'GENERAL'} • ${t['priority'] ?? 'NORMAL'}',
-                    style: const TextStyle(fontSize: 11.5, color: AppTheme.crimsonPrimary, fontWeight: FontWeight.w700)),
+                Text(
+                  '${t['topic'] ?? 'GENERAL'} • ${t['priority'] ?? 'NORMAL'}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.crimsonPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 if (t['message'] != null) ...[
                   const SizedBox(height: 4),
-                  Text(t['message'] as String, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                  Text(
+                    t['message'] as String,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                 ],
                 if (status != 'RESOLVED' && status != 'CLOSED') ...[
                   const SizedBox(height: 10),
@@ -142,15 +184,24 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => _updateTicketStatus(t['id'] as String, 'IN_PROGRESS'),
+                          onPressed: () => _updateTicketStatus(
+                            t['id'] as String,
+                            'IN_PROGRESS',
+                          ),
                           child: const Text('In Progress'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () => _updateTicketStatus(t['id'] as String, 'RESOLVED'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                          onPressed: () => _updateTicketStatus(
+                            t['id'] as String,
+                            'RESOLVED',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.successGreen,
+                            foregroundColor: Colors.white,
+                          ),
                           child: const Text('Resolve'),
                         ),
                       ),
@@ -167,7 +218,14 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
 
   Widget _buildPayments() {
     if (_payments.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No payment records.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No payment records.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -185,14 +243,28 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('₹${p['amount'] ?? 0} • ${p['provider'] ?? 'RAZORPAY'}',
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
-                      Text(p['userEmail'] as String? ?? p['reference'] as String? ?? '',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                      Text(
+                        '₹${p['amount'] ?? 0} • ${p['provider'] ?? 'RAZORPAY'}',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        p['userEmail'] as String? ??
+                            p['reference'] as String? ??
+                            '',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       MetricBadge(
                         label: status,
-                        variant: status == 'CAPTURED' ? BadgeVariant.success : BadgeVariant.warning,
+                        variant: status == 'CAPTURED'
+                            ? BadgeVariant.success
+                            : BadgeVariant.warning,
                       ),
                     ],
                   ),
@@ -200,9 +272,18 @@ class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
                 PopupMenuButton<String>(
                   onSelected: (s) => _updatePayment(p['id'] as String, s),
                   itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'CAPTURED', child: Text('Mark Captured')),
-                    PopupMenuItem(value: 'PENDING', child: Text('Mark Pending')),
-                    PopupMenuItem(value: 'REFUNDED', child: Text('Mark Refunded')),
+                    PopupMenuItem(
+                      value: 'CAPTURED',
+                      child: Text('Mark Captured'),
+                    ),
+                    PopupMenuItem(
+                      value: 'PENDING',
+                      child: Text('Mark Pending'),
+                    ),
+                    PopupMenuItem(
+                      value: 'REFUNDED',
+                      child: Text('Mark Refunded'),
+                    ),
                   ],
                 ),
               ],
@@ -270,8 +351,15 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
-                TextField(controller: msgCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Message')),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                ),
+                TextField(
+                  controller: msgCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Message'),
+                ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: audience,
@@ -292,10 +380,15 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.crimsonPrimary,
+              ),
               child: const Text('Create'),
             ),
           ],
@@ -314,7 +407,10 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
         });
         _load();
       } on ApiException catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+        }
       }
     }
     titleCtrl.dispose();
@@ -340,25 +436,47 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Row(
               children: [
-                Expanded(child: ChoiceChip(label: const Text('Broadcasts'), selected: _sub == 0, onSelected: (_) => setState(() => _sub = 0))),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text('Broadcasts'),
+                    selected: _sub == 0,
+                    onSelected: (_) => setState(() => _sub = 0),
+                  ),
+                ),
                 const SizedBox(width: 6),
-                Expanded(child: ChoiceChip(label: const Text('Audit Logs'), selected: _sub == 1, onSelected: (_) => setState(() => _sub = 1))),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text('Audit Logs'),
+                    selected: _sub == 1,
+                    onSelected: (_) => setState(() => _sub = 1),
+                  ),
+                ),
                 const SizedBox(width: 6),
-                Expanded(child: ChoiceChip(label: const Text('Settings'), selected: _sub == 2, onSelected: (_) => setState(() => _sub = 2))),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text('Settings'),
+                    selected: _sub == 2,
+                    onSelected: (_) => setState(() => _sub = 2),
+                  ),
+                ),
               ],
             ),
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  )
                 : RefreshIndicator(
                     color: AppTheme.crimsonPrimary,
                     onRefresh: _load,
                     child: _sub == 0
                         ? _buildCampaigns()
                         : _sub == 1
-                            ? _buildLogs()
-                            : _buildSettings(),
+                        ? _buildLogs()
+                        : _buildSettings(),
                   ),
           ),
         ],
@@ -368,7 +486,14 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
 
   Widget _buildCampaigns() {
     if (_campaigns.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No broadcasts yet.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No broadcasts yet.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
@@ -385,12 +510,31 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(c['title'] as String? ?? 'Campaign', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800))),
-                    MetricBadge(label: status, variant: status == 'SENT' ? BadgeVariant.success : BadgeVariant.warning),
+                    Expanded(
+                      child: Text(
+                        c['title'] as String? ?? 'Campaign',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    MetricBadge(
+                      label: status,
+                      variant: status == 'SENT'
+                          ? BadgeVariant.success
+                          : BadgeVariant.warning,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(c['message'] as String? ?? '', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                Text(
+                  c['message'] as String? ?? '',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
+                ),
                 if (status != 'SENT') ...[
                   const SizedBox(height: 8),
                   ElevatedButton(
@@ -398,7 +542,10 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
                       await ApiClient().sendAdminCampaign(c['id'] as String);
                       _load();
                     },
-                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.crimsonPrimary,
+                      foregroundColor: Colors.white,
+                    ),
                     child: const Text('Send Now'),
                   ),
                 ],
@@ -412,7 +559,14 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
 
   Widget _buildLogs() {
     if (_logs.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No audit logs.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No audit logs.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -426,11 +580,21 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${l['action'] ?? 'ACTION'} • ${l['targetType'] ?? ''}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                Text(
+                  '${l['action'] ?? 'ACTION'} • ${l['targetType'] ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(l['summary'] as String? ?? l['details'] as String? ?? '',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                Text(
+                  l['summary'] as String? ?? l['details'] as String? ?? '',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -441,7 +605,14 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
 
   Widget _buildSettings() {
     if (_settings.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No platform settings.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No platform settings.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -458,8 +629,20 @@ class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s['key'] as String? ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                      Text(s['value'] as String? ?? '', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                      Text(
+                        s['key'] as String? ?? '',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        s['value'] as String? ?? '',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
                     ],
                   ),
                 ),

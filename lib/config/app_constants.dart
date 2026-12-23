@@ -19,11 +19,26 @@ class AppConstants {
 
   // Blood Groups
   static const List<String> bloodGroups = [
-    'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'
+    'A+',
+    'A-',
+    'B+',
+    'B-',
+    'AB+',
+    'AB-',
+    'O+',
+    'O-',
   ];
 
   // T-Shirt Sizes
-  static const List<String> tshirtSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+  static const List<String> tshirtSizes = [
+    'XS',
+    'S',
+    'M',
+    'L',
+    'XL',
+    'XXL',
+    '3XL',
+  ];
 
   // Incident Types for Volunteers & Marshals
   static const List<String> incidentTypes = [
@@ -33,7 +48,7 @@ class AppConstants {
     'COURSE_HAZARD',
     'HYDRATION',
     'CROWD',
-    'OTHER'
+    'OTHER',
   ];
 
   // Incident Severities
@@ -41,7 +56,7 @@ class AppConstants {
     'LOW',
     'MEDIUM',
     'HIGH',
-    'CRITICAL'
+    'CRITICAL',
   ];
 
   // Volunteer Role Preferences
@@ -51,7 +66,7 @@ class AppConstants {
     'Medical & First-Aid Support',
     'Baggage & Expo Kit Distribution',
     'Start & Finish Line Logistics',
-    'Crowd & Cheering Zone'
+    'Crowd & Cheering Zone',
   ];
 
   // Volunteer Availability Slots
@@ -59,7 +74,7 @@ class AppConstants {
     'Pre-Event Expo (Day -2)',
     'Pre-Event Setup (Day -1)',
     'Race Day Morning (04:00 - 12:00)',
-    'Post-Race Teardown (12:00 - 18:00)'
+    'Post-Race Teardown (12:00 - 18:00)',
   ];
 
   // Influencer Platforms
@@ -69,6 +84,6 @@ class AppConstants {
     'X (Twitter)',
     'Strava',
     'Facebook',
-    'LinkedIn'
+    'LinkedIn',
   ];
 }

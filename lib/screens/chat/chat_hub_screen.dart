@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -55,7 +56,8 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
 
     try {
       final token = await SessionStorage.getAccessToken();
-      final user = AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
+      final user =
+          AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
       if (token == null || token.isEmpty) {
         if (mounted) {
           setState(() {
@@ -102,14 +104,16 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
     final filteredChannels = _channels.where((c) {
       if (_filter == 'DIRECT') return false;
       if (q.isEmpty) return true;
-      return c.name.toLowerCase().contains(q) || (c.lastMessageBody ?? '').toLowerCase().contains(q);
+      return c.name.toLowerCase().contains(q) ||
+          (c.lastMessageBody ?? '').toLowerCase().contains(q);
     }).toList();
 
     final filteredDirects = _directs.where((c) {
       if (_filter == 'CHANNELS') return false;
       if (q.isEmpty) return true;
       final name = (c.peerName ?? c.name).toLowerCase();
-      return name.contains(q) || (c.lastMessageBody ?? '').toLowerCase().contains(q);
+      return name.contains(q) ||
+          (c.lastMessageBody ?? '').toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
@@ -118,7 +122,9 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
         title: const Text('Chat'),
         actions: [
           if (_signedIn) ...[
-            NotificationsBellButton(onOpenChatTab: () => widget.onSelectTab?.call(2)),
+            NotificationsBellButton(
+              onOpenChatTab: () => widget.onSelectTab?.call(2),
+            ),
             UserProfileMenuButton(user: _user, onProfileChanged: _load),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
@@ -140,109 +146,144 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
               backgroundColor: AppTheme.crimsonPrimary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.edit_outlined, size: 19),
-              label: const Text('New Chat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              label: const Text(
+                'New Chat',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
           : !_signedIn
-              ? _buildSignInPrompt()
-              : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.errorRed)),
-                            const SizedBox(height: 12),
-                            CustomButton(text: 'Retry', onPressed: _load),
-                          ],
+          ? _buildSignInPrompt()
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppTheme.errorRed),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomButton(text: 'Retry', onPressed: _load),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              color: AppTheme.crimsonPrimary,
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                children: [
+                  // Search Input
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Search chats or messages...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: AppTheme.slateMuted,
+                      ),
+                      suffixIcon: _searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () =>
+                                  setState(() => _searchCtrl.clear()),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppTheme.borderLight,
                         ),
                       ),
-                    )
-                  : RefreshIndicator(
-                      color: AppTheme.crimsonPrimary,
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppTheme.borderLight,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Filter Tabs
+                  Row(
+                    children: [
+                      _filterPill(
+                        'ALL',
+                        'All (${_channels.length + _directs.length})',
+                      ),
+                      const SizedBox(width: 8),
+                      _filterPill('CHANNELS', 'Channels (${_channels.length})'),
+                      const SizedBox(width: 8),
+                      _filterPill('DIRECT', 'Direct (${_directs.length})'),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  if (filteredChannels.isNotEmpty) ...[
+                    _sectionLabel('CHANNELS'),
+                    const SizedBox(height: 8),
+                    _buildGroupedList(filteredChannels),
+                    const SizedBox(height: 18),
+                  ],
+
+                  if (filteredDirects.isNotEmpty) ...[
+                    _sectionLabel('DIRECT MESSAGES'),
+                    const SizedBox(height: 8),
+                    _buildGroupedList(filteredDirects),
+                  ],
+
+                  if (filteredChannels.isEmpty && filteredDirects.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 42,
+                        horizontal: 20,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Column(
                         children: [
-                          // Search Input
-                          TextField(
-                            controller: _searchCtrl,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              hintText: 'Search chats or messages...',
-                              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppTheme.slateMuted),
-                              suffixIcon: _searchCtrl.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(Icons.close_rounded, size: 18),
-                                      onPressed: () => setState(() => _searchCtrl.clear()),
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: AppTheme.borderLight),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: AppTheme.borderLight),
-                              ),
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 42,
+                            color: AppTheme.coolGrey,
+                          ),
+                          SizedBox(height: 10),
+                          Text(
+                            'No conversations found',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.obsidianHeadings,
                             ),
                           ),
-                          const SizedBox(height: 12),
-
-                          // Filter Tabs
-                          Row(
-                            children: [
-                              _filterPill('ALL', 'All (${_channels.length + _directs.length})'),
-                              const SizedBox(width: 8),
-                              _filterPill('CHANNELS', 'Channels (${_channels.length})'),
-                              const SizedBox(width: 8),
-                              _filterPill('DIRECT', 'Direct (${_directs.length})'),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          if (filteredChannels.isNotEmpty) ...[
-                            _sectionLabel('CHANNELS'),
-                            const SizedBox(height: 8),
-                            _buildGroupedList(filteredChannels),
-                            const SizedBox(height: 18),
-                          ],
-
-                          if (filteredDirects.isNotEmpty) ...[
-                            _sectionLabel('DIRECT MESSAGES'),
-                            const SizedBox(height: 8),
-                            _buildGroupedList(filteredDirects),
-                          ],
-
-                          if (filteredChannels.isEmpty && filteredDirects.isEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 20),
-                              alignment: Alignment.center,
-                              child: const Column(
-                                children: [
-                                  Icon(Icons.chat_bubble_outline_rounded, size: 42, color: AppTheme.coolGrey),
-                                  SizedBox(height: 10),
-                                  Text(
-                                    'No conversations found',
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
-                                  ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'Tap New Chat to message another participant.',
-                                    style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
-                                  ),
-                                ],
-                              ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Tap New Chat to message another participant.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppTheme.slateMuted,
                             ),
+                          ),
                         ],
                       ),
                     ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -258,7 +299,9 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight),
+            border: Border.all(
+              color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+            ),
           ),
           child: Text(
             label,
@@ -299,7 +342,11 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
             children: [
               _buildChannelRow(items[i]),
               if (i < items.length - 1)
-                const Divider(height: 1, indent: 68, color: AppTheme.borderLight),
+                const Divider(
+                  height: 1,
+                  indent: 68,
+                  color: AppTheme.borderLight,
+                ),
             ],
           );
         }),
@@ -311,10 +358,17 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
     final isDirect = ch.kind == 'DIRECT';
     final isCommunity = ch.kind == 'COMMUNITY';
     final title = isDirect ? (ch.peerName ?? ch.name) : ch.name;
-    final subtitle = ch.lastMessageBody ?? ch.description ?? (isDirect ? 'Tap to start chatting' : 'Marathon channel');
+    final subtitle =
+        ch.lastMessageBody ??
+        ch.description ??
+        (isDirect ? 'Tap to start chatting' : 'Marathon channel');
     final timeText = _formatTime(ch.lastMessageAt);
 
-    final parts = title.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = title
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     final initials = parts.length >= 2
         ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
         : (parts.isNotEmpty ? parts[0][0].toUpperCase() : '?');
@@ -322,7 +376,9 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
     return InkWell(
       onTap: () {
         Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => ChatChannelScreen(channel: ch)))
+            .push(
+              MaterialPageRoute(builder: (_) => ChatChannelScreen(channel: ch)),
+            )
             .then((_) => _load());
       },
       child: Padding(
@@ -334,17 +390,23 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
               backgroundColor: isDirect
                   ? AppTheme.crimsonSoft
                   : isCommunity
-                      ? AppTheme.stupaGoldLight
-                      : const Color(0xFFEFF6FF),
+                  ? AppTheme.stupaGoldLight
+                  : const Color(0xFFEFF6FF),
               child: isDirect
                   ? Text(
                       initials,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.crimsonPrimary,
+                      ),
                     )
                   : Icon(
                       isCommunity ? Icons.groups_rounded : Icons.tag_rounded,
                       size: 20,
-                      color: isCommunity ? AppTheme.stupaGoldDark : const Color(0xFF1D4ED8),
+                      color: isCommunity
+                          ? AppTheme.stupaGoldDark
+                          : const Color(0xFF1D4ED8),
                     ),
             ),
             const SizedBox(width: 12),
@@ -361,7 +423,9 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14.5,
-                            fontWeight: ch.unread > 0 ? FontWeight.w800 : FontWeight.w700,
+                            fontWeight: ch.unread > 0
+                                ? FontWeight.w800
+                                : FontWeight.w700,
                             color: AppTheme.obsidianHeadings,
                           ),
                         ),
@@ -372,8 +436,12 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
                           timeText,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: ch.unread > 0 ? FontWeight.w700 : FontWeight.w500,
-                            color: ch.unread > 0 ? AppTheme.crimsonPrimary : AppTheme.coolGrey,
+                            fontWeight: ch.unread > 0
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: ch.unread > 0
+                                ? AppTheme.crimsonPrimary
+                                : AppTheme.coolGrey,
                           ),
                         ),
                       ],
@@ -389,22 +457,33 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: ch.unread > 0 ? FontWeight.w600 : FontWeight.w400,
-                            color: ch.unread > 0 ? AppTheme.obsidianHeadings : AppTheme.slateMuted,
+                            fontWeight: ch.unread > 0
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: ch.unread > 0
+                                ? AppTheme.obsidianHeadings
+                                : AppTheme.slateMuted,
                           ),
                         ),
                       ),
                       if (ch.unread > 0) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.crimsonPrimary,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             '${ch.unread}',
-                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],
@@ -430,7 +509,20 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
       final ampm = dt.hour >= 12 ? 'PM' : 'AM';
       return '$h:$m $ampm';
     }
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${dt.day} ${months[dt.month - 1]}';
   }
 
@@ -443,19 +535,34 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(color: AppTheme.crimsonSoft, shape: BoxShape.circle),
-              child: const Icon(Icons.chat_bubble_outline_rounded, size: 52, color: AppTheme.crimsonPrimary),
+              decoration: const BoxDecoration(
+                color: AppTheme.crimsonSoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 52,
+                color: AppTheme.crimsonPrimary,
+              ),
             ),
             const SizedBox(height: 20),
             const Text(
               'Sign In to Join Chat',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
               'Connect with fellow Rajgir Marathon runners, join club communities, and chat in real time.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5, color: AppTheme.slateMuted, height: 1.45),
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppTheme.slateMuted,
+                height: 1.45,
+              ),
             ),
             const SizedBox(height: 24),
             CustomButton(
@@ -489,15 +596,25 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Start Direct Chat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const Text(
+                'Start Direct Chat',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: searchCtrl,
@@ -510,14 +627,18 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
                       if (searchCtrl.text.trim().length < 2) return;
                       setSheetState(() => searching = true);
                       try {
-                        final res = await ApiClient().searchChatPeople(searchCtrl.text);
+                        final res = await ApiClient().searchChatPeople(
+                          searchCtrl.text,
+                        );
                         setSheetState(() => people = res);
                       } finally {
                         setSheetState(() => searching = false);
                       }
                     },
                   ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onSubmitted: (val) async {
                   if (val.trim().length < 2) return;
@@ -532,18 +653,35 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
               ),
               const SizedBox(height: 12),
               if (searching)
-                const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
               else if (people.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text('Type a name and tap search.', style: TextStyle(color: AppTheme.slateMuted)),
+                  child: Text(
+                    'Type a name and tap search.',
+                    style: TextStyle(color: AppTheme.slateMuted),
+                  ),
                 )
               else
                 ...people.map(
                   (p) => ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(backgroundColor: AppTheme.crimsonSoft, child: Icon(Icons.person_rounded, color: AppTheme.crimsonPrimary)),
-                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    leading: const CircleAvatar(
+                      backgroundColor: AppTheme.crimsonSoft,
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: AppTheme.crimsonPrimary,
+                      ),
+                    ),
+                    title: Text(
+                      p.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: p.role != null ? Text(p.role!) : null,
                     onTap: () async {
                       final channelId = await ApiClient().openDirectChat(p.id);
@@ -583,25 +721,36 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Blocked People', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const Text(
+              'Blocked People',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             if (blocked.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('You have not blocked anyone.', style: TextStyle(color: AppTheme.slateMuted)),
+                child: Text(
+                  'You have not blocked anyone.',
+                  style: TextStyle(color: AppTheme.slateMuted),
+                ),
               )
             else
               ...blocked.map(
                 (b) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(
+                    b.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   trailing: TextButton(
                     onPressed: () async {
                       await ApiClient().unblockChatPerson(b.id);
@@ -680,7 +829,8 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
       final ticket = await ApiClient().getChatTicket();
       final baseUrl = await SessionStorage.getApiBaseUrl();
       final uri = Uri.parse(baseUrl);
-      final origin = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+      final origin =
+          '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
 
       final socket = io.io(
         '$origin/chat',
@@ -735,7 +885,11 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     if (text.isEmpty || _sending) return;
     if (_socket == null || !_socketReady) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connecting to live chat... Please try again in a second.')),
+        const SnackBar(
+          content: Text(
+            'Connecting to live chat... Please try again in a second.',
+          ),
+        ),
       );
       _connectSocket();
       return;
@@ -759,7 +913,9 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
             _scrollToBottom();
           }
         } else {
-          final err = (resp is Map ? resp['error'] as String? : null) ?? 'Could not send message.';
+          final err =
+              (resp is Map ? resp['error'] as String? : null) ??
+              'Could not send message.';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(err), backgroundColor: AppTheme.errorRed),
           );
@@ -779,7 +935,9 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
   @override
   Widget build(BuildContext context) {
     final isDirect = widget.channel.kind == 'DIRECT';
-    final title = isDirect ? (widget.channel.peerName ?? widget.channel.name) : widget.channel.name;
+    final title = isDirect
+        ? (widget.channel.peerName ?? widget.channel.name)
+        : widget.channel.name;
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
@@ -787,7 +945,10 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             Text(
               _socketReady ? 'Live' : 'Syncing...',
               style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
@@ -808,7 +969,13 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'clear', child: Text('Clear Chat')),
-                PopupMenuItem(value: 'block', child: Text('Block User', style: TextStyle(color: AppTheme.errorRed))),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text(
+                    'Block User',
+                    style: TextStyle(color: AppTheme.errorRed),
+                  ),
+                ),
               ],
             ),
         ],
@@ -817,53 +984,87 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  )
                 : _error != null
-                    ? Center(child: Text(_error!, style: const TextStyle(color: AppTheme.errorRed)))
-                    : _messages.isEmpty
-                        ? const Center(child: Text('No messages yet.', style: TextStyle(color: AppTheme.slateMuted)))
-                        : ListView.builder(
-                            controller: _scrollCtrl,
-                            padding: const EdgeInsets.all(14),
-                            itemCount: _messages.length,
-                            itemBuilder: (_, idx) {
-                              final msg = _messages[idx];
-                              final isMine = _myUserId != null && msg.senderId == _myUserId;
-                              return Align(
-                                alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                                  decoration: BoxDecoration(
-                                    color: isMine ? AppTheme.crimsonPrimary : Colors.white,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: isMine ? null : Border.all(color: AppTheme.borderLight),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      if (!isMine) ...[
-                                        Text(
-                                          msg.senderName,
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
-                                        ),
-                                        const SizedBox(height: 2),
-                                      ],
-                                      Text(
-                                        msg.deleted ? 'Message removed' : (msg.body ?? ''),
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          color: isMine ? Colors.white : AppTheme.obsidianHeadings,
-                                          height: 1.35,
-                                        ),
-                                      ),
-                                    ],
+                ? Center(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: AppTheme.errorRed),
+                    ),
+                  )
+                : _messages.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No messages yet.',
+                      style: TextStyle(color: AppTheme.slateMuted),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _messages.length,
+                    itemBuilder: (_, idx) {
+                      final msg = _messages[idx];
+                      final isMine =
+                          _myUserId != null && msg.senderId == _myUserId;
+                      return Align(
+                        alignment: isMine
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.78,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMine
+                                ? AppTheme.crimsonPrimary
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: isMine
+                                ? null
+                                : Border.all(color: AppTheme.borderLight),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!isMine) ...[
+                                Text(
+                                  msg.senderName,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.crimsonPrimary,
                                   ),
                                 ),
-                              );
-                            },
+                                const SizedBox(height: 2),
+                              ],
+                              Text(
+                                msg.deleted
+                                    ? 'Message removed'
+                                    : (msg.body ?? ''),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: isMine
+                                      ? Colors.white
+                                      : AppTheme.obsidianHeadings,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                      );
+                    },
+                  ),
           ),
           if (widget.channel.canPost)
             SafeArea(
@@ -887,8 +1088,14 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
                           hintText: 'Write a message...',
                           filled: true,
                           fillColor: AppTheme.inputFill,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(22),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
@@ -897,8 +1104,19 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
                       backgroundColor: AppTheme.crimsonPrimary,
                       child: IconButton(
                         icon: _sending
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
                         onPressed: _sending ? null : _send,
                       ),
                     ),

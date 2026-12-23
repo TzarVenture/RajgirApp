@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
@@ -13,7 +14,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _fadeAnim;
   late final Animation<double> _scaleAnim;
@@ -26,9 +28,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       duration: const Duration(milliseconds: 900),
     );
     _fadeAnim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _scaleAnim = Tween<double>(begin: 0.88, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
-    );
+    _scaleAnim = Tween<double>(
+      begin: 0.88,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack));
     _ctrl.forward();
     _bootstrap();
   }
@@ -48,7 +51,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     await AuthProvider().restoreSession();
     final token = await SessionStorage.getAccessToken();
-    final hasSession = AuthProvider().isAuthenticated && token != null && token.isNotEmpty;
+    final hasSession =
+        AuthProvider().isAuthenticated && token != null && token.isNotEmpty;
     await Future.delayed(const Duration(milliseconds: 450));
 
     if (!mounted) return;
@@ -56,8 +60,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 380),
-        pageBuilder: (_, __, ___) => hasSession ? const MainShellScreen() : const LoginScreen(),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+        pageBuilder: (_, __, ___) =>
+            hasSession ? const MainShellScreen() : const LoginScreen(),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -72,10 +78,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           gradient: RadialGradient(
             center: Alignment.center,
             radius: 0.95,
-            colors: [
-              Colors.white,
-              Color(0xFFFAF7F2),
-            ],
+            colors: [Colors.white, Color(0xFFFAF7F2)],
           ),
         ),
         child: SafeArea(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
 import '../core/utils/registration_guard.dart';
@@ -106,9 +107,12 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
   Future<void> _handleSelection(BuildContext context, String value) async {
     if (value == 'portal') {
       final role = user?.role;
-      final dash = role != null ? RegistrationGuard.dashboardForRole(role) : null;
+      final dash = role != null
+          ? RegistrationGuard.dashboardForRole(role)
+          : null;
       if (dash != null) {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => dash));
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => dash));
       } else {
         await Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const RunnerRegistrationWizard()),
@@ -117,16 +121,16 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
       onProfileChanged?.call();
     } else if (value == 'trips') {
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const TourismMarketplaceScreen(initialTab: 1)),
+        MaterialPageRoute(
+          builder: (_) => const TourismMarketplaceScreen(initialTab: 1),
+        ),
       );
     } else if (value == 'media') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const MediaScreen()),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const MediaScreen()));
     } else if (value == 'settings') {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const ProfileHubScreen()),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const ProfileHubScreen()));
       onProfileChanged?.call();
     } else if (value == 'logout') {
       final nav = Navigator.of(context);
@@ -140,7 +144,9 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
 
   @override
   Widget build(BuildContext context) {
-    final fullName = user?.fullName.isNotEmpty == true ? user!.fullName : 'Rajgir User';
+    final fullName = user?.fullName.isNotEmpty == true
+        ? user!.fullName
+        : 'Rajgir User';
     final roleText = _roleLabel(user?.role);
     final statusText = _statusLabel(user?.status);
 
@@ -177,13 +183,18 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: AppTheme.crimsonPrimary,
-                    backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
+                    backgroundImage:
+                        (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
                         ? NetworkImage(user!.avatarUrl!)
                         : null,
                     child: (user?.avatarUrl == null || user!.avatarUrl!.isEmpty)
                         ? Text(
                             _initials,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
                           )
                         : null,
                   ),
@@ -196,7 +207,11 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
                           fullName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                         const SizedBox(height: 5),
                         Wrap(
@@ -204,25 +219,39 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
                           runSpacing: 4,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppTheme.crimsonSoft,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 roleText,
-                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.crimsonPrimary,
+                                ),
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: _statusBg(user?.status),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 statusText,
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _statusFg(user?.status)),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _statusFg(user?.status),
+                                ),
                               ),
                             ),
                           ],
@@ -238,9 +267,20 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             value: 'portal',
             child: Row(
               children: [
-                Icon(Icons.grid_view_rounded, size: 18, color: AppTheme.slateMuted),
+                Icon(
+                  Icons.grid_view_rounded,
+                  size: 18,
+                  color: AppTheme.slateMuted,
+                ),
                 SizedBox(width: 12),
-                Text('Portal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+                Text(
+                  'Portal',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -248,9 +288,20 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             value: 'trips',
             child: Row(
               children: [
-                Icon(Icons.luggage_outlined, size: 18, color: AppTheme.slateMuted),
+                Icon(
+                  Icons.luggage_outlined,
+                  size: 18,
+                  color: AppTheme.slateMuted,
+                ),
                 SizedBox(width: 12),
-                Text('My trips', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+                Text(
+                  'My trips',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -258,9 +309,20 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             value: 'media',
             child: Row(
               children: [
-                Icon(Icons.photo_library_outlined, size: 18, color: AppTheme.slateMuted),
+                Icon(
+                  Icons.photo_library_outlined,
+                  size: 18,
+                  color: AppTheme.slateMuted,
+                ),
                 SizedBox(width: 12),
-                Text('Media & gallery', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+                Text(
+                  'Media & gallery',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -268,9 +330,20 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             value: 'settings',
             child: Row(
               children: [
-                Icon(Icons.settings_outlined, size: 18, color: AppTheme.slateMuted),
+                Icon(
+                  Icons.settings_outlined,
+                  size: 18,
+                  color: AppTheme.slateMuted,
+                ),
                 SizedBox(width: 12),
-                Text('Profile settings', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+                Text(
+                  'Profile settings',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -278,9 +351,20 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             value: 'logout',
             child: Row(
               children: [
-                Icon(Icons.logout_rounded, size: 18, color: AppTheme.slateMuted),
+                Icon(
+                  Icons.logout_rounded,
+                  size: 18,
+                  color: AppTheme.slateMuted,
+                ),
                 SizedBox(width: 12),
-                Text('Log out', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings)),
+                Text(
+                  'Log out',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
+                ),
               ],
             ),
           ),
@@ -292,7 +376,9 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: _menuOpen ? AppTheme.crimsonPrimary : AppTheme.stupaGoldBorder,
+              color: _menuOpen
+                  ? AppTheme.crimsonPrimary
+                  : AppTheme.stupaGoldBorder,
             ),
             boxShadow: const [
               BoxShadow(
@@ -308,13 +394,18 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
               CircleAvatar(
                 radius: 13,
                 backgroundColor: AppTheme.crimsonPrimary,
-                backgroundImage: (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
+                backgroundImage:
+                    (user?.avatarUrl != null && user!.avatarUrl!.isNotEmpty)
                     ? NetworkImage(user!.avatarUrl!)
                     : null,
                 child: (user?.avatarUrl == null || user!.avatarUrl!.isEmpty)
                     ? Text(
                         _initials,
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
                       )
                     : null,
               ),
@@ -325,7 +416,9 @@ class _UserProfileMenuButtonState extends State<UserProfileMenuButton> {
                 child: Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 16,
-                  color: _menuOpen ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+                  color: _menuOpen
+                      ? AppTheme.crimsonPrimary
+                      : AppTheme.slateMuted,
                 ),
               ),
             ],

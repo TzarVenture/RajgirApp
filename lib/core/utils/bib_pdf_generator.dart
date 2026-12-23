@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
 
@@ -16,12 +18,17 @@ class BibPdfGenerator {
       author: RunnerEventInfo.organizerLegalName,
     );
 
-    final isPaid = reg.paymentStatus == 'CONFIRMED' &&
+    final isPaid =
+        reg.paymentStatus == 'CONFIRMED' &&
         reg.qrCodeToken != null &&
         reg.qrCodeToken!.isNotEmpty;
-    final qrPayload = 'RAJGIR-MARATHON:${reg.registrationNumber}:${reg.qrCodeToken ?? ''}';
-    final bibLabel = (reg.bibNumber != null && reg.bibNumber!.isNotEmpty) ? reg.bibNumber! : 'TBA';
-    final hasNotes = reg.medicalNotes != null && reg.medicalNotes!.trim().isNotEmpty;
+    final qrPayload =
+        'RAJGIR-MARATHON:${reg.registrationNumber}:${reg.qrCodeToken ?? ''}';
+    final bibLabel = (reg.bibNumber != null && reg.bibNumber!.isNotEmpty)
+        ? reg.bibNumber!
+        : 'TBA';
+    final hasNotes =
+        reg.medicalNotes != null && reg.medicalNotes!.trim().isNotEmpty;
 
     final accentColor = PdfColor.fromInt(ops.bibColor.toARGB32());
     final accentInk = PdfColor.fromInt(ops.bibInk.toARGB32());
@@ -48,7 +55,11 @@ class BibPdfGenerator {
                   children: [
                     pw.Text(
                       RunnerEventInfo.eventName.toUpperCase(),
-                      style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: obsidian),
+                      style: pw.TextStyle(
+                        fontSize: 18,
+                        fontWeight: pw.FontWeight.bold,
+                        color: obsidian,
+                      ),
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
@@ -59,7 +70,11 @@ class BibPdfGenerator {
                 ),
                 pw.Text(
                   reg.registrationNumber,
-                  style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: crimson),
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    color: crimson,
+                  ),
                 ),
               ],
             ),
@@ -74,48 +89,84 @@ class BibPdfGenerator {
               child: pw.Column(
                 children: [
                   pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     color: accentColor,
                     child: pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
                         pw.Text(
                           RunnerEventInfo.eventName.toUpperCase(),
-                          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: accentInk),
+                          style: pw.TextStyle(
+                            fontSize: 12,
+                            fontWeight: pw.FontWeight.bold,
+                            color: accentInk,
+                          ),
                         ),
                         pw.Text(
                           reg.distance,
-                          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: accentInk),
+                          style: pw.TextStyle(
+                            fontSize: 12,
+                            fontWeight: pw.FontWeight.bold,
+                            color: accentInk,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 34),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 34,
+                    ),
                     child: pw.Column(
                       children: [
                         pw.Text(
                           bibLabel,
-                          style: pw.TextStyle(fontSize: 52, fontWeight: pw.FontWeight.bold, color: obsidian),
+                          style: pw.TextStyle(
+                            fontSize: 52,
+                            fontWeight: pw.FontWeight.bold,
+                            color: obsidian,
+                          ),
                         ),
                         pw.SizedBox(height: 6),
                         pw.Text(
                           reg.bibName.toUpperCase(),
-                          style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: charcoal, letterSpacing: 1.5),
+                          style: pw.TextStyle(
+                            fontSize: 18,
+                            fontWeight: pw.FontWeight.bold,
+                            color: charcoal,
+                            letterSpacing: 1.5,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: const pw.BoxDecoration(
                       border: pw.Border(top: pw.BorderSide(color: border)),
                     ),
                     child: pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
-                        pw.Text(reg.raceTitle, style: const pw.TextStyle(fontSize: 10, color: slate)),
-                        pw.Text(ops.formattedStartTime, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: slate)),
+                        pw.Text(
+                          reg.raceTitle,
+                          style: const pw.TextStyle(fontSize: 10, color: slate),
+                        ),
+                        pw.Text(
+                          ops.formattedStartTime,
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: slate,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -135,11 +186,18 @@ class BibPdfGenerator {
                 children: [
                   pw.Container(
                     width: double.infinity,
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 9,
+                    ),
                     color: obsidian,
                     child: pw.Text(
                       'EXPO PASS AND EMERGENCY INFO',
-                      style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.white,
+                      ),
                     ),
                   ),
                   pw.Padding(
@@ -150,7 +208,9 @@ class BibPdfGenerator {
                         if (isPaid)
                           pw.Container(
                             padding: const pw.EdgeInsets.all(6),
-                            decoration: pw.BoxDecoration(border: pw.Border.all(color: border)),
+                            decoration: pw.BoxDecoration(
+                              border: pw.Border.all(color: border),
+                            ),
                             child: pw.BarcodeWidget(
                               barcode: pw.Barcode.qrCode(),
                               data: qrPayload,
@@ -163,11 +223,17 @@ class BibPdfGenerator {
                             width: 108,
                             height: 108,
                             alignment: pw.Alignment.center,
-                            decoration: pw.BoxDecoration(border: pw.Border.all(color: border)),
+                            decoration: pw.BoxDecoration(
+                              border: pw.Border.all(color: border),
+                            ),
                             child: pw.Text(
                               'QR LOCKED\nPAYMENT PENDING',
                               textAlign: pw.TextAlign.center,
-                              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: crimson),
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                fontWeight: pw.FontWeight.bold,
+                                color: crimson,
+                              ),
                             ),
                           ),
                         pw.SizedBox(width: 18),
@@ -175,20 +241,59 @@ class BibPdfGenerator {
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
-                              pw.Text('Runner', style: const pw.TextStyle(fontSize: 9, color: slate)),
-                              pw.Text(reg.fullName, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: obsidian)),
+                              pw.Text(
+                                'Runner',
+                                style: const pw.TextStyle(
+                                  fontSize: 9,
+                                  color: slate,
+                                ),
+                              ),
+                              pw.Text(
+                                reg.fullName,
+                                style: pw.TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: obsidian,
+                                ),
+                              ),
                               pw.SizedBox(height: 6),
-                              pw.Text('Blood group', style: const pw.TextStyle(fontSize: 9, color: slate)),
-                              pw.Text(reg.bloodGroup, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: crimson)),
+                              pw.Text(
+                                'Blood group',
+                                style: const pw.TextStyle(
+                                  fontSize: 9,
+                                  color: slate,
+                                ),
+                              ),
+                              pw.Text(
+                                reg.bloodGroup,
+                                style: pw.TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: crimson,
+                                ),
+                              ),
                               pw.SizedBox(height: 6),
-                              pw.Text('Emergency contact', style: const pw.TextStyle(fontSize: 9, color: slate)),
+                              pw.Text(
+                                'Emergency contact',
+                                style: const pw.TextStyle(
+                                  fontSize: 9,
+                                  color: slate,
+                                ),
+                              ),
                               pw.Text(
                                 '${reg.emergencyName} (${reg.emergencyRelation})',
-                                style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: obsidian),
+                                style: pw.TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: obsidian,
+                                ),
                               ),
                               pw.Text(
                                 '+91 ${reg.emergencyPhone}',
-                                style: const pw.TextStyle(fontSize: 11, color: charcoal),
+                                style: const pw.TextStyle(
+                                  fontSize: 11,
+                                  color: charcoal,
+                                ),
                               ),
                             ],
                           ),
@@ -197,17 +302,29 @@ class BibPdfGenerator {
                     ),
                   ),
                   pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: const pw.BoxDecoration(
                       border: pw.Border(top: pw.BorderSide(color: border)),
                     ),
                     child: pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
-                        pw.Text(reg.registrationNumber, style: const pw.TextStyle(fontSize: 10, color: slate)),
                         pw.Text(
-                          hasNotes ? 'Medical note on file' : 'Scan at the bib desk',
-                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: hasNotes ? crimson : slate),
+                          reg.registrationNumber,
+                          style: const pw.TextStyle(fontSize: 10, color: slate),
+                        ),
+                        pw.Text(
+                          hasNotes
+                              ? 'Medical note on file'
+                              : 'Scan at the bib desk',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: hasNotes ? crimson : slate,
+                          ),
                         ),
                       ],
                     ),
@@ -231,7 +348,11 @@ class BibPdfGenerator {
                 children: [
                   pw.Text(
                     'Expo Kit Pickup & Mandatory Documents',
-                    style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: obsidian),
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                      color: obsidian,
+                    ),
                   ),
                   pw.SizedBox(height: 6),
                   pw.Text(

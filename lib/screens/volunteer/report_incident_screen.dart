@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -7,7 +8,8 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 
 class ReportIncidentScreen extends StatefulWidget {
-  const ReportIncidentScreen({super.key});
+  final bool sos;
+  const ReportIncidentScreen({super.key, this.sos = false});
 
   @override
   State<ReportIncidentScreen> createState() => _ReportIncidentScreenState();
@@ -18,8 +20,10 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
 
   String _selectedType = 'MEDICAL';
   String _selectedSeverity = 'HIGH';
-  bool _isSos = true;
-  final _locationController = TextEditingController(text: 'Ratnagiri Base Station');
+  late bool _isSos = widget.sos;
+  final _locationController = TextEditingController(
+    text: 'Ratnagiri Base Station',
+  );
   final _runnerBibController = TextEditingController();
   final _descriptionController = TextEditingController();
 
@@ -78,9 +82,7 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Report Incident / SOS'),
-      ),
+      appBar: AppBar(title: const Text('Report Incident / SOS')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -111,7 +113,10 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                     ),
                     subtitle: const Text(
                       'Triggers loud push notification to medical & ambulance teams.',
-                      style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.charcoalBody,
+                      ),
                     ),
                     onChanged: (val) => setState(() => _isSos = val),
                   ),
@@ -128,13 +133,20 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                     ),
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: AppTheme.crimsonPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: AppTheme.crimsonPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
                 ],
 
-                const Text('Incident Classification', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const Text(
+                  'Incident Classification',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 6),
                 Container(
                   height: 54,
@@ -149,7 +161,9 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                       isExpanded: true,
                       value: _selectedType,
                       items: AppConstants.incidentTypes
-                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                          .map(
+                            (t) => DropdownMenuItem(value: t, child: Text(t)),
+                          )
                           .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _selectedType = val);
@@ -159,7 +173,10 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                const Text('Severity Level', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const Text(
+                  'Severity Level',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 6),
                 Container(
                   height: 54,
@@ -174,10 +191,14 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                       isExpanded: true,
                       value: _selectedSeverity,
                       items: AppConstants.incidentSeverities
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .map(
+                            (s) => DropdownMenuItem(value: s, child: Text(s)),
+                          )
                           .toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedSeverity = val);
+                        if (val != null) {
+                          setState(() => _selectedSeverity = val);
+                        }
                       },
                     ),
                   ),
@@ -188,7 +209,9 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                   controller: _locationController,
                   label: 'Course Location / Landmark',
                   hint: 'e.g. KM 14 Water Station, Grid 4B',
-                  validator: (v) => v == null || v.isEmpty ? 'Location required for rescue team' : null,
+                  validator: (v) => v == null || v.isEmpty
+                      ? 'Location required for rescue team'
+                      : null,
                 ),
                 const SizedBox(height: 16),
 
@@ -202,14 +225,18 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                 CustomTextField(
                   controller: _descriptionController,
                   label: 'Incident Description',
-                  hint: 'Detail what occurred, symptoms, assistance required...',
+                  hint:
+                      'Detail what occurred, symptoms, assistance required...',
                   maxLines: 4,
-                  validator: (v) => v == null || v.isEmpty ? 'Description required' : null,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Description required' : null,
                 ),
                 const SizedBox(height: 28),
 
                 CustomButton(
-                  text: _isSos ? 'BROADCAST SOS ALERT' : 'Submit Incident Report',
+                  text: _isSos
+                      ? 'BROADCAST SOS ALERT'
+                      : 'Submit Incident Report',
                   variant: ButtonVariant.primary,
                   isLoading: _isLoading,
                   width: double.infinity,

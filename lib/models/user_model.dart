@@ -12,12 +12,7 @@ enum ApiRole {
   SUPER_ADMIN,
 }
 
-enum AccountStatus {
-  PENDING_ONBOARDING,
-  PENDING_APPROVAL,
-  ACTIVE,
-  SUSPENDED,
-}
+enum AccountStatus { PENDING_ONBOARDING, PENDING_APPROVAL, ACTIVE, SUSPENDED }
 
 class ApiUser {
   final String id;
@@ -71,7 +66,8 @@ class ApiUser {
       phone: json['phone'] as String?,
       firstName: json['firstName'] as String? ?? '',
       lastName: json['lastName'] as String? ?? '',
-      fullName: json['fullName'] as String? ??
+      fullName:
+          json['fullName'] as String? ??
           json['full_name'] as String? ??
           '${json['firstName'] ?? ''} ${json['lastName'] ?? ''}'.trim(),
       role: parseRole(json['role'] as String?),

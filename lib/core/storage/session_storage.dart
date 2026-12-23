@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../models/user_model.dart';
 import '../../config/app_constants.dart';
 
@@ -60,7 +62,9 @@ class SessionStorage {
   static Future<String> getApiBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_keyApiUrl);
-    if (saved == null || saved.isEmpty || saved == 'https://api.rajgirmarathon.com/api/v1') {
+    if (saved == null ||
+        saved.isEmpty ||
+        saved == 'https://api.rajgirmarathon.com/api/v1') {
       return AppConstants.defaultApiUrl;
     }
     return saved;
@@ -68,6 +72,9 @@ class SessionStorage {
 
   static Future<void> setApiBaseUrl(String url) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyApiUrl, url.trim().replaceAll(RegExp(r'/+$'), ''));
+    await prefs.setString(
+      _keyApiUrl,
+      url.trim().replaceAll(RegExp(r'/+$'), ''),
+    );
   }
 }

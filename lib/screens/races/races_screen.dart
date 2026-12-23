@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/storage/session_storage.dart';
@@ -11,6 +13,7 @@ import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/rajgir_drawer.dart';
 import '../../widgets/user_profile_menu_button.dart';
 import '../runner/runner_registration_wizard.dart';
+import '../auth/role_chooser_screen.dart';
 import '../tourism/tourism_marketplace_screen.dart';
 
 class RacesScreen extends StatefulWidget {
@@ -56,7 +59,8 @@ class _RacesScreenState extends State<RacesScreen> {
   }
 
   Future<void> _loadUser() async {
-    final cached = AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
+    final cached =
+        AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
     if (mounted) setState(() => _currentUser = cached);
     try {
       final token = await SessionStorage.getAccessToken();
@@ -69,12 +73,15 @@ class _RacesScreenState extends State<RacesScreen> {
 
   void _openDashboardOrRegister() {
     final user = _currentUser;
-    final dash = user?.role != null ? RegistrationGuard.dashboardForRole(user!.role!) : null;
+    final dash = user?.role != null
+        ? RegistrationGuard.dashboardForRole(user!.role!)
+        : null;
     if (dash != null) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => dash));
     } else {
+      // Website parity: "Register" opens the role chooser (runner, volunteer, team, partner...).
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const RunnerRegistrationWizard()))
+          .push(MaterialPageRoute(builder: (_) => const RoleChooserScreen()))
           .then((_) => _loadUser());
     }
   }
@@ -86,7 +93,8 @@ class _RacesScreenState extends State<RacesScreen> {
       } else {
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => const RunnerRegistrationWizard(initialPickLater: true),
+            builder: (_) =>
+                const RunnerRegistrationWizard(initialPickLater: true),
           ),
         );
         _loadUser();
@@ -103,7 +111,9 @@ class _RacesScreenState extends State<RacesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final firstName = (_currentUser?.firstName ?? 'Runner').trim().toUpperCase();
+    final firstName = (_currentUser?.firstName ?? 'Runner')
+        .trim()
+        .toUpperCase();
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
@@ -217,7 +227,11 @@ class _RacesScreenState extends State<RacesScreen> {
     );
   }
 
-  Widget _sectionHeader({required IconData icon, required String title, String? trailing}) {
+  Widget _sectionHeader({
+    required IconData icon,
+    required String title,
+    String? trailing,
+  }) {
     return Row(
       children: [
         Container(
@@ -250,7 +264,11 @@ class _RacesScreenState extends State<RacesScreen> {
             ),
             child: Text(
               trailing,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.slateMuted,
+              ),
             ),
           ),
       ],
@@ -331,9 +349,17 @@ class _RacesScreenState extends State<RacesScreen> {
                       decoration: BoxDecoration(
                         color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.crimsonPrimary.withValues(alpha: 0.45)),
+                        border: Border.all(
+                          color: AppTheme.crimsonPrimary.withValues(
+                            alpha: 0.45,
+                          ),
+                        ),
                       ),
-                      child: const Icon(Icons.directions_run_rounded, color: Colors.white, size: 25),
+                      child: const Icon(
+                        Icons.directions_run_rounded,
+                        color: Colors.white,
+                        size: 25,
+                      ),
                     ),
                   ],
                 ),
@@ -362,7 +388,11 @@ class _RacesScreenState extends State<RacesScreen> {
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
         ],
       ),
@@ -384,7 +414,9 @@ class _RacesScreenState extends State<RacesScreen> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: hasRole ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.stupaGoldLight,
+              color: hasRole
+                  ? AppTheme.successGreen.withValues(alpha: 0.12)
+                  : AppTheme.stupaGoldLight,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
@@ -400,12 +432,21 @@ class _RacesScreenState extends State<RacesScreen> {
               children: [
                 Text(
                   hasRole ? 'Entry Active' : 'Get Your Race Bib',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  hasRole ? 'Bib, splits & pass ready' : 'Runner, Volunteer or Team',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                  hasRole
+                      ? 'Bib, splits & pass ready'
+                      : 'Runner, volunteer, team or partner',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
                 ),
               ],
             ),
@@ -413,7 +454,10 @@ class _RacesScreenState extends State<RacesScreen> {
           const SizedBox(width: 8),
           ElevatedButton.icon(
             onPressed: _openDashboardOrRegister,
-            icon: Icon(hasRole ? Icons.dashboard_rounded : Icons.arrow_forward_rounded, size: 16),
+            icon: Icon(
+              hasRole ? Icons.dashboard_rounded : Icons.arrow_forward_rounded,
+              size: 16,
+            ),
             label: Text(
               hasRole ? 'Hub' : 'Join',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
@@ -423,7 +467,9 @@ class _RacesScreenState extends State<RacesScreen> {
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ],
@@ -455,7 +501,11 @@ class _RacesScreenState extends State<RacesScreen> {
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.hotel_rounded, color: Color(0xFF1D4ED8), size: 22),
+              child: const Icon(
+                Icons.hotel_rounded,
+                color: Color(0xFF1D4ED8),
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -464,7 +514,11 @@ class _RacesScreenState extends State<RacesScreen> {
                 children: [
                   Text(
                     'Stays & Travel Packages',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   SizedBox(height: 2),
                   Text(
@@ -474,7 +528,11 @@ class _RacesScreenState extends State<RacesScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: AppTheme.slateMuted),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 15,
+              color: AppTheme.slateMuted,
+            ),
           ],
         ),
       ),
@@ -492,16 +550,24 @@ class _RacesScreenState extends State<RacesScreen> {
   IconData _perkIcon(String perk) {
     final lower = perk.toLowerCase();
     if (lower.contains('medal')) return Icons.military_tech_rounded;
-    if (lower.contains('shirt') || lower.contains('tee') || lower.contains('kit')) {
+    if (lower.contains('shirt') ||
+        lower.contains('tee') ||
+        lower.contains('kit')) {
       return Icons.checkroom_rounded;
     }
-    if (lower.contains('chip') || lower.contains('rfid') || lower.contains('time')) {
+    if (lower.contains('chip') ||
+        lower.contains('rfid') ||
+        lower.contains('time')) {
       return Icons.timer_rounded;
     }
-    if (lower.contains('breakfast') || lower.contains('food') || lower.contains('refresh')) {
+    if (lower.contains('breakfast') ||
+        lower.contains('food') ||
+        lower.contains('refresh')) {
       return Icons.restaurant_rounded;
     }
-    if (lower.contains('hydra') || lower.contains('water')) return Icons.water_drop_rounded;
+    if (lower.contains('hydra') || lower.contains('water')) {
+      return Icons.water_drop_rounded;
+    }
     if (lower.contains('cert')) return Icons.workspace_premium_rounded;
     return Icons.star_rounded;
   }
@@ -512,12 +578,12 @@ class _RacesScreenState extends State<RacesScreen> {
     final badgeText = cat.isClosed
         ? 'Closed'
         : cat.isNotYetOpen
-            ? 'Soon'
-            : cat.isSoldOut
-                ? 'Sold Out'
-                : cat.isTimed
-                    ? (cat.distance.contains('21') ? 'Popular' : 'Timed')
-                    : 'Fun Run';
+        ? 'Soon'
+        : cat.isSoldOut
+        ? 'Sold Out'
+        : cat.isTimed
+        ? (cat.distance.contains('21') ? 'Popular' : 'Timed')
+        : 'Fun Run';
 
     final ctaText = unavailable ? 'Pick Later' : 'Register';
 
@@ -536,7 +602,9 @@ class _RacesScreenState extends State<RacesScreen> {
               width: 7,
               decoration: BoxDecoration(
                 color: accent,
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(18),
+                ),
               ),
             ),
             Expanded(
@@ -561,7 +629,10 @@ class _RacesScreenState extends State<RacesScreen> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: accent.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
@@ -589,9 +660,14 @@ class _RacesScreenState extends State<RacesScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                            color: unavailable ? AppTheme.inputFill : AppTheme.crimsonSoft,
+                            color: unavailable
+                                ? AppTheme.inputFill
+                                : AppTheme.crimsonSoft,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -599,7 +675,9 @@ class _RacesScreenState extends State<RacesScreen> {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w800,
-                              color: unavailable ? AppTheme.slateMuted : AppTheme.crimsonPrimary,
+                              color: unavailable
+                                  ? AppTheme.slateMuted
+                                  : AppTheme.crimsonPrimary,
                             ),
                           ),
                         ),
@@ -609,29 +687,58 @@ class _RacesScreenState extends State<RacesScreen> {
 
                     // 4-item visual icon stat strip
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.baseCanvas,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
-                          Expanded(child: _miniStat(Icons.wb_sunny_outlined, cat.formattedStartTime)),
-                          Expanded(child: _miniStat(Icons.hourglass_bottom_rounded, cat.formattedCutoff)),
-                          Expanded(child: _miniStat(Icons.person_outline_rounded, '${cat.minAge}+')),
-                          Expanded(child: _miniStat(Icons.currency_rupee_rounded, '${cat.fee}', bold: true)),
+                          Expanded(
+                            child: _miniStat(
+                              Icons.wb_sunny_outlined,
+                              cat.formattedStartTime,
+                            ),
+                          ),
+                          Expanded(
+                            child: _miniStat(
+                              Icons.hourglass_bottom_rounded,
+                              cat.formattedCutoff,
+                            ),
+                          ),
+                          Expanded(
+                            child: _miniStat(
+                              Icons.person_outline_rounded,
+                              '${cat.minAge}+',
+                            ),
+                          ),
+                          Expanded(
+                            child: _miniStat(
+                              Icons.currency_rupee_rounded,
+                              '${cat.fee}',
+                              bold: true,
+                            ),
+                          ),
                         ],
                       ),
                     ),
 
-                    if ((cat.terrain != null && cat.terrain!.isNotEmpty) || cat.perks.isNotEmpty) ...[
+                    if ((cat.terrain != null && cat.terrain!.isNotEmpty) ||
+                        cat.perks.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
                           if (cat.terrain != null && cat.terrain!.isNotEmpty)
-                            _visualChip(Icons.terrain_rounded, cat.terrain!, accent: AppTheme.stupaGoldDark),
+                            _visualChip(
+                              Icons.terrain_rounded,
+                              cat.terrain!,
+                              accent: AppTheme.stupaGoldDark,
+                            ),
                           ...cat.perks.map((p) => _visualChip(_perkIcon(p), p)),
                         ],
                       ),
@@ -643,7 +750,9 @@ class _RacesScreenState extends State<RacesScreen> {
                       child: OutlinedButton(
                         onPressed: () => _handleCategoryAction(cat),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: unavailable ? AppTheme.stupaGoldDark : accent,
+                          foregroundColor: unavailable
+                              ? AppTheme.stupaGoldDark
+                              : accent,
                           side: BorderSide(
                             color: unavailable
                                 ? AppTheme.stupaGoldBorder
@@ -653,12 +762,20 @@ class _RacesScreenState extends State<RacesScreen> {
                               ? AppTheme.stupaGoldLight.withValues(alpha: 0.45)
                               : accent.withValues(alpha: 0.06),
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(ctaText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                            Text(
+                              ctaText,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                             const SizedBox(width: 6),
                             const Icon(Icons.arrow_forward_rounded, size: 15),
                           ],
@@ -717,7 +834,11 @@ class _RacesScreenState extends State<RacesScreen> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.charcoalBody),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.charcoalBody,
+              ),
             ),
           ),
         ],
@@ -795,18 +916,29 @@ class _RacesScreenState extends State<RacesScreen> {
               ),
               child: Column(
                 children: [
-                  Text(day, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color, height: 1)),
+                  Text(
+                    day,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                      height: 1,
+                    ),
+                  ),
                   const SizedBox(height: 1),
-                  Text(month, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color)),
+                  Text(
+                    month,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
                 ],
               ),
             ),
             if (showLine)
-              Container(
-                width: 2,
-                height: 22,
-                color: AppTheme.borderLight,
-              ),
+              Container(width: 2, height: 22, color: AppTheme.borderLight),
           ],
         ),
         const SizedBox(width: 12),
@@ -823,7 +955,11 @@ class _RacesScreenState extends State<RacesScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                     ),
                   ],
@@ -914,7 +1050,14 @@ class _RacesScreenState extends State<RacesScreen> {
                   color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(tag, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: color)),
+                child: Text(
+                  tag,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
               ),
             ],
           ),
@@ -923,7 +1066,11 @@ class _RacesScreenState extends State<RacesScreen> {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.obsidianHeadings,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -951,12 +1098,20 @@ class _RacesScreenState extends State<RacesScreen> {
         children: [
           const Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: AppTheme.crimsonPrimary, size: 20),
+              Icon(
+                Icons.auto_awesome_rounded,
+                color: AppTheme.crimsonPrimary,
+                size: 20,
+              ),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Run 2,500 Years of History',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -968,13 +1123,18 @@ class _RacesScreenState extends State<RacesScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _openDashboardOrRegister,
                   icon: const Icon(Icons.directions_run_rounded, size: 17),
-                  label: const Text('Register', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: const Text(
+                    'Register',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.crimsonPrimary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -983,12 +1143,17 @@ class _RacesScreenState extends State<RacesScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => widget.onSelectTab?.call(1),
                   icon: const Icon(Icons.fitness_center_rounded, size: 17),
-                  label: const Text('Training', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: const Text(
+                    'Training',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white24),
                     padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
@@ -1056,10 +1221,14 @@ class _RaceCountdownRowState extends State<_RaceCountdownRow> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: highlight ? AppTheme.crimsonPrimary : Colors.white.withValues(alpha: 0.10),
+        color: highlight
+            ? AppTheme.crimsonPrimary
+            : Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlight ? AppTheme.crimsonPrimary : Colors.white.withValues(alpha: 0.16),
+          color: highlight
+              ? AppTheme.crimsonPrimary
+              : Colors.white.withValues(alpha: 0.16),
         ),
       ),
       child: Column(
@@ -1078,7 +1247,9 @@ class _RaceCountdownRowState extends State<_RaceCountdownRow> {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w800,
-              color: highlight ? Colors.white.withValues(alpha: 0.9) : const Color(0xFFCBD5E1),
+              color: highlight
+                  ? Colors.white.withValues(alpha: 0.9)
+                  : const Color(0xFFCBD5E1),
               letterSpacing: 0.7,
             ),
           ),

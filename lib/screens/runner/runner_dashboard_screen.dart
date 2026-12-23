@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -70,20 +72,28 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             : <RunnerRegistration>[];
         setState(() {
           _allRegistrations = regs;
-          _registration = matched.isNotEmpty ? matched.first : status.registration;
+          _registration = matched.isNotEmpty
+              ? matched.first
+              : status.registration;
           _raceNotChosen = status.raceNotChosen;
           _categories = cats;
           _myAppeals = appeals;
           if (_selectedDraftDistance == null && cats.isNotEmpty) {
-            final openCat = cats.where((c) => !c.isClosed && !c.isNotYetOpen && !c.isSoldOut).toList();
-            if (openCat.isNotEmpty) _selectedDraftDistance = openCat.first.distance;
+            final openCat = cats
+                .where((c) => !c.isClosed && !c.isNotYetOpen && !c.isSoldOut)
+                .toList();
+            if (openCat.isNotEmpty) {
+              _selectedDraftDistance = openCat.first.distance;
+            }
           }
         });
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (_) {
-      if (mounted) setState(() => _errorMessage = 'Failed to load registration details.');
+      if (mounted) {
+        setState(() => _errorMessage = 'Failed to load registration details.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -109,33 +119,36 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
           : _raceNotChosen
-              ? RefreshIndicator(
-                  color: AppTheme.crimsonPrimary,
-                  onRefresh: _fetchRunnerProfile,
-                  child: _buildChooseRaceView(),
-                )
-              : _registration == null
-                  ? _buildNotRegisteredView()
-                  : RefreshIndicator(
-                      color: AppTheme.crimsonPrimary,
-                      onRefresh: _fetchRunnerProfile,
-                      child: _buildOverviewHub(_registration!),
-                    ),
+          ? RefreshIndicator(
+              color: AppTheme.crimsonPrimary,
+              onRefresh: _fetchRunnerProfile,
+              child: _buildChooseRaceView(),
+            )
+          : _registration == null
+          ? _buildNotRegisteredView()
+          : RefreshIndicator(
+              color: AppTheme.crimsonPrimary,
+              onRefresh: _fetchRunnerProfile,
+              child: _buildOverviewHub(_registration!),
+            ),
     );
   }
 
   void _openSupport() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SupportTicketsScreen(userRole: ApiRole.RUNNER)),
+      MaterialPageRoute(
+        builder: (_) => const SupportTicketsScreen(userRole: ApiRole.RUNNER),
+      ),
     );
   }
 
   Future<void> _openAndRefresh(Widget screen) async {
-    final result = await Navigator.of(context).push<dynamic>(
-      MaterialPageRoute(builder: (_) => screen),
-    );
+    final result = await Navigator.of(context)
+        .push<dynamic>(MaterialPageRoute(builder: (_) => screen));
     if (result is RunnerRegistration && mounted) {
       setState(() => _registration = result);
     } else {
@@ -152,20 +165,35 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(color: AppTheme.crimsonSoft, shape: BoxShape.circle),
-              child: const Icon(Icons.directions_run_rounded, size: 56, color: AppTheme.crimsonPrimary),
+              decoration: const BoxDecoration(
+                color: AppTheme.crimsonSoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.directions_run_rounded,
+                size: 56,
+                color: AppTheme.crimsonPrimary,
+              ),
             ),
             const SizedBox(height: 24),
             Text(
               _errorMessage ?? 'No Runner Registration Found',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
               'You have not registered for any race category yet. Register now to secure your bib and race kit!',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppTheme.slateMuted, height: 1.4),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.slateMuted,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 28),
             CustomButton(
@@ -173,7 +201,9 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               width: double.infinity,
               onPressed: () {
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const RunnerRegistrationWizard()),
+                  MaterialPageRoute(
+                    builder: (_) => const RunnerRegistrationWizard(),
+                  ),
                 );
               },
             ),
@@ -196,7 +226,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.directions_run_rounded, color: AppTheme.stupaGoldDark, size: 24),
+                Icon(
+                  Icons.directions_run_rounded,
+                  color: AppTheme.stupaGoldDark,
+                  size: 24,
+                ),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -204,12 +238,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                     children: [
                       Text(
                         'Profile Saved — Pick Your Race Category',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                       SizedBox(height: 4),
                       Text(
                         'Select an open race category below to confirm your entry and proceed to payment, or submit a late-entry appeal for a closed race.',
-                        style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.charcoalBody,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),
@@ -224,10 +266,15 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               child: StatusCard(
-                onTap: closed ? null : () => setState(() => _selectedDraftDistance = cat.distance),
+                onTap: closed
+                    ? null
+                    : () =>
+                          setState(() => _selectedDraftDistance = cat.distance),
                 backgroundColor: selected ? AppTheme.crimsonSoft : Colors.white,
                 border: Border.all(
-                  color: selected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                  color: selected
+                      ? AppTheme.crimsonPrimary
+                      : AppTheme.borderLight,
                   width: selected ? 1.8 : 1,
                 ),
                 child: Column(
@@ -240,7 +287,8 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                             value: cat.distance,
                             groupValue: _selectedDraftDistance,
                             activeColor: AppTheme.crimsonPrimary,
-                            onChanged: (v) => setState(() => _selectedDraftDistance = v),
+                            onChanged: (v) =>
+                                setState(() => _selectedDraftDistance = v),
                           ),
                         Expanded(
                           child: Column(
@@ -248,16 +296,31 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                             children: [
                               Text(
                                 '${cat.distance} · ${cat.title}',
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.obsidianHeadings,
+                                ),
                               ),
-                              if (cat.terrain != null && cat.terrain!.isNotEmpty)
-                                Text(cat.terrain!, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                              if (cat.terrain != null &&
+                                  cat.terrain!.isNotEmpty)
+                                Text(
+                                  cat.terrain!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.slateMuted,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
                         Text(
                           '₹${cat.fee}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.crimsonPrimary,
+                          ),
                         ),
                       ],
                     ),
@@ -266,7 +329,14 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Registration Closed', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.errorRed)),
+                          const Text(
+                            'Registration Closed',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.errorRed,
+                            ),
+                          ),
                           TextButton(
                             onPressed: () => _openAppealDialog(cat),
                             child: const Text('Appeal for Late Entry →'),
@@ -286,13 +356,19 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                 : 'Confirm $_selectedDraftDistance & Continue',
             width: double.infinity,
             isLoading: _choosingRace,
-            onPressed: (_selectedDraftDistance == null || _choosingRace) ? null : _chooseSelectedRace,
+            onPressed: (_selectedDraftDistance == null || _choosingRace)
+                ? null
+                : _chooseSelectedRace,
           ),
           if (_myAppeals.isNotEmpty) ...[
             const SizedBox(height: 24),
             const Text(
               'My Late-Entry Appeals',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
             const SizedBox(height: 10),
             ..._myAppeals.map((a) {
@@ -311,25 +387,37 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: Text('$dist $title'.trim(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                            child: Text(
+                              '$dist $title'.trim(),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                           _badge(
                             status,
                             status == 'APPROVED'
                                 ? AppTheme.successGreen.withValues(alpha: 0.12)
                                 : status == 'REJECTED'
-                                    ? AppTheme.crimsonSoft
-                                    : AppTheme.stupaGoldLight,
+                                ? AppTheme.crimsonSoft
+                                : AppTheme.stupaGoldLight,
                             status == 'APPROVED'
                                 ? AppTheme.successGreen
                                 : status == 'REJECTED'
-                                    ? AppTheme.crimsonPrimary
-                                    : AppTheme.stupaGoldDark,
+                                ? AppTheme.crimsonPrimary
+                                : AppTheme.stupaGoldDark,
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(reason, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                      Text(
+                        reason,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -350,20 +438,28 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
       if (!mounted) return;
       if (reg.paymentStatus != 'CONFIRMED') {
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
+          MaterialPageRoute(
+            builder: (_) => RunnerPaymentScreen(registration: reg),
+          ),
         );
       }
       _fetchRunnerProfile();
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppTheme.errorRed,
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not select race category.'), backgroundColor: AppTheme.errorRed),
+          const SnackBar(
+            content: Text('Could not select race category.'),
+            backgroundColor: AppTheme.errorRed,
+          ),
         );
       }
     } finally {
@@ -389,23 +485,35 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Reason for late entry',
-                hintText: 'Explain briefly why you missed the deadline (min 5 chars)',
+                hintText:
+                    'Explain briefly why you missed the deadline (min 5 chars)',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => (v ?? '').trim().length < 5 ? 'Enter at least 5 characters' : null,
+              validator: (v) => (v ?? '').trim().length < 5
+                  ? 'Enter at least 5 characters'
+                  : null,
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.crimsonPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: submitting
                   ? null
                   : () async {
                       if (!formKey.currentState!.validate()) return;
                       setDlgState(() => submitting = true);
                       try {
-                        await ApiClient().submitMyAppeal(categoryId: cat.id!, reason: reasonCtrl.text);
+                        await ApiClient().submitMyAppeal(
+                          categoryId: cat.id!,
+                          reason: reasonCtrl.text,
+                        );
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
@@ -420,7 +528,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                         setDlgState(() => submitting = false);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                            SnackBar(
+                              content: Text(e.message),
+                              backgroundColor: AppTheme.errorRed,
+                            ),
                           );
                         }
                       }
@@ -440,13 +551,17 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     final regs = _allRegistrations.isNotEmpty ? _allRegistrations : [reg];
     final paidCount = regs.where((r) => r.paymentStatus == 'CONFIRMED').length;
     final pendingCount = regs.length - paidCount;
-    final daysToRace = DateTime.utc(2027, 11, 20, 23, 30)
-        .difference(DateTime.now().toUtc())
-        .inDays
-        .clamp(0, 9999);
+    final daysToRace = DateTime.utc(
+      2027,
+      11,
+      20,
+      23,
+      30,
+    ).difference(DateTime.now().toUtc()).inDays.clamp(0, 9999);
     final hasBib = reg.bibNumber != null && reg.bibNumber!.isNotEmpty;
     final hasKit = reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
-    final doneSteps = 1 + (isPaid ? 1 : 0) + (hasBib ? 1 : 0) + (hasKit ? 1 : 0);
+    final doneSteps =
+        1 + (isPaid ? 1 : 0) + (hasBib ? 1 : 0) + (hasKit ? 1 : 0);
     final readinessPct = ((doneSteps / 4) * 100).round();
 
     return SingleChildScrollView(
@@ -460,7 +575,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _badge(reg.raceTitle, AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
+              _badge(
+                reg.raceTitle,
+                AppTheme.crimsonSoft,
+                AppTheme.crimsonPrimary,
+              ),
               _badge(
                 isPaid ? 'Confirmed' : 'Pending',
                 isPaid ? const Color(0xFFDCFCE7) : AppTheme.stupaGoldLight,
@@ -471,7 +590,12 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           const SizedBox(height: 8),
           Text(
             'Hi, ${reg.firstName.isNotEmpty ? reg.firstName : 'Runner'}',
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings, height: 1.1),
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+              color: AppTheme.obsidianHeadings,
+              height: 1.1,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -493,11 +617,17 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       showCheckmark: false,
                       selectedColor: AppTheme.obsidianHeadings,
                       backgroundColor: Colors.white,
-                      side: BorderSide(color: active ? AppTheme.obsidianHeadings : AppTheme.borderLight),
+                      side: BorderSide(
+                        color: active
+                            ? AppTheme.obsidianHeadings
+                            : AppTheme.borderLight,
+                      ),
                       labelStyle: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: active ? Colors.white : AppTheme.obsidianHeadings,
+                        color: active
+                            ? Colors.white
+                            : AppTheme.obsidianHeadings,
                       ),
                       onSelected: (_) => setState(() => _registration = r),
                     ),
@@ -532,19 +662,33 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                               children: [
                                 const Text(
                                   'NEXT STEP',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary, letterSpacing: 0.7),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.crimsonPrimary,
+                                    letterSpacing: 0.7,
+                                  ),
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  isPaid ? 'You are all set' : 'Complete your payment',
-                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                                  isPaid
+                                      ? 'You are all set'
+                                      : 'Complete your payment',
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppTheme.obsidianHeadings,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   isPaid
                                       ? 'Gun time ${ops.formattedStartTime}, Sunday, 21 Nov 2027.'
                                       : 'Pay ₹${reg.netAmount} to confirm your ${reg.distance} entry.',
-                                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.slateMuted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -553,21 +697,35 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                           ElevatedButton(
                             onPressed: () {
                               if (isPaid) {
-                                _openAndRefresh(RunnerTrainingScreen(registration: reg));
+                                _openAndRefresh(
+                                  RunnerTrainingScreen(registration: reg),
+                                );
                               } else {
-                                _openAndRefresh(RunnerPaymentScreen(registration: reg));
+                                _openAndRefresh(
+                                  RunnerPaymentScreen(registration: reg),
+                                );
                               }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.crimsonPrimary,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                             child: Text(
-                              isPaid ? 'Training plan' : 'Pay ₹${reg.netAmount}',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                              isPaid
+                                  ? 'Training plan'
+                                  : 'Pay ₹${reg.netAmount}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -589,10 +747,30 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             crossAxisSpacing: 10,
             childAspectRatio: 1.65,
             children: [
-              _overviewKpi('RACES BOOKED', '${regs.length}', '$paidCount paid', Icons.flag_outlined),
-              _overviewKpi('DAYS TO RACE', '$daysToRace', 'Sun, 21 Nov', Icons.calendar_today_outlined),
-              _overviewKpi('BIB NUMBER', hasBib ? reg.bibNumber! : 'Pending', hasBib ? 'Allotted' : 'Collect at expo', Icons.badge_outlined),
-              _overviewKpi('PAYMENT STATUS', isPaid ? 'Paid' : 'Pending', reg.distance, Icons.verified_user_outlined),
+              _overviewKpi(
+                'RACES BOOKED',
+                '${regs.length}',
+                '$paidCount paid',
+                Icons.flag_outlined,
+              ),
+              _overviewKpi(
+                'DAYS TO RACE',
+                '$daysToRace',
+                'Sun, 21 Nov',
+                Icons.calendar_today_outlined,
+              ),
+              _overviewKpi(
+                'BIB NUMBER',
+                hasBib ? reg.bibNumber! : 'Pending',
+                hasBib ? 'Allotted' : 'Collect at expo',
+                Icons.badge_outlined,
+              ),
+              _overviewKpi(
+                'PAYMENT STATUS',
+                isPaid ? 'Paid' : 'Pending',
+                reg.distance,
+                Icons.verified_user_outlined,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -604,7 +782,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               children: [
                 const Text(
                   'Race Preparation Journey',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 GridView.count(
@@ -615,10 +797,34 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   crossAxisSpacing: 8,
                   childAspectRatio: 2.35,
                   children: [
-                    _journeyStep(1, 'Registered', '${reg.distance} created', true, false),
-                    _journeyStep(2, 'Payment', isPaid ? 'Fee confirmed' : 'Payment due', isPaid, !isPaid),
-                    _journeyStep(3, 'Bib', hasBib ? '#${reg.bibNumber}' : 'Waiting allotment', hasBib, isPaid && !hasBib),
-                    _journeyStep(4, 'Race Day', 'Gun ${ops.formattedStartTime}', hasKit, false),
+                    _journeyStep(
+                      1,
+                      'Registered',
+                      '${reg.distance} created',
+                      true,
+                      false,
+                    ),
+                    _journeyStep(
+                      2,
+                      'Payment',
+                      isPaid ? 'Fee confirmed' : 'Payment due',
+                      isPaid,
+                      !isPaid,
+                    ),
+                    _journeyStep(
+                      3,
+                      'Bib',
+                      hasBib ? '#${reg.bibNumber}' : 'Waiting allotment',
+                      hasBib,
+                      isPaid && !hasBib,
+                    ),
+                    _journeyStep(
+                      4,
+                      'Race Day',
+                      'Gun ${ops.formattedStartTime}',
+                      hasKit,
+                      false,
+                    ),
                   ],
                 ),
               ],
@@ -636,12 +842,29 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   children: [
                     const Text(
                       'RACE READINESS',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.7),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.slateMuted,
+                        letterSpacing: 0.7,
+                      ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: AppTheme.inputFill, borderRadius: BorderRadius.circular(10)),
-                      child: Text('$readinessPct%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.inputFill,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$readinessPct%',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -650,8 +873,21 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text('$doneSteps', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-                    const Text(' / 4', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.slateMuted)),
+                    Text(
+                      '$doneSteps',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const Text(
+                      ' / 4',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -661,13 +897,18 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                     value: doneSteps / 4,
                     minHeight: 7,
                     backgroundColor: AppTheme.inputFill,
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.crimsonPrimary),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppTheme.crimsonPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '${ops.planWeeks}-week training plan ready for your ${reg.distance}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
                 ),
               ],
             ),
@@ -681,7 +922,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               children: [
                 const Text(
                   'Registrations Overview',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -691,14 +936,29 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                       height: 96,
                       child: CustomPaint(
                         painter: _DonutChartPainter(
-                          paidFraction: regs.isEmpty ? 0 : paidCount / regs.length,
+                          paidFraction: regs.isEmpty
+                              ? 0
+                              : paidCount / regs.length,
                         ),
                         child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('${regs.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                              const Text('RACES', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppTheme.slateMuted)),
+                              Text(
+                                '${regs.length}',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const Text(
+                                'RACES',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.slateMuted,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -712,14 +972,18 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                             AppTheme.successGreen,
                             'Paid & confirmed',
                             paidCount,
-                            regs.isEmpty ? 0 : ((paidCount / regs.length) * 100).round(),
+                            regs.isEmpty
+                                ? 0
+                                : ((paidCount / regs.length) * 100).round(),
                           ),
                           const SizedBox(height: 10),
                           _legendRow(
                             AppTheme.stupaGoldDark,
                             'Payment pending',
                             pendingCount,
-                            regs.isEmpty ? 0 : ((pendingCount / regs.length) * 100).round(),
+                            regs.isEmpty
+                                ? 0
+                                : ((pendingCount / regs.length) * 100).round(),
                           ),
                         ],
                       ),
@@ -743,18 +1007,38 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               children: [
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   color: ops.bibColor,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(reg.distance, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: ops.bibInk)),
-                      Text('Bib', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: ops.bibInk)),
+                      Text(
+                        reg.distance,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: ops.bibInk,
+                        ),
+                      ),
+                      Text(
+                        'Bib',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: ops.bibInk,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 16,
+                  ),
                   child: Column(
                     children: [
                       Text(
@@ -762,27 +1046,43 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                         style: TextStyle(
                           fontSize: hasBib ? 28 : 16,
                           fontWeight: FontWeight.w900,
-                          color: hasBib ? AppTheme.obsidianHeadings : AppTheme.slateMuted,
+                          color: hasBib
+                              ? AppTheme.obsidianHeadings
+                              : AppTheme.slateMuted,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         reg.bibName.toUpperCase(),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 const Divider(height: 1),
                 InkWell(
-                  onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
+                  onTap: () =>
+                      _openAndRefresh(DigitalBibScreen(registration: reg)),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Open bib pass', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                        Icon(Icons.chevron_right_rounded, color: AppTheme.slateMuted),
+                        Text(
+                          'Open bib pass',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppTheme.slateMuted,
+                        ),
                       ],
                     ),
                   ),
@@ -797,7 +1097,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Quick actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const Text(
+                  'Quick actions',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 10),
                 GridView.count(
                   crossAxisCount: 2,
@@ -810,24 +1113,33 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                     _quickActionCard(
                       'My Races & Pay',
                       'Book another race',
-                      () => _openAndRefresh(RunnerChooseRaceScreen(
-                        alreadyRegisteredDistances: regs.map((r) => r.distance).toSet(),
-                      )),
+                      () => _openAndRefresh(
+                        RunnerChooseRaceScreen(
+                          alreadyRegisteredDistances: regs
+                              .map((r) => r.distance)
+                              .toSet(),
+                        ),
+                      ),
                     ),
                     _quickActionCard(
                       'Digital Bib Pass',
                       'QR pass for expo',
-                      () => _openAndRefresh(DigitalBibScreen(registration: reg)),
+                      () =>
+                          _openAndRefresh(DigitalBibScreen(registration: reg)),
                     ),
                     _quickActionCard(
                       'Training Plan',
                       '${ops.planWeeks}-week schedule',
-                      () => _openAndRefresh(RunnerTrainingScreen(registration: reg)),
+                      () => _openAndRefresh(
+                        RunnerTrainingScreen(registration: reg),
+                      ),
                     ),
                     _quickActionCard(
                       'Medical Profile',
                       'Emergency details',
-                      () => _openAndRefresh(RunnerMedicalScreen(registration: reg)),
+                      () => _openAndRefresh(
+                        RunnerMedicalScreen(registration: reg),
+                      ),
                     ),
                   ],
                 ),
@@ -841,7 +1153,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('My Registered Races', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const Text(
+                  'My Registered Races',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 8),
                 ...regs.map((r) {
                   final paid = r.paymentStatus == 'CONFIRMED';
@@ -855,14 +1170,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       decoration: const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: AppTheme.borderLight)),
+                        border: Border(
+                          bottom: BorderSide(color: AppTheme.borderLight),
+                        ),
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: Text(
                               '${r.distance} (${r.registrationNumber})',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.obsidianHeadings,
+                              ),
                             ),
                           ),
                           Text(
@@ -870,7 +1191,9 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: paid ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+                              color: paid
+                                  ? AppTheme.successGreen
+                                  : AppTheme.stupaGoldDark,
                             ),
                           ),
                         ],
@@ -926,13 +1249,21 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppTheme.slateMuted, letterSpacing: 0.5),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.slateMuted,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
               Container(
                 width: 24,
                 height: 24,
-                decoration: BoxDecoration(color: AppTheme.inputFill, borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(
+                  color: AppTheme.inputFill,
+                  borderRadius: BorderRadius.circular(6),
+                ),
                 child: Icon(icon, size: 13, color: AppTheme.slateMuted),
               ),
             ],
@@ -940,8 +1271,25 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: AppTheme.slateMuted)),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.obsidianHeadings,
+                ),
+              ),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: AppTheme.slateMuted,
+                ),
+              ),
             ],
           ),
         ],
@@ -949,22 +1297,28 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     );
   }
 
-  Widget _journeyStep(int step, String title, String sub, bool done, bool active) {
+  Widget _journeyStep(
+    int step,
+    String title,
+    String sub,
+    bool done,
+    bool active,
+  ) {
     final bg = done
         ? const Color(0xFFF0FDF4)
         : active
-            ? AppTheme.crimsonSoft
-            : AppTheme.baseCanvas;
+        ? AppTheme.crimsonSoft
+        : AppTheme.baseCanvas;
     final border = done
         ? const Color(0xFFBBF7D0)
         : active
-            ? AppTheme.crimsonBorder
-            : AppTheme.borderLight;
+        ? AppTheme.crimsonBorder
+        : AppTheme.borderLight;
     final dotColor = done
         ? AppTheme.successGreen
         : active
-            ? AppTheme.crimsonPrimary
-            : AppTheme.coolGrey;
+        ? AppTheme.crimsonPrimary
+        : AppTheme.coolGrey;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -982,7 +1336,14 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             alignment: Alignment.center,
             child: done
                 ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
-                : Text('$step', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                : Text(
+                    '$step',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -990,8 +1351,24 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppTheme.slateMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1003,11 +1380,26 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   Widget _legendRow(Color color, String label, int count, int pct) {
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 8),
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-        Text('$count ', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-        Text('($pct%)', style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted)),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+        ),
+        Text(
+          '$count ',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+        ),
+        Text(
+          '($pct%)',
+          style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+        ),
       ],
     );
   }
@@ -1030,227 +1422,43 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_rounded, size: 15, color: AppTheme.slateMuted),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              size: 15,
+              color: AppTheme.slateMuted,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPaymentPendingBanner(RunnerRegistration reg) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.crimsonSoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.crimsonBorder, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.payment_rounded, color: AppTheme.crimsonPrimary, size: 22),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Payment Pending — Action Required',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Complete your payment of ₹${reg.netAmount} (GST inclusive) to confirm your race entry and unlock your Expo QR Pass.',
-            style: const TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          CustomButton(
-            text: 'Pay ₹${reg.netAmount} Now',
-            icon: Icons.lock_open_rounded,
-            width: double.infinity,
-            onPressed: () async {
-              final paid = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
-              );
-              if (paid == true) _fetchRunnerProfile();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeroProfileCard(RunnerRegistration reg, RunnerCategoryOps ops, bool isPaid) {
-    final initials = '${reg.firstName.isNotEmpty ? reg.firstName[0] : ''}${reg.lastName.isNotEmpty ? reg.lastName[0] : ''}'.toUpperCase();
-    final ageGroup = ops.ageGroupFor(reg).split(' ').first;
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1A1216), Color(0xFF31141B), Color(0xFF451622)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.crimsonPrimary.withValues(alpha: 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -14,
-            top: -12,
-            child: Icon(
-              Icons.directions_run_rounded,
-              size: 120,
-              color: Colors.white.withValues(alpha: 0.06),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: ops.bibColor,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initials.isEmpty ? 'RM' : initials,
-                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: ops.bibInk),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            reg.fullName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white),
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  reg.raceTitle,
-                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFDE68A),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  isPaid ? 'Confirmed' : 'Pending',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: isPaid ? AppTheme.successGreen : const Color(0xFF78350F),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      reg.registrationNumber,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A)),
-                    ),
-                    Text(
-                      '· ${reg.city}, ${reg.state}',
-                      style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: _heroStatTile('BIB', reg.bibNumber ?? 'TBA')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _heroStatTile('START', ops.formattedStartTime)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _heroStatTile('CUT-OFF', ops.formattedCutoff)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _heroStatTile('GROUP', ageGroup)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _heroStatTile(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.white),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFFFDE68A), letterSpacing: 0.5),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRunnerHubSections(RunnerRegistration reg, RunnerCategoryOps ops, CertificateInfo cert) {
+  Widget _buildRunnerHubSections(
+    RunnerRegistration reg,
+    RunnerCategoryOps ops,
+    CertificateInfo cert,
+  ) {
     final medicalVerified = reg.medicalUpdatedAt != null;
 
     final cards = [
@@ -1259,8 +1467,12 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         description: 'QR pass & expo pickup',
         cta: 'Open',
         badge: reg.bibNumber != null ? '#${reg.bibNumber}' : 'Pending',
-        badgeBg: reg.bibNumber != null ? AppTheme.crimsonSoft : AppTheme.inputFill,
-        badgeFg: reg.bibNumber != null ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+        badgeBg: reg.bibNumber != null
+            ? AppTheme.crimsonSoft
+            : AppTheme.inputFill,
+        badgeFg: reg.bibNumber != null
+            ? AppTheme.crimsonPrimary
+            : AppTheme.slateMuted,
         icon: Icons.badge_outlined,
         iconBg: AppTheme.crimsonSoft,
         iconFg: AppTheme.crimsonPrimary,
@@ -1283,8 +1495,12 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         description: 'Blood & emergency',
         cta: 'Edit',
         badge: medicalVerified ? 'OK' : 'Review',
-        badgeBg: medicalVerified ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.stupaGoldLight,
-        badgeFg: medicalVerified ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+        badgeBg: medicalVerified
+            ? AppTheme.successGreen.withValues(alpha: 0.12)
+            : AppTheme.stupaGoldLight,
+        badgeFg: medicalVerified
+            ? AppTheme.successGreen
+            : AppTheme.stupaGoldDark,
         icon: Icons.shield_outlined,
         iconBg: AppTheme.crimsonSoft,
         iconFg: AppTheme.crimsonPrimary,
@@ -1307,8 +1523,12 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         description: 'GST receipt & cert',
         cta: 'View',
         badge: cert.available ? 'Ready' : 'Invoice',
-        badgeBg: cert.available ? AppTheme.successGreen.withValues(alpha: 0.12) : const Color(0xFFF5F3FF),
-        badgeFg: cert.available ? AppTheme.successGreen : const Color(0xFF7C3AED),
+        badgeBg: cert.available
+            ? AppTheme.successGreen.withValues(alpha: 0.12)
+            : const Color(0xFFF5F3FF),
+        badgeFg: cert.available
+            ? AppTheme.successGreen
+            : const Color(0xFF7C3AED),
         icon: Icons.receipt_long_outlined,
         iconBg: const Color(0xFFF5F3FF),
         iconFg: const Color(0xFF7C3AED),
@@ -1336,7 +1556,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           children: [
             const Text(
               'Runner Hub',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1347,7 +1571,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               ),
               child: const Text(
                 '6 Modules',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.slateMuted,
+                ),
               ),
             ),
           ],
@@ -1389,12 +1617,18 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: BoxDecoration(color: data.iconBg, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(
+                      color: data.iconBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: Icon(data.icon, color: data.iconFg, size: 19),
                   ),
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: data.badgeBg,
                         borderRadius: BorderRadius.circular(10),
@@ -1403,7 +1637,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                         data.badge,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: data.badgeFg),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: data.badgeFg,
+                        ),
                       ),
                     ),
                   ),
@@ -1416,231 +1654,27 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                     data.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     data.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.slateMuted,
+                    ),
                   ),
                 ],
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildTodoListCard(
-    RunnerRegistration reg,
-    RunnerCategoryOps ops,
-    bool isPaid,
-    CertificateInfo cert,
-  ) {
-    final raceOver = ops.isRaceOver;
-    final medicalDone = reg.medicalUpdatedAt != null || raceOver;
-    final bibDone = reg.bibNumber != null;
-    final kitDone = reg.kitCollectedAt != null || raceOver;
-    final raceDone = reg.result != null;
-
-    final items = [
-      _TodoItemData(
-        title: isPaid ? 'Race entry confirmed' : 'Complete your payment',
-        detail: isPaid
-            ? 'Registration ${reg.registrationNumber} for the ${reg.distance} ${reg.raceTitle}.'
-            : 'Your registration is saved but not confirmed until payment is complete.',
-        state: isPaid ? _TodoState.done : _TodoState.todo,
-        actionLabel: isPaid ? null : 'Pay now',
-        onTap: isPaid
-            ? null
-            : () async {
-                final paid = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
-                );
-                if (paid == true) _fetchRunnerProfile();
-              },
-      ),
-      _TodoItemData(
-        title: 'Check your medical and emergency details',
-        detail: reg.medicalUpdatedAt != null
-            ? 'Confirmed. You can update them anytime before race morning.'
-            : 'The medical team relies on your blood group, emergency contact and conditions. Check they are correct and save them once.',
-        state: medicalDone ? _TodoState.done : _TodoState.todo,
-        actionLabel: 'Review details',
-        onTap: () => _openAndRefresh(RunnerMedicalScreen(registration: reg)),
-      ),
-      _TodoItemData(
-        title: 'Bib number',
-        detail: bibDone
-            ? 'Bib #${reg.bibNumber}.'
-            : 'The organizers allot bib numbers before the expo. Nothing to do yet.',
-        state: bibDone ? _TodoState.done : _TodoState.waiting,
-        actionLabel: 'View bib pass',
-        onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
-      ),
-      _TodoItemData(
-        title: 'Collect your race kit at the expo',
-        detail: reg.kitCollectedAt != null
-            ? 'Collected at the expo.'
-            : '${RunnerEventInfo.expoVenue}, Fri, 19 Nov and Sat, 20 Nov. No pickup on race morning.',
-        state: kitDone ? _TodoState.done : _TodoState.later,
-        actionLabel: 'Pickup details',
-        onTap: () => _openAndRefresh(DigitalBibScreen(registration: reg)),
-      ),
-      _TodoItemData(
-        title: 'Race day',
-        detail: reg.result != null
-            ? 'Official result published: ${reg.result!.status == "FINISHED" ? reg.result!.formatSeconds(reg.result!.netTimeSeconds) : reg.result!.status}.'
-            : 'Gun time ${ops.formattedStartTime}, ${RunnerEventInfo.raceDateDisplay} at ${RunnerEventInfo.startFinishVenue}.',
-        state: raceDone ? _TodoState.done : (raceOver ? _TodoState.waiting : _TodoState.later),
-        actionLabel: 'See splits',
-        onTap: () => _openAndRefresh(RunnerSplitsScreen(registration: reg)),
-      ),
-      _TodoItemData(
-        title: ops.isTimed ? 'Finisher certificate' : 'Participation certificate',
-        detail: cert.available ? 'Ready to view.' : cert.lockedReason,
-        state: cert.available ? _TodoState.todo : _TodoState.later,
-        actionLabel: cert.available ? 'View certificate' : null,
-        onTap: cert.available ? () => _openAndRefresh(RunnerInvoiceScreen(registration: reg)) : null,
-      ),
-    ];
-
-    final doneCount = items.where((i) => i.state == _TodoState.done).length;
-    final todoCount = items.where((i) => i.state == _TodoState.todo).length;
-
-    return StatusCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Your to-do list',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-              ),
-              if (todoCount > 0)
-                _badge('$todoCount pending', AppTheme.stupaGoldLight, AppTheme.stupaGoldDark),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$doneCount of ${items.length} steps complete.${todoCount > 0 ? " $todoCount needs your attention." : ""}',
-            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-          ),
-          const SizedBox(height: 14),
-          ...items.map(_buildTodoRow),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTodoRow(_TodoItemData item) {
-    final isTodo = item.state == _TodoState.todo;
-    final isDone = item.state == _TodoState.done;
-    final isWaiting = item.state == _TodoState.waiting;
-
-    final bgColor = isTodo ? AppTheme.stupaGoldLight : Colors.white;
-    final borderColor = isTodo ? AppTheme.warningOrange.withValues(alpha: 0.45) : AppTheme.borderLight;
-    final icon = isDone
-        ? Icons.check_circle_outline_rounded
-        : isTodo
-            ? Icons.warning_amber_rounded
-            : isWaiting
-                ? Icons.hourglass_empty_rounded
-                : Icons.radio_button_unchecked_rounded;
-    final iconColor = isDone
-        ? AppTheme.successGreen
-        : isTodo
-            ? AppTheme.stupaGoldDark
-            : isWaiting
-                ? const Color(0xFF1D4ED8)
-                : AppTheme.coolGrey;
-    final chipLabel = isDone
-        ? 'Done'
-        : isTodo
-            ? 'Action needed'
-            : isWaiting
-                ? 'With organizers'
-                : 'Coming up';
-    final chipBg = isDone
-        ? AppTheme.successGreen.withValues(alpha: 0.12)
-        : isTodo
-            ? AppTheme.warningOrange.withValues(alpha: 0.18)
-            : isWaiting
-                ? const Color(0xFFEFF6FF)
-                : AppTheme.inputFill;
-    final chipFg = isDone
-        ? AppTheme.successGreen
-        : isTodo
-            ? AppTheme.stupaGoldDark
-            : isWaiting
-                ? const Color(0xFF1D4ED8)
-                : AppTheme.slateMuted;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: 18, color: iconColor),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  item.title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _badge(chipLabel, chipBg, chipFg),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(left: 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.detail,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
-                ),
-                if (item.actionLabel != null && item.onTap != null) ...[
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: item.onTap,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item.actionLabel!,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_rounded, size: 13, color: AppTheme.crimsonPrimary),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1665,12 +1699,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               children: [
                 Text(
                   'Provisional race-day schedule',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A)),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E3A8A),
+                  ),
                 ),
                 SizedBox(height: 4),
                 Text(
                   'Start times and expo hours are provisional until the official race handbook is published. We will notify you of any change.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.4),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF1E40AF),
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -1697,10 +1739,18 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          leading: const Icon(Icons.assignment_outlined, color: AppTheme.slateMuted, size: 20),
+          leading: const Icon(
+            Icons.assignment_outlined,
+            color: AppTheme.slateMuted,
+            size: 20,
+          ),
           title: const Text(
             'View Original Registration Submission Record',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.obsidianHeadings,
+            ),
           ),
           children: [
             const Divider(height: 16),
@@ -1719,7 +1769,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             _recordRow('Country', reg.country ?? 'India'),
             _recordRow('Running club', reg.runningClub ?? 'Independent'),
             _recordRow('Add-ons selected', addonsText),
-            _recordRow('Waiver agreed', reg.waiverAgreed ? 'Signed electronically' : 'Not signed'),
+            _recordRow(
+              'Waiver agreed',
+              reg.waiverAgreed ? 'Signed electronically' : 'Not signed',
+            ),
           ],
         ),
       ),
@@ -1733,7 +1786,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         alignment: Alignment.centerLeft,
         child: Text(
           title,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.crimsonPrimary,
+          ),
         ),
       ),
     );
@@ -1747,13 +1804,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         children: [
           SizedBox(
             width: 112,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+            ),
           ),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
           ),
         ],
@@ -1764,7 +1828,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   Widget _badge(String text, Color bg, Color fg, {IconData? icon}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1772,7 +1839,14 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             Icon(icon, size: 12, color: fg),
             const SizedBox(width: 4),
           ],
-          Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
         ],
       ),
     );
@@ -1807,24 +1881,6 @@ class _ModuleCardData {
     required this.iconBg,
     required this.iconFg,
     required this.onTap,
-  });
-}
-
-enum _TodoState { done, todo, waiting, later }
-
-class _TodoItemData {
-  final String title;
-  final String detail;
-  final _TodoState state;
-  final String? actionLabel;
-  final VoidCallback? onTap;
-
-  const _TodoItemData({
-    required this.title,
-    required this.detail,
-    required this.state,
-    this.actionLabel,
-    this.onTap,
   });
 }
 

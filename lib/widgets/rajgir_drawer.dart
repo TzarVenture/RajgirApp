@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
@@ -6,6 +7,7 @@ import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/auth/role_chooser_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/communities/communities_screen.dart';
 import '../screens/media/media_screen.dart';
@@ -70,7 +72,9 @@ class RajgirDrawer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
               decoration: const BoxDecoration(
                 color: AppTheme.warmHeritage,
-                border: Border(bottom: BorderSide(color: AppTheme.stupaGoldBorder)),
+                border: Border(
+                  bottom: BorderSide(color: AppTheme.stupaGoldBorder),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +118,10 @@ class RajgirDrawer extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: AppTheme.slateMuted),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppTheme.slateMuted,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
@@ -135,7 +142,11 @@ class RajgirDrawer extends StatelessWidget {
                           const CircleAvatar(
                             radius: 18,
                             backgroundColor: AppTheme.crimsonSoft,
-                            child: Icon(Icons.person_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: AppTheme.crimsonPrimary,
+                              size: 20,
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -146,7 +157,10 @@ class RajgirDrawer extends StatelessWidget {
                                   currentUser!.fullName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 MetricBadge(
@@ -167,16 +181,28 @@ class RajgirDrawer extends StatelessWidget {
                             onPressed: () {
                               Navigator.of(context).pop();
                               Navigator.of(context)
-                                  .push(MaterialPageRoute(builder: (_) => const LoginScreen()))
+                                  .push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                  )
                                   .then((_) => onUserChanged?.call());
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.crimsonPrimary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 11),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                            child: const Text('Sign In', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            child: const Text(
+                              'Sign In',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -185,15 +211,27 @@ class RajgirDrawer extends StatelessWidget {
                             onPressed: () {
                               Navigator.of(context).pop();
                               Navigator.of(context)
-                                  .push(MaterialPageRoute(builder: (_) => const SignupScreen()))
+                                  .push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const SignupScreen(),
+                                    ),
+                                  )
                                   .then((_) => onUserChanged?.call());
                             },
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 11),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                            child: const Text('Sign Up', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                            child: const Text(
+                              'Sign Up',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -205,7 +243,10 @@ class RajgirDrawer extends StatelessWidget {
             // Navigation Items (role-aware portal menu when registered, public menu otherwise)
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 children: [
                   if (currentUser?.role != null) ...[
                     ..._buildRoleMenu(context, currentUser!.role!),
@@ -241,7 +282,11 @@ class RajgirDrawer extends StatelessWidget {
                       label: 'Photos, Videos & Press',
                       onTap: () {
                         Navigator.of(context).pop();
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MediaScreen()));
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MediaScreen(),
+                          ),
+                        );
                       },
                     ),
                     _drawerItem(
@@ -251,19 +296,40 @@ class RajgirDrawer extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const TourismMarketplaceScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const TourismMarketplaceScreen(),
+                          ),
                         );
                       },
                     ),
                     const Divider(height: 24),
                     _sectionHeader('PARTICIPATE'),
+                    if (currentUser?.role == null)
+                      _drawerItem(
+                        icon: Icons.how_to_reg_rounded,
+                        iconColor: AppTheme.crimsonPrimary,
+                        label: 'Register Here — Choose Your Role',
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.of(context)
+                              .push(
+                                MaterialPageRoute(
+                                  builder: (_) => const RoleChooserScreen(),
+                                ),
+                              )
+                              .then((_) => onUserChanged?.call());
+                        },
+                      ),
                     _drawerItem(
                       icon: Icons.directions_run_rounded,
                       iconColor: AppTheme.crimsonPrimary,
                       label: 'Runner Registration & Bib',
                       onTap: () {
                         Navigator.of(context).pop();
-                        RegistrationGuard.openRunnerRegistration(context, knownUser: currentUser).then((_) {
+                        RegistrationGuard.openRunnerRegistration(
+                          context,
+                          knownUser: currentUser,
+                        ).then((_) {
                           onUserChanged?.call();
                         });
                       },
@@ -274,7 +340,10 @@ class RajgirDrawer extends StatelessWidget {
                       label: 'Volunteer Crew',
                       onTap: () {
                         Navigator.of(context).pop();
-                        RegistrationGuard.openVolunteerRegistration(context, knownUser: currentUser).then((_) {
+                        RegistrationGuard.openVolunteerRegistration(
+                          context,
+                          knownUser: currentUser,
+                        ).then((_) {
                           onUserChanged?.call();
                         });
                       },
@@ -285,7 +354,10 @@ class RajgirDrawer extends StatelessWidget {
                       label: 'Creator & Media Pass',
                       onTap: () {
                         Navigator.of(context).pop();
-                        RegistrationGuard.openInfluencerRegistration(context, knownUser: currentUser).then((_) {
+                        RegistrationGuard.openInfluencerRegistration(
+                          context,
+                          knownUser: currentUser,
+                        ).then((_) {
                           onUserChanged?.call();
                         });
                       },
@@ -296,7 +368,10 @@ class RajgirDrawer extends StatelessWidget {
                       label: 'Teams, Corporate & Partners',
                       onTap: () {
                         Navigator.of(context).pop();
-                        RegistrationGuard.openGroupPartnerRegistration(context, knownUser: currentUser).then((_) {
+                        RegistrationGuard.openGroupPartnerRegistration(
+                          context,
+                          knownUser: currentUser,
+                        ).then((_) {
                           onUserChanged?.call();
                         });
                       },
@@ -311,7 +386,9 @@ class RajgirDrawer extends StatelessWidget {
                     label: 'Club Communities & Chat',
                     onTap: () => _navigateRequiresAuth(context, () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const CommunitiesScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const CommunitiesScreen(),
+                        ),
                       );
                     }),
                   ),
@@ -321,7 +398,10 @@ class RajgirDrawer extends StatelessWidget {
                     label: 'Support & Helpdesk',
                     onTap: () => _navigateRequiresAuth(context, () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: currentUser?.role)),
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              SupportTicketsScreen(userRole: currentUser?.role),
+                        ),
                       );
                     }),
                   ),
@@ -331,7 +411,11 @@ class RajgirDrawer extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const ProfileHubScreen()))
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) => const ProfileHubScreen(),
+                            ),
+                          )
                           .then((_) => onUserChanged?.call());
                     },
                   ),
@@ -352,7 +436,9 @@ class RajgirDrawer extends StatelessWidget {
                         await ApiClient().logout();
                         onUserChanged?.call();
                         nav.pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const LoginScreen(),
+                          ),
                           (route) => false,
                         );
                       },
@@ -430,17 +516,23 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.schedule_rounded,
             label: 'Shift control',
-            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'duty')),
+            onTap: () => pushPage(
+              const VolunteerDashboardScreen(initialSection: 'duty'),
+            ),
           ),
           _drawerItem(
             icon: Icons.badge_outlined,
             label: 'Accreditation badge',
-            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'badge')),
+            onTap: () => pushPage(
+              const VolunteerDashboardScreen(initialSection: 'badge'),
+            ),
           ),
           _drawerItem(
             icon: Icons.fact_check_outlined,
             label: 'Station checklist',
-            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'checklist')),
+            onTap: () => pushPage(
+              const VolunteerDashboardScreen(initialSection: 'checklist'),
+            ),
           ),
           _drawerItem(
             icon: Icons.warning_amber_rounded,
@@ -451,14 +543,18 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.menu_book_outlined,
             label: 'Field manual',
-            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'sops')),
+            onTap: () => pushPage(
+              const VolunteerDashboardScreen(initialSection: 'sops'),
+            ),
           ),
           const Divider(height: 20),
           _sectionHeader('ACCOUNT'),
           _drawerItem(
             icon: Icons.assignment_outlined,
             label: 'My application',
-            onTap: () => pushPage(const VolunteerDashboardScreen(initialSection: 'application')),
+            onTap: () => pushPage(
+              const VolunteerDashboardScreen(initialSection: 'application'),
+            ),
           ),
           _drawerItem(
             icon: Icons.person_outline_rounded,
@@ -468,7 +564,12 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.help_outline_rounded,
             label: 'Support',
-            onTap: () => pushPage(const SupportTicketsScreen(userRole: ApiRole.VOLUNTEER, customTitle: 'Volunteer Support Desk')),
+            onTap: () => pushPage(
+              const SupportTicketsScreen(
+                userRole: ApiRole.VOLUNTEER,
+                customTitle: 'Volunteer Support Desk',
+              ),
+            ),
           ),
           _drawerItem(
             icon: Icons.home_outlined,
@@ -488,12 +589,15 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.badge_outlined,
             label: 'Bib pass',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.bib)),
+            onTap: () =>
+                pushPage(const RunnerModuleLauncher(module: RunnerModule.bib)),
           ),
           _drawerItem(
             icon: Icons.speed_rounded,
             label: 'Results and splits',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.splits)),
+            onTap: () => pushPage(
+              const RunnerModuleLauncher(module: RunnerModule.splits),
+            ),
           ),
           _drawerItem(
             icon: Icons.flag_outlined,
@@ -505,17 +609,23 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.directions_run_rounded,
             label: 'Training plan',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.training)),
+            onTap: () => pushPage(
+              const RunnerModuleLauncher(module: RunnerModule.training),
+            ),
           ),
           _drawerItem(
             icon: Icons.medical_information_outlined,
             label: 'Medical profile',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.medical)),
+            onTap: () => pushPage(
+              const RunnerModuleLauncher(module: RunnerModule.medical),
+            ),
           ),
           _drawerItem(
             icon: Icons.receipt_long_outlined,
             label: 'Invoice and certificate',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.invoice)),
+            onTap: () => pushPage(
+              const RunnerModuleLauncher(module: RunnerModule.invoice),
+            ),
           ),
           _drawerItem(
             icon: Icons.groups_outlined,
@@ -527,12 +637,19 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.person_outline_rounded,
             label: 'Profile and account',
-            onTap: () => pushPage(const RunnerModuleLauncher(module: RunnerModule.profile)),
+            onTap: () => pushPage(
+              const RunnerModuleLauncher(module: RunnerModule.profile),
+            ),
           ),
           _drawerItem(
             icon: Icons.help_outline_rounded,
             label: 'Support',
-            onTap: () => pushPage(const SupportTicketsScreen(userRole: ApiRole.RUNNER, customTitle: 'Runner Support Desk')),
+            onTap: () => pushPage(
+              const SupportTicketsScreen(
+                userRole: ApiRole.RUNNER,
+                customTitle: 'Runner Support Desk',
+              ),
+            ),
           ),
           _drawerItem(
             icon: Icons.hotel_outlined,
@@ -553,23 +670,27 @@ class RajgirDrawer extends StatelessWidget {
             icon: Icons.timeline_rounded,
             iconColor: AppTheme.crimsonPrimary,
             label: 'Overview',
-            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 0)),
+            onTap: () =>
+                pushPage(const InfluencerDashboardScreen(initialTab: 0)),
           ),
           _drawerItem(
             icon: Icons.badge_outlined,
             label: 'Media pass',
-            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 1)),
+            onTap: () =>
+                pushPage(const InfluencerDashboardScreen(initialTab: 1)),
           ),
           _drawerItem(
             icon: Icons.inventory_2_outlined,
             label: 'Deliverables',
-            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 2)),
+            onTap: () =>
+                pushPage(const InfluencerDashboardScreen(initialTab: 2)),
           ),
           _drawerItem(
             icon: Icons.auto_awesome_outlined,
             iconColor: AppTheme.stupaGoldDark,
             label: 'Brand kit and promo code',
-            onTap: () => pushPage(const InfluencerDashboardScreen(initialTab: 3)),
+            onTap: () =>
+                pushPage(const InfluencerDashboardScreen(initialTab: 3)),
           ),
           const Divider(height: 20),
           _sectionHeader('ACCOUNT'),
@@ -633,8 +754,8 @@ class RajgirDrawer extends StatelessWidget {
             label: role == ApiRole.SPONSOR
                 ? 'Sponsor Overview & Offers'
                 : role == ApiRole.VENDOR
-                    ? 'Expo Stalls & Payments'
-                    : 'Listings & Guest Bookings',
+                ? 'Expo Stalls & Payments'
+                : 'Listings & Guest Bookings',
             onTap: () => pushPage(const GroupPartnerDashboardScreen()),
           ),
           _drawerItem(
@@ -646,7 +767,12 @@ class RajgirDrawer extends StatelessWidget {
           _drawerItem(
             icon: Icons.support_agent_rounded,
             label: 'Partner Support Desk',
-            onTap: () => pushPage(SupportTicketsScreen(userRole: role, customTitle: 'Partner Support Desk')),
+            onTap: () => pushPage(
+              SupportTicketsScreen(
+                userRole: role,
+                customTitle: 'Partner Support Desk',
+              ),
+            ),
           ),
           _drawerItem(
             icon: Icons.home_outlined,
@@ -683,10 +809,18 @@ class RajgirDrawer extends StatelessWidget {
       child: ListTile(
         dense: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        leading: Icon(icon, size: 22, color: iconColor ?? AppTheme.obsidianHeadings),
+        leading: Icon(
+          icon,
+          size: 22,
+          color: iconColor ?? AppTheme.obsidianHeadings,
+        ),
         title: Text(
           label,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.obsidianHeadings,
+          ),
         ),
         onTap: onTap,
       ),

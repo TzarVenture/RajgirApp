@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
@@ -60,7 +62,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _pill('${reg.distance} ${reg.raceTitle}', AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
+                _pill(
+                  '${reg.distance} ${reg.raceTitle}',
+                  AppTheme.crimsonSoft,
+                  AppTheme.crimsonPrimary,
+                ),
                 _pill(
                   ops.isTimed ? 'RFID Chip Timed' : 'Open Fun Run',
                   ops.isTimed ? const Color(0xFFEFF6FF) : AppTheme.inputFill,
@@ -81,16 +87,27 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                       const Expanded(
                         child: Text(
                           'Live Race Countdown',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                       ),
-                      _pill(RunnerEventInfo.raceDateDisplay, AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
+                      _pill(
+                        RunnerEventInfo.raceDateDisplay,
+                        AppTheme.crimsonSoft,
+                        AppTheme.crimsonPrimary,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Gun time ${ops.formattedStartTime} IST · ${RunnerEventInfo.startFinishVenue}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   _buildCountdownRow(),
@@ -106,20 +123,38 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                 children: [
                   const Text(
                     'Course & Timing Specifications',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _specRow('Category', '${reg.distance} ${reg.raceTitle}'),
                   _specRow('Age Group', ageGroup),
                   _specRow('Gun Start', '${ops.formattedStartTime} IST'),
-                  _specRow('Cut-off', '${ops.formattedCutoff} (closes ${ops.courseClosesClock})'),
+                  if (ops.isTimed && ops.checkpoints.isNotEmpty)
+                    _specRow(
+                      'Timing Tech',
+                      'RFID timing mat at ${ops.checkpoints.map((c) => c.label).join(', ')}',
+                    ),
+                  _specRow(
+                    'Cut-off',
+                    '${ops.formattedCutoff} (closes ${ops.courseClosesClock})',
+                  ),
                   _specRow(
                     'Expected Finish',
                     targetSec != null
                         ? '${ops.formatDuration(targetSec)} (${ops.targetPaceLabel(targetSec)})'
-                        : (ops.isTimed ? 'Not provided' : 'Non-timed run'),
+                        : (ops.isTimed
+                              ? 'Not on file. Contact the runner help desk to add one; it sets your target pace band.'
+                              : 'Non-timed run'),
                   ),
-                  _specRow('Start / Finish', RunnerEventInfo.startFinishVenue, isLast: true),
+                  _specRow(
+                    'Start / Finish',
+                    RunnerEventInfo.startFinishVenue,
+                    isLast: true,
+                  ),
                 ],
               ),
             ),
@@ -137,7 +172,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.directions_run_rounded, color: AppTheme.stupaGoldDark, size: 26),
+                    Icon(
+                      Icons.directions_run_rounded,
+                      color: AppTheme.stupaGoldDark,
+                      size: 26,
+                    ),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -145,12 +184,20 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                         children: [
                           Text(
                             'Non-Timed Community Fun Run',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.obsidianHeadings,
+                            ),
                           ),
                           SizedBox(height: 4),
                           Text(
                             'This category is a non-timed heritage run without RFID split mats. Collect your race kit at the expo and enjoy the scenic Vishwa Shanti Stupa route!',
-                            style: TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.45),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.charcoalBody,
+                              height: 1.45,
+                            ),
                           ),
                         ],
                       ),
@@ -177,7 +224,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
         child: const Text(
           'Race Day Has Arrived!',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.successGreen),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.successGreen,
+          ),
         ),
       );
     }
@@ -210,12 +261,21 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
         children: [
           Text(
             value,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white60, letterSpacing: 1),
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Colors.white60,
+              letterSpacing: 1,
+            ),
           ),
         ],
       ),
@@ -232,17 +292,35 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             children: [
               const Text(
                 'Official Race Timing',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.obsidianHeadings,
+                ),
               ),
-              _pill(result.status, AppTheme.successGreen.withValues(alpha: 0.12), AppTheme.successGreen),
+              _pill(
+                result.status,
+                AppTheme.successGreen.withValues(alpha: 0.12),
+                AppTheme.successGreen,
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _timeBox('Net Chip Time', result.formatSeconds(result.netTimeSeconds))),
+              Expanded(
+                child: _timeBox(
+                  'Net Chip Time',
+                  result.formatSeconds(result.netTimeSeconds),
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: _timeBox('Gun Time', result.formatSeconds(result.gunTimeSeconds))),
+              Expanded(
+                child: _timeBox(
+                  'Gun Time',
+                  result.formatSeconds(result.gunTimeSeconds),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -258,7 +336,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             const Divider(height: 24),
             const Text(
               'RFID Checkpoint Splits',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
             const SizedBox(height: 8),
             ...result.splits.map(
@@ -267,10 +349,21 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('${s.label} (${s.distanceKm.toStringAsFixed(1)} km)',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    Text(s.formattedTime,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary)),
+                    Text(
+                      '${s.label} (${s.distanceKm.toStringAsFixed(1)} km)',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      s.formattedTime,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.crimsonPrimary,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -288,7 +381,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
         children: [
           const Text(
             'RFID Timing Checkpoints',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.obsidianHeadings,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -315,11 +412,19 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.flag_outlined, size: 16, color: AppTheme.crimsonPrimary),
+                      const Icon(
+                        Icons.flag_outlined,
+                        size: 16,
+                        color: AppTheme.crimsonPrimary,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         '${cp.label} Mat',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                     ],
                   ),
@@ -327,7 +432,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                     estSec != null
                         ? '${cp.km.toStringAsFixed(1)} km · ~${ops.formatDuration(estSec)}'
                         : '${cp.km.toStringAsFixed(1)} km · Pending',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.slateMuted,
+                    ),
                   ),
                 ],
               ),
@@ -349,9 +458,23 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.crimsonPrimary)),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.crimsonPrimary,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppTheme.crimsonPrimary)),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+              color: AppTheme.crimsonPrimary,
+            ),
+          ),
         ],
       ),
     );
@@ -360,8 +483,18 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
   Widget _rankCol(String label, String value) {
     return Column(
       children: [
-        Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings)),
-        Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.obsidianHeadings,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+        ),
       ],
     );
   }
@@ -370,20 +503,33 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: isLast ? null : const Border(bottom: BorderSide(color: AppTheme.borderLight)),
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: AppTheme.borderLight)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 118,
-            child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateMuted)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.slateMuted,
+              ),
+            ),
           ),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
           ),
         ],
@@ -394,8 +540,14 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
   Widget _pill(String text, Color bg, Color fg) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+      ),
     );
   }
 }

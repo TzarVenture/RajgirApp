@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -55,11 +56,19 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
       );
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
-  Future<void> _reviewQuota(String type, String id, String decision, int? requested) async {
+  Future<void> _reviewQuota(
+    String type,
+    String id,
+    String decision,
+    int? requested,
+  ) async {
     try {
       await ApiClient().reviewAdminQuotaAppeal(
         type,
@@ -69,7 +78,10 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
       );
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -78,7 +90,10 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
       await ApiClient().reviewAdminApplication(type, id, decision: decision);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -100,7 +115,11 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
         ),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.crimsonPrimary,
+                  ),
+                )
               : RefreshIndicator(
                   color: AppTheme.crimsonPrimary,
                   onRefresh: _load,
@@ -118,7 +137,11 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
         label: Text(label, overflow: TextOverflow.ellipsis),
         selected: active,
         selectedColor: AppTheme.crimsonSoft,
-        labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? AppTheme.crimsonPrimary : AppTheme.slateMuted),
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: active ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+        ),
         onSelected: (_) => setState(() => _sub = idx),
       ),
     );
@@ -127,7 +150,14 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
   Widget _buildList() {
     if (_sub == 0) {
       if (_runnerAppeals.isEmpty) {
-        return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No runner late appeals.')))]);
+        return ListView(
+          children: const [
+            Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('No runner late appeals.')),
+            ),
+          ],
+        );
       }
       return ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -145,17 +175,42 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(a['applicantName'] as String? ?? a['email'] as String? ?? 'Runner',
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        child: Text(
+                          a['applicantName'] as String? ??
+                              a['email'] as String? ??
+                              'Runner',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
-                      MetricBadge(label: status, variant: status == 'PENDING' ? BadgeVariant.warning : BadgeVariant.neutral),
+                      MetricBadge(
+                        label: status,
+                        variant: status == 'PENDING'
+                            ? BadgeVariant.warning
+                            : BadgeVariant.neutral,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('Category: ${a['distance'] ?? a['categoryDistance'] ?? '--'}', style: const TextStyle(fontSize: 12, color: AppTheme.crimsonPrimary, fontWeight: FontWeight.w700)),
+                  Text(
+                    'Category: ${a['distance'] ?? a['categoryDistance'] ?? '--'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.crimsonPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   if (a['reason'] != null) ...[
                     const SizedBox(height: 4),
-                    Text(a['reason'] as String, style: const TextStyle(fontSize: 12.5, color: AppTheme.slateMuted)),
+                    Text(
+                      a['reason'] as String,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                   if (status == 'PENDING') ...[
                     const SizedBox(height: 10),
@@ -163,15 +218,24 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => _reviewRunnerAppeal(a['id'] as String, 'REJECT'),
+                            onPressed: () => _reviewRunnerAppeal(
+                              a['id'] as String,
+                              'REJECT',
+                            ),
                             child: const Text('Reject'),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: ElevatedButton(
-                            onPressed: () => _reviewRunnerAppeal(a['id'] as String, 'APPROVE'),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                            onPressed: () => _reviewRunnerAppeal(
+                              a['id'] as String,
+                              'APPROVE',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.successGreen,
+                              foregroundColor: Colors.white,
+                            ),
                             child: const Text('Approve (24h)'),
                           ),
                         ),
@@ -188,7 +252,14 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
 
     if (_sub == 1) {
       if (_quotaAppeals.isEmpty) {
-        return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No 50+ quota appeals.')))]);
+        return ListView(
+          children: const [
+            Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('No 50+ quota appeals.')),
+            ),
+          ],
+        );
       }
       return ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -208,18 +279,42 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(q['orgName'] as String? ?? q['name'] as String? ?? 'Group',
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        child: Text(
+                          q['orgName'] as String? ??
+                              q['name'] as String? ??
+                              'Group',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
-                      MetricBadge(label: status, variant: status == 'PENDING' ? BadgeVariant.warning : BadgeVariant.neutral),
+                      MetricBadge(
+                        label: status,
+                        variant: status == 'PENDING'
+                            ? BadgeVariant.warning
+                            : BadgeVariant.neutral,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('${type.toUpperCase()} • Requested: ${req ?? '--'} runners',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary)),
+                  Text(
+                    '${type.toUpperCase()} • Requested: ${req ?? '--'} runners',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  ),
                   if (q['reason'] != null) ...[
                     const SizedBox(height: 4),
-                    Text(q['reason'] as String, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                    Text(
+                      q['reason'] as String,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                   if (status == 'PENDING') ...[
                     const SizedBox(height: 10),
@@ -227,15 +322,28 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => _reviewQuota(type, q['id'] as String, 'REJECT', req),
+                            onPressed: () => _reviewQuota(
+                              type,
+                              q['id'] as String,
+                              'REJECT',
+                              req,
+                            ),
                             child: const Text('Reject'),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: ElevatedButton(
-                            onPressed: () => _reviewQuota(type, q['id'] as String, 'APPROVE', req),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                            onPressed: () => _reviewQuota(
+                              type,
+                              q['id'] as String,
+                              'APPROVE',
+                              req,
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.successGreen,
+                              foregroundColor: Colors.white,
+                            ),
                             child: const Text('Approve'),
                           ),
                         ),
@@ -251,7 +359,14 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
     }
 
     if (_applications.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No group/partner applications.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No group/partner applications.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -270,29 +385,52 @@ class _AdminAppealsTabState extends State<AdminAppealsTab> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(app['name'] as String? ?? app['orgName'] as String? ?? 'Applicant',
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        app['name'] as String? ??
+                            app['orgName'] as String? ??
+                            'Applicant',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    MetricBadge(label: status, variant: status == 'PENDING' ? BadgeVariant.warning : BadgeVariant.neutral),
+                    MetricBadge(
+                      label: status,
+                      variant: status == 'PENDING'
+                          ? BadgeVariant.warning
+                          : BadgeVariant.neutral,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('${type.toUpperCase()} • ${app['email'] ?? ''}', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                Text(
+                  '${type.toUpperCase()} • ${app['email'] ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
+                ),
                 if (status == 'PENDING' || status == 'PENDING_APPROVAL') ...[
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => _reviewApp(type, app['id'] as String, 'REJECT'),
+                          onPressed: () =>
+                              _reviewApp(type, app['id'] as String, 'REJECT'),
                           child: const Text('Reject'),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () => _reviewApp(type, app['id'] as String, 'APPROVE'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                          onPressed: () =>
+                              _reviewApp(type, app['id'] as String, 'APPROVE'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.successGreen,
+                            foregroundColor: Colors.white,
+                          ),
                           child: const Text('Approve'),
                         ),
                       ),
@@ -353,7 +491,10 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
       await ApiClient().setAdminCommunityFrozen(id, !frozen);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -363,11 +504,18 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
       await ApiClient().deleteAdminCommunity(id);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
-  Future<void> _resolveReport(Map<String, dynamic> rep, String status, {String? actionTaken}) async {
+  Future<void> _resolveReport(
+    Map<String, dynamic> rep,
+    String status, {
+    String? actionTaken,
+  }) async {
     try {
       await ApiClient().resolveAdminChatReport(
         rep['id'] as String,
@@ -376,7 +524,10 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
       );
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -410,7 +561,11 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
         ),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.crimsonPrimary,
+                  ),
+                )
               : RefreshIndicator(
                   color: AppTheme.crimsonPrimary,
                   onRefresh: _load,
@@ -423,7 +578,14 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
 
   Widget _buildCommunities() {
     if (_communities.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No communities found.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No communities found.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -442,18 +604,32 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(c['name'] as String? ?? 'Community',
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        c['name'] as String? ?? 'Community',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                     MetricBadge(
-                      label: deleted ? 'DELETED' : (frozen ? 'FROZEN' : 'ACTIVE'),
-                      variant: deleted || frozen ? BadgeVariant.warning : BadgeVariant.success,
+                      label: deleted
+                          ? 'DELETED'
+                          : (frozen ? 'FROZEN' : 'ACTIVE'),
+                      variant: deleted || frozen
+                          ? BadgeVariant.warning
+                          : BadgeVariant.success,
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('${c['memberCount'] ?? 0} / ${c['memberLimit'] ?? '--'} members • ${c['visibility'] ?? 'PUBLIC'}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                Text(
+                  '${c['memberCount'] ?? 0} / ${c['memberLimit'] ?? '--'} members • ${c['visibility'] ?? 'PUBLIC'}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.slateMuted,
+                  ),
+                ),
                 if (!deleted) ...[
                   const SizedBox(height: 10),
                   Row(
@@ -468,7 +644,9 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => _deleteComm(c),
-                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.crimsonPrimary),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.crimsonPrimary,
+                          ),
                           child: const Text('Delete'),
                         ),
                       ),
@@ -485,7 +663,14 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
 
   Widget _buildReports() {
     if (_reports.isEmpty) {
-      return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No chat reports.')))]);
+      return ListView(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No chat reports.')),
+          ),
+        ],
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -504,14 +689,31 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(reason, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        reason,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                    MetricBadge(label: status, variant: status == 'PENDING' ? BadgeVariant.warning : BadgeVariant.neutral),
+                    MetricBadge(
+                      label: status,
+                      variant: status == 'PENDING'
+                          ? BadgeVariant.warning
+                          : BadgeVariant.neutral,
+                    ),
                   ],
                 ),
                 if (r['description'] != null) ...[
                   const SizedBox(height: 4),
-                  Text(r['description'] as String, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                  Text(
+                    r['description'] as String,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                 ],
                 if (status == 'PENDING' || status == 'UNDER_REVIEW') ...[
                   const SizedBox(height: 10),
@@ -519,15 +721,26 @@ class _AdminModerationTabState extends State<AdminModerationTab> {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => _resolveReport(r, 'DISMISSED', actionTaken: 'NONE'),
+                          onPressed: () => _resolveReport(
+                            r,
+                            'DISMISSED',
+                            actionTaken: 'NONE',
+                          ),
                           child: const Text('Dismiss'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () => _resolveReport(r, 'RESOLVED', actionTaken: 'WARN'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+                          onPressed: () => _resolveReport(
+                            r,
+                            'RESOLVED',
+                            actionTaken: 'WARN',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.crimsonPrimary,
+                            foregroundColor: Colors.white,
+                          ),
                           child: const Text('Resolve'),
                         ),
                       ),

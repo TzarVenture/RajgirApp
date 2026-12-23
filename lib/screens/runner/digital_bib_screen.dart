@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/utils/bib_pdf_generator.dart';
 import '../../models/runner_hub_helpers.dart';
@@ -18,7 +20,8 @@ class DigitalBibScreen extends StatefulWidget {
   State<DigitalBibScreen> createState() => _DigitalBibScreenState();
 }
 
-class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerProviderStateMixin {
+class _DigitalBibScreenState extends State<DigitalBibScreen>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _flipCtrl;
   bool _showBack = false;
   bool _isExportingPdf = false;
@@ -75,12 +78,15 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final isPaid = reg.paymentStatus == 'CONFIRMED' &&
+    final isPaid =
+        reg.paymentStatus == 'CONFIRMED' &&
         reg.qrCodeToken != null &&
         reg.qrCodeToken!.isNotEmpty;
-    final qrPayload = 'RAJGIR-MARATHON:${reg.registrationNumber}:${reg.qrCodeToken ?? ''}';
+    final qrPayload =
+        'RAJGIR-MARATHON:${reg.registrationNumber}:${reg.qrCodeToken ?? ''}';
     final hasHoodie = reg.selectedAddons.any((a) => a.id == 'hoodie');
-    final kitCollected = reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
+    final kitCollected =
+        reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
 
     final kitItems = [
       'Race bib${reg.bibNumber != null ? " #${reg.bibNumber}" : ""}${ops.isTimed ? " with RFID timing chip" : ""}',
@@ -100,7 +106,10 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.crimsonPrimary),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.crimsonPrimary,
+                    ),
                   )
                 : const Icon(Icons.picture_as_pdf_outlined),
             onPressed: _isExportingPdf ? null : _downloadPdf,
@@ -114,7 +123,11 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
           children: [
             const Text(
               'Interactive 3D digital race pass with verified QR code, bib allotment telemetry, and expo kit collection instructions.',
-              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted, height: 1.4),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.slateMuted,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -128,12 +141,20 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.lock_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppTheme.crimsonPrimary,
+                          size: 20,
+                        ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Expo QR Pass Locked — Payment Pending',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.crimsonPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -141,7 +162,11 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                     const SizedBox(height: 6),
                     Text(
                       'Complete your registration payment of ₹${reg.netAmount} to unlock your verified Expo QR Pass.',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.charcoalBody, height: 1.4),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.charcoalBody,
+                        height: 1.4,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     CustomButton(
@@ -150,7 +175,10 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       width: double.infinity,
                       onPressed: () {
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RunnerPaymentScreen(registration: reg),
+                          ),
                         );
                       },
                     ),
@@ -171,17 +199,29 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       const Expanded(
                         child: Text(
                           'Digital Interactive BIB Pass',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _pill('${reg.distance} ${reg.raceTitle}', AppTheme.crimsonSoft, AppTheme.crimsonPrimary),
+                      _pill(
+                        '${reg.distance} ${reg.raceTitle}',
+                        AppTheme.crimsonSoft,
+                        AppTheme.crimsonPrimary,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     "Tap 'Show back (QR)' or tap the card to inspect front and back view with verified QR token for expo kit collection.",
-                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.4),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -215,13 +255,20 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _toggleFlip,
-                          icon: const Icon(Icons.flip_camera_android_rounded, size: 18),
-                          label: Text(_showBack ? 'Show front' : 'Show back (QR)'),
+                          icon: const Icon(
+                            Icons.flip_camera_android_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _showBack ? 'Show front' : 'Show back (QR)',
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.obsidianHeadings,
                             side: const BorderSide(color: AppTheme.borderLight),
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
                         ),
                       ),
@@ -233,16 +280,23 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : const Icon(Icons.download_rounded, size: 18),
-                          label: Text(_isExportingPdf ? 'Generating...' : 'Download PDF'),
+                          label: Text(
+                            _isExportingPdf ? 'Generating...' : 'Download PDF',
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.crimsonPrimary,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
                         ),
                       ),
@@ -264,13 +318,21 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       const Expanded(
                         child: Text(
                           'Kit & Bib Pickup Guide',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                       ),
                       _pill(
                         kitCollected ? 'Collected' : 'Pickup Pending',
-                        kitCollected ? AppTheme.successGreen.withValues(alpha: 0.12) : AppTheme.stupaGoldLight,
-                        kitCollected ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+                        kitCollected
+                            ? AppTheme.successGreen.withValues(alpha: 0.12)
+                            : AppTheme.stupaGoldLight,
+                        kitCollected
+                            ? AppTheme.successGreen
+                            : AppTheme.stupaGoldDark,
                       ),
                     ],
                   ),
@@ -283,11 +345,17 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       decoration: BoxDecoration(
                         color: AppTheme.successGreen.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.successGreen.withValues(alpha: 0.35)),
+                        border: Border.all(
+                          color: AppTheme.successGreen.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Text(
                         'Kit collected${reg.kitCollectedBy != null && reg.kitCollectedBy != "SELF" ? " by ${reg.kitCollectedBy} (authorised proxy)" : ""}.',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.successGreen),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.successGreen,
+                        ),
                       ),
                     )
                   else
@@ -302,7 +370,11 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                       child: const Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.info_outline_rounded, color: Color(0xFF1D4ED8), size: 18),
+                          Icon(
+                            Icons.info_outline_rounded,
+                            color: Color(0xFF1D4ED8),
+                            size: 18,
+                          ),
                           SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -310,12 +382,20 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                               children: [
                                 Text(
                                   'Mandatory In-Person Pickup',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A)),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1E3A8A),
+                                  ),
                                 ),
                                 SizedBox(height: 2),
                                 Text(
                                   'Collect your race kit at the Marathon Expo before race day. There is strictly no kit distribution on race morning.',
-                                  style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.4),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF1E40AF),
+                                    height: 1.4,
+                                  ),
                                 ),
                               ],
                             ),
@@ -326,22 +406,36 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                   const SizedBox(height: 14),
 
                   _detailRow('Expo Venue', RunnerEventInfo.expoVenue),
-                  ...RunnerEventInfo.expoDays.map((d) => _detailRow(d.label, d.hours)),
+                  ...RunnerEventInfo.expoDays.map(
+                    (d) => _detailRow(d.label, d.hours),
+                  ),
                   _detailRow(
                     'Bib Allotment',
-                    reg.bibNumber != null ? '#${reg.bibNumber}' : 'Assigned before expo opens',
-                    valueColor: reg.bibNumber != null ? AppTheme.crimsonPrimary : AppTheme.obsidianHeadings,
+                    reg.bibNumber != null
+                        ? '#${reg.bibNumber}'
+                        : 'Assigned before expo opens',
+                    valueColor: reg.bibNumber != null
+                        ? AppTheme.crimsonPrimary
+                        : AppTheme.obsidianHeadings,
                     isLast: true,
                   ),
                   const SizedBox(height: 16),
 
                   const Text(
                     'Mandatory Documents to Bring',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  _bullet('This Digital Bib Pass with QR code (on your phone screen or printed copy)'),
-                  _bullet('Original Government Photo ID (Aadhaar, Passport, Driving Licence, or Voter ID)'),
+                  _bullet(
+                    'This Digital Bib Pass with QR code (on your phone screen or printed copy)',
+                  ),
+                  _bullet(
+                    'Original Government Photo ID (Aadhaar, Passport, Driving Licence, or Voter ID)',
+                  ),
                   _bullet(
                     'Collecting on behalf of another runner: Signed authorisation letter, copy of their photo ID, and your original photo ID.',
                   ),
@@ -349,7 +443,11 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
 
                   const Text(
                     'Your Race Kit Contains',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   ...kitItems.map(
@@ -360,11 +458,22 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                         children: [
                           const Padding(
                             padding: EdgeInsets.only(top: 2),
-                            child: Icon(Icons.inventory_2_outlined, size: 15, color: AppTheme.crimsonPrimary),
+                            child: Icon(
+                              Icons.inventory_2_outlined,
+                              size: 15,
+                              color: AppTheme.crimsonPrimary,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(item, style: const TextStyle(fontSize: 12.5, color: AppTheme.charcoalBody, height: 1.35)),
+                            child: Text(
+                              item,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.charcoalBody,
+                                height: 1.35,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -380,7 +489,9 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
   }
 
   Widget _buildBibFront() {
-    final bibLabel = (reg.bibNumber != null && reg.bibNumber!.isNotEmpty) ? reg.bibNumber! : 'TBA';
+    final bibLabel = (reg.bibNumber != null && reg.bibNumber!.isNotEmpty)
+        ? reg.bibNumber!
+        : 'TBA';
 
     return Container(
       width: double.infinity,
@@ -409,11 +520,20 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
               children: [
                 Text(
                   RunnerEventInfo.eventName.toUpperCase(),
-                  style: TextStyle(color: ops.bibInk, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                  style: TextStyle(
+                    color: ops.bibInk,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                  ),
                 ),
                 Text(
                   reg.distance,
-                  style: TextStyle(color: ops.bibInk, fontSize: 13, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    color: ops.bibInk,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ],
             ),
@@ -458,12 +578,20 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                 Expanded(
                   child: Text(
                     reg.raceTitle,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.slateMuted,
+                    ),
                   ),
                 ),
                 Text(
                   ops.formattedStartTime,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.slateMuted,
+                  ),
                 ),
               ],
             ),
@@ -475,7 +603,8 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
   }
 
   Widget _buildBibBack(bool isPaid, String qrPayload) {
-    final hasNotes = reg.medicalNotes != null && reg.medicalNotes!.trim().isNotEmpty;
+    final hasNotes =
+        reg.medicalNotes != null && reg.medicalNotes!.trim().isNotEmpty;
 
     return Container(
       width: double.infinity,
@@ -502,7 +631,12 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
             color: AppTheme.obsidianHeadings,
             child: const Text(
               'EXPO PASS AND EMERGENCY INFO',
-              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
           Padding(
@@ -536,11 +670,19 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.lock_outline_rounded, color: AppTheme.stupaGoldDark, size: 28),
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppTheme.stupaGoldDark,
+                          size: 28,
+                        ),
                         SizedBox(height: 4),
                         Text(
                           'QR LOCKED',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.stupaGoldDark),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.stupaGoldDark,
+                          ),
                         ),
                       ],
                     ),
@@ -550,20 +692,61 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Runner', style: TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
-                      Text(reg.fullName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings)),
+                      const Text(
+                        'Runner',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
+                      Text(
+                        reg.fullName,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.obsidianHeadings,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      const Text('Blood group', style: TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
-                      Text(reg.bloodGroup, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary)),
+                      const Text(
+                        'Blood group',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
+                      Text(
+                        reg.bloodGroup,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.crimsonPrimary,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      const Text('Emergency contact', style: TextStyle(fontSize: 11, color: AppTheme.slateMuted)),
+                      const Text(
+                        'Emergency contact',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
                       Text(
                         '${reg.emergencyName} (${reg.emergencyRelation})',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                       Text(
                         '+91 ${reg.emergencyPhone}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppTheme.charcoalBody),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: AppTheme.charcoalBody,
+                        ),
                       ),
                     ],
                   ),
@@ -581,22 +764,39 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
               children: [
                 Text(
                   reg.registrationNumber,
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.slateMuted,
+                  ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (hasNotes) ...[
-                      const Icon(Icons.favorite_border_rounded, size: 13, color: AppTheme.crimsonPrimary),
+                      const Icon(
+                        Icons.favorite_border_rounded,
+                        size: 13,
+                        color: AppTheme.crimsonPrimary,
+                      ),
                       const SizedBox(width: 4),
                       const Text(
                         'Medical note on file',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.crimsonPrimary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.crimsonPrimary,
+                        ),
                       ),
                     ] else
                       const Text(
                         'Scan at the bib desk',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.slateMuted,
+                        ),
                       ),
                   ],
                 ),
@@ -608,22 +808,39 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
     );
   }
 
-  Widget _detailRow(String label, String value, {Color? valueColor, bool isLast = false}) {
+  Widget _detailRow(
+    String label,
+    String value, {
+    Color? valueColor,
+    bool isLast = false,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: isLast ? null : const Border(bottom: BorderSide(color: AppTheme.borderLight)),
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: AppTheme.borderLight)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppTheme.slateMuted)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.slateMuted,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Text(
             value,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: valueColor ?? AppTheme.obsidianHeadings),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: valueColor ?? AppTheme.obsidianHeadings,
+            ),
           ),
         ],
       ),
@@ -636,9 +853,23 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('•  ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.charcoalBody)),
+          const Text(
+            '•  ',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.charcoalBody,
+            ),
+          ),
           Expanded(
-            child: Text(text, style: const TextStyle(fontSize: 12.5, color: AppTheme.charcoalBody, height: 1.4)),
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.charcoalBody,
+                height: 1.4,
+              ),
+            ),
           ),
         ],
       ),
@@ -648,8 +879,14 @@ class _DigitalBibScreenState extends State<DigitalBibScreen> with SingleTickerPr
   Widget _pill(String text, Color bg, Color fg) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+      ),
     );
   }
 }

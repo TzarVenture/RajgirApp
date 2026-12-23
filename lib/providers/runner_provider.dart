@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../core/api/api_client.dart';
 import '../core/errors/api_exception.dart';
 import '../models/runner_model.dart';
@@ -118,12 +119,14 @@ class RunnerProvider extends ChangeNotifier {
         'emergencyName': emergencyName.trim(),
         'emergencyRelation': emergencyRelation.trim(),
         'emergencyPhone': emergencyPhone.trim(),
-        if (medicalNotes != null && medicalNotes.isNotEmpty) 'medicalNotes': medicalNotes.trim(),
+        if (medicalNotes != null && medicalNotes.isNotEmpty)
+          'medicalNotes': medicalNotes.trim(),
         'city': city.trim(),
         'state': state.trim(),
         'pincode': pincode.trim(),
         'country': 'India',
-        if (runningClub != null && runningClub.isNotEmpty) 'runningClub': runningClub.trim(),
+        if (runningClub != null && runningClub.isNotEmpty)
+          'runningClub': runningClub.trim(),
         if (estimatedFinishTime != null && estimatedFinishTime.isNotEmpty)
           'estimatedFinishTime': estimatedFinishTime.trim(),
         'selectedAddons': _selectedAddons,

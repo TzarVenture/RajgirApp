@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
 
 enum ButtonVariant { primary, secondary, outline, text }
@@ -63,7 +64,9 @@ class CustomButton extends StatelessWidget {
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
               valueColor: AlwaysStoppedAnimation<Color>(
-                variant == ButtonVariant.outline ? AppTheme.crimsonPrimary : Colors.white,
+                variant == ButtonVariant.outline
+                    ? AppTheme.crimsonPrimary
+                    : Colors.white,
               ),
             ),
           )

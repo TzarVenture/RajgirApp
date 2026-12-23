@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -41,7 +42,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialIdentifier != null && widget.initialIdentifier!.isNotEmpty) {
+    if (widget.initialIdentifier != null &&
+        widget.initialIdentifier!.isNotEmpty) {
       _identifierController.text = widget.initialIdentifier!;
     }
     _loadApiBaseUrl();
@@ -83,7 +85,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       msg = 'Could not send the email. Please try again.';
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
   }
 
   Future<void> _handleLogin() async {
@@ -113,7 +117,9 @@ class _LoginScreenState extends State<LoginScreen> {
           (route) => false,
         );
         if (loggedInUser?.isAdmin == true) {
-          nav.push(MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
+          nav.push(
+            MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          );
         }
       }
     } on ApiException catch (e) {
@@ -121,7 +127,8 @@ class _LoginScreenState extends State<LoginScreen> {
         _errorMessage = e.message;
         if (e.code == 'EMAIL_NOT_VERIFIED') {
           final id = _identifierController.text.trim();
-          _unverifiedEmail = e.data?['email'] as String? ?? (id.contains('@') ? id : null);
+          _unverifiedEmail =
+              e.data?['email'] as String? ?? (id.contains('@') ? id : null);
         }
       });
     } catch (e) {
@@ -167,7 +174,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       Color(0xFF3B0D14),
                     ],
                   ),
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(28),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +184,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (canPop) ...[
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: Colors.white,
+                        ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
@@ -190,7 +202,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.stupaGold.withValues(alpha: 0.5)),
+                            border: Border.all(
+                              color: AppTheme.stupaGold.withValues(alpha: 0.5),
+                            ),
                           ),
                           child: Image.asset(
                             'assets/images/rajgir_new_logo.png',
@@ -208,9 +222,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.25),
+                                  color: AppTheme.crimsonPrimary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: const Text(
@@ -241,7 +260,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     const Text(
                       'Sign in with your email or mobile number to access your race bib, schedule, and club community.',
-                      style: TextStyle(fontSize: 13, color: Colors.white70, height: 1.45),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                        height: 1.45,
+                      ),
                     ),
                   ],
                 ),
@@ -258,7 +281,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       if (widget.intendedRoleLabel != null) ...[
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.warmHeritage,
                             borderRadius: BorderRadius.circular(12),
@@ -266,12 +292,20 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.flag_outlined, size: 18, color: AppTheme.stupaGoldDark),
+                              const Icon(
+                                Icons.flag_outlined,
+                                size: 18,
+                                color: AppTheme.stupaGoldDark,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Sign in to continue to ${widget.intendedRoleLabel} Registration',
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.obsidianHeadings,
+                                  ),
                                 ),
                               ),
                             ],
@@ -303,11 +337,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                 decoration: BoxDecoration(
                                   color: AppTheme.crimsonSoft,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppTheme.crimsonBorder),
+                                  border: Border.all(
+                                    color: AppTheme.crimsonBorder,
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.error_outline_rounded, color: AppTheme.crimsonPrimary, size: 20),
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: AppTheme.crimsonPrimary,
+                                      size: 20,
+                                    ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
@@ -327,7 +367,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
                                     onPressed: _resendVerification,
-                                    child: const Text('Resend verification email'),
+                                    child: const Text(
+                                      'Resend verification email',
+                                    ),
                                   ),
                                 ),
                               const SizedBox(height: 16),
@@ -357,7 +399,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               textInputAction: TextInputAction.done,
                               suffixIcon: IconButton(
                                 icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
                                   color: AppTheme.coolGrey,
                                   size: 20,
                                 ),
@@ -381,7 +425,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: TextButton(
                                 onPressed: () {
                                   Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ForgotPasswordScreen(),
+                                    ),
                                   );
                                 },
                                 child: const Text(
@@ -412,7 +459,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: AppTheme.stupaGoldLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: AppTheme.warningOrange.withValues(alpha: 0.4),
+                                    color: AppTheme.warningOrange.withValues(
+                                      alpha: 0.4,
+                                    ),
                                   ),
                                 ),
                                 child: Column(
@@ -432,9 +481,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       style: TextButton.styleFrom(
                                         padding: EdgeInsets.zero,
                                         minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                      child: const Text('Use Production Server'),
+                                      child: const Text(
+                                        'Use Production Server',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -459,7 +511,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             const Text(
                               'New to Rajgir Marathon?',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateMuted,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             CustomButton(
@@ -472,7 +528,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   MaterialPageRoute(
                                     builder: (_) => SignupScreen(
                                       onSignupSuccess: widget.onLoginSuccess,
-                                      intendedRoleLabel: widget.intendedRoleLabel,
+                                      intendedRoleLabel:
+                                          widget.intendedRoleLabel,
                                     ),
                                   ),
                                 );
@@ -485,7 +542,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       const Center(
                         child: Text(
                           '21 Nov 2027 · Vishwa Shanti Stupa, Rajgir',
-                          style: TextStyle(fontSize: 11.5, color: AppTheme.coolGrey, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.coolGrey,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],

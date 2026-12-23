@@ -48,16 +48,16 @@ class InfluencerRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        if (stageName != null) 'stageName': stageName,
-        'city': city,
-        'country': country,
-        'primaryPlatform': primaryPlatform,
-        'profileUrl': profileUrl,
-        'followerCount': followerCount,
-        if (engagementRate != null) 'engagementRate': engagementRate,
-        'targetNiche': targetNiche,
-        'collaborationDeliverables': collaborationDeliverables,
-      };
+    if (stageName != null) 'stageName': stageName,
+    'city': city,
+    'country': country,
+    'primaryPlatform': primaryPlatform,
+    'profileUrl': profileUrl,
+    'followerCount': followerCount,
+    if (engagementRate != null) 'engagementRate': engagementRate,
+    'targetNiche': targetNiche,
+    'collaborationDeliverables': collaborationDeliverables,
+  };
 }
 
 class TeamRegistrationDto {
@@ -76,12 +76,12 @@ class TeamRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'teamName': teamName,
-        if (clubAffiliation != null) 'clubAffiliation': clubAffiliation,
-        'city': city,
-        'estimatedMembers': estimatedMembers,
-        if (notes != null) 'notes': notes,
-      };
+    'teamName': teamName,
+    if (clubAffiliation != null) 'clubAffiliation': clubAffiliation,
+    'city': city,
+    'estimatedMembers': estimatedMembers,
+    if (notes != null) 'notes': notes,
+  };
 }
 
 class CorporateRegistrationDto {
@@ -104,14 +104,14 @@ class CorporateRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'companyName': companyName,
-        if (gstin != null) 'gstin': gstin,
-        'officialEmailDomain': officialEmailDomain,
-        'designation': designation,
-        'estimatedPasses': estimatedPasses,
-        if (csrFocus != null) 'csrFocus': csrFocus,
-        if (billingAddress != null) 'billingAddress': billingAddress,
-      };
+    'companyName': companyName,
+    if (gstin != null) 'gstin': gstin,
+    'officialEmailDomain': officialEmailDomain,
+    'designation': designation,
+    'estimatedPasses': estimatedPasses,
+    if (csrFocus != null) 'csrFocus': csrFocus,
+    if (billingAddress != null) 'billingAddress': billingAddress,
+  };
 }
 
 class SchoolRegistrationDto {
@@ -134,14 +134,14 @@ class SchoolRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'schoolName': schoolName,
-        'boardAffiliation': boardAffiliation,
-        'city': city,
-        'teacherInCharge': teacherInCharge,
-        'teacherDesignation': teacherDesignation,
-        'estimatedStudents': estimatedStudents,
-        'parentalConsentAgreed': parentalConsentAgreed,
-      };
+    'schoolName': schoolName,
+    'boardAffiliation': boardAffiliation,
+    'city': city,
+    'teacherInCharge': teacherInCharge,
+    'teacherDesignation': teacherDesignation,
+    'estimatedStudents': estimatedStudents,
+    'parentalConsentAgreed': parentalConsentAgreed,
+  };
 }
 
 class SponsorRegistrationDto {
@@ -162,13 +162,14 @@ class SponsorRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'brandName': brandName,
-        'industry': industry,
-        'tierInterest': tierInterest,
-        'budgetBand': budgetBand,
-        if (brandWebsite != null) 'brandWebsite': brandWebsite,
-        if (proposalDeliverables != null) 'proposalDeliverables': proposalDeliverables,
-      };
+    'brandName': brandName,
+    'industry': industry,
+    'tierInterest': tierInterest,
+    'budgetBand': budgetBand,
+    if (brandWebsite != null) 'brandWebsite': brandWebsite,
+    if (proposalDeliverables != null)
+      'proposalDeliverables': proposalDeliverables,
+  };
 }
 
 class VendorRegistrationDto {
@@ -189,13 +190,13 @@ class VendorRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'businessName': businessName,
-        'stallCategory': stallCategory,
-        'stallSize': stallSize,
-        if (categoryOther != null) 'categoryOther': categoryOther,
-        if (fssaiNumber != null) 'fssaiNumber': fssaiNumber,
-        'electricPowerRequired': electricPowerRequired,
-      };
+    'businessName': businessName,
+    'stallCategory': stallCategory,
+    'stallSize': stallSize,
+    if (categoryOther != null) 'categoryOther': categoryOther,
+    if (fssaiNumber != null) 'fssaiNumber': fssaiNumber,
+    'electricPowerRequired': electricPowerRequired,
+  };
 }
 
 class TourismRegistrationDto {
@@ -216,11 +217,12 @@ class TourismRegistrationDto {
   });
 
   Map<String, dynamic> toJson() => {
-        'businessName': businessName,
-        'serviceType': serviceType,
-        'location': location,
-        if (distanceFromStartLine != null) 'distanceFromStartLine': distanceFromStartLine,
-        'inventoryCapacity': inventoryCapacity,
-        if (discountOffering != null) 'discountOffering': discountOffering,
-      };
+    'businessName': businessName,
+    'serviceType': serviceType,
+    'location': location,
+    if (distanceFromStartLine != null)
+      'distanceFromStartLine': distanceFromStartLine,
+    'inventoryCapacity': inventoryCapacity,
+    if (discountOffering != null) 'discountOffering': discountOffering,
+  };
 }

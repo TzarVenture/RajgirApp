@@ -15,28 +15,40 @@ import 'package:rajgir_marathon/widgets/custom_button.dart';
 
 void main() {
   group('Rajgir Marathon Business Logic Tests', () {
-    test('PriceQuote calculates correct fee and coupon discount for Half Marathon', () {
-      // 21.1 KM base fee is 1499
-      final quoteNoCoupon = PriceQuote.calculate('21.1 KM');
-      expect(quoteNoCoupon.category.distance, '21.1 KM');
-      expect(quoteNoCoupon.gross, 1499);
-      expect(quoteNoCoupon.discount, 0);
-      expect(quoteNoCoupon.net, 1499);
+    test(
+      'PriceQuote calculates correct fee and coupon discount for Half Marathon',
+      () {
+        // 21.1 KM base fee is 1499
+        final quoteNoCoupon = PriceQuote.calculate('21.1 KM');
+        expect(quoteNoCoupon.category.distance, '21.1 KM');
+        expect(quoteNoCoupon.gross, 1499);
+        expect(quoteNoCoupon.discount, 0);
+        expect(quoteNoCoupon.net, 1499);
 
-      // RAJGIR100 gives 10% discount
-      final quotePercentCoupon = PriceQuote.calculate('21.1 KM', couponCode: 'RAJGIR100');
-      expect(quotePercentCoupon.discount, (1499 * 0.1).round());
-      expect(quotePercentCoupon.net, 1499 - (1499 * 0.1).round());
+        // RAJGIR100 gives 10% discount
+        final quotePercentCoupon = PriceQuote.calculate(
+          '21.1 KM',
+          couponCode: 'RAJGIR100',
+        );
+        expect(quotePercentCoupon.discount, (1499 * 0.1).round());
+        expect(quotePercentCoupon.net, 1499 - (1499 * 0.1).round());
 
-      // EARLYBIRD gives 200 flat discount
-      final quoteFlatCoupon = PriceQuote.calculate('21.1 KM', couponCode: 'EARLYBIRD');
-      expect(quoteFlatCoupon.discount, 200);
-      expect(quoteFlatCoupon.net, 1299);
-    });
+        // EARLYBIRD gives 200 flat discount
+        final quoteFlatCoupon = PriceQuote.calculate(
+          '21.1 KM',
+          couponCode: 'EARLYBIRD',
+        );
+        expect(quoteFlatCoupon.discount, 200);
+        expect(quoteFlatCoupon.net, 1299);
+      },
+    );
 
     test('PriceQuote calculates with add-ons correctly', () {
       // 42.2 KM is 1999 + Hoodie (899)
-      final quote = PriceQuote.calculate('42.2 KM', selectedAddonIds: ['hoodie']);
+      final quote = PriceQuote.calculate(
+        '42.2 KM',
+        selectedAddonIds: ['hoodie'],
+      );
       expect(quote.gross, 1999 + 899);
       expect(quote.net, 1999 + 899);
     });
@@ -63,7 +75,9 @@ void main() {
   });
 
   group('Widget Component Tests', () {
-    testWidgets('CustomButton renders text and triggers callback', (WidgetTester tester) async {
+    testWidgets('CustomButton renders text and triggers callback', (
+      WidgetTester tester,
+    ) async {
       bool tapped = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -111,108 +125,156 @@ void main() {
 
     test('RegistrationGuard.dashboardForRole maps all 9 app roles to correct dashboards', () {
       expect(RegistrationGuard.dashboardForRole(null), isNull);
-      expect(RegistrationGuard.dashboardForRole(ApiRole.RUNNER), isA<RunnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.VOLUNTEER), isA<VolunteerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.INFLUENCER), isA<InfluencerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.TEAM_CAPTAIN), isA<GroupPartnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.CORPORATE_MANAGER), isA<GroupPartnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.SCHOOL_COORDINATOR), isA<GroupPartnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.SPONSOR), isA<GroupPartnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.VENDOR), isA<GroupPartnerDashboardScreen>());
-      expect(RegistrationGuard.dashboardForRole(ApiRole.TOURISM_PARTNER), isA<GroupPartnerDashboardScreen>());
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.RUNNER),
+        isA<RunnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.VOLUNTEER),
+        isA<VolunteerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.INFLUENCER),
+        isA<InfluencerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.TEAM_CAPTAIN),
+        isA<GroupPartnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.CORPORATE_MANAGER),
+        isA<GroupPartnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.SCHOOL_COORDINATOR),
+        isA<GroupPartnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.SPONSOR),
+        isA<GroupPartnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.VENDOR),
+        isA<GroupPartnerDashboardScreen>(),
+      );
+      expect(
+        RegistrationGuard.dashboardForRole(ApiRole.TOURISM_PARTNER),
+        isA<GroupPartnerDashboardScreen>(),
+      );
     });
 
-    test('AuthProvider singleton notifies listeners on syncUser login and logout', () {
-      int notifications = 0;
-      final provider = AuthProvider();
-      void listener() => notifications++;
-      provider.addListener(listener);
+    test(
+      'AuthProvider singleton notifies listeners on syncUser login and logout',
+      () {
+        int notifications = 0;
+        final provider = AuthProvider();
+        void listener() => notifications++;
+        provider.addListener(listener);
 
-      final volunteer = ApiUser(
-        id: 'v-1',
-        email: 'vol@example.com',
-        fullName: 'Sam Volunteer',
-        role: ApiRole.VOLUNTEER,
-        status: AccountStatus.ACTIVE,
-        emailVerified: true,
-      );
-      provider.syncUser(volunteer);
-      expect(provider.isAuthenticated, isTrue);
-      expect(provider.currentUser?.role, ApiRole.VOLUNTEER);
-      expect(notifications, 1);
+        final volunteer = ApiUser(
+          id: 'v-1',
+          email: 'vol@example.com',
+          fullName: 'Sam Volunteer',
+          role: ApiRole.VOLUNTEER,
+          status: AccountStatus.ACTIVE,
+          emailVerified: true,
+        );
+        provider.syncUser(volunteer);
+        expect(provider.isAuthenticated, isTrue);
+        expect(provider.currentUser?.role, ApiRole.VOLUNTEER);
+        expect(notifications, 1);
 
-      provider.syncUser(null);
-      expect(provider.isAuthenticated, isFalse);
-      expect(provider.currentUser, isNull);
-      expect(notifications, 2);
+        provider.syncUser(null);
+        expect(provider.isAuthenticated, isFalse);
+        expect(provider.currentUser, isNull);
+        expect(notifications, 2);
 
-      provider.removeListener(listener);
-    });
+        provider.removeListener(listener);
+      },
+    );
 
-    testWidgets('RegistrationGuard.showAlreadyRegisteredDialog blocks cross-role registration',
-        (WidgetTester tester) async {
-      final volunteer = ApiUser(
-        id: 'v-1',
-        email: 'sam@example.com',
-        fullName: 'Sam Volunteer',
-        role: ApiRole.VOLUNTEER,
-        status: AccountStatus.ACTIVE,
-        emailVerified: true,
-      );
+    testWidgets(
+      'RegistrationGuard.showAlreadyRegisteredDialog blocks cross-role registration',
+      (WidgetTester tester) async {
+        final volunteer = ApiUser(
+          id: 'v-1',
+          email: 'sam@example.com',
+          fullName: 'Sam Volunteer',
+          role: ApiRole.VOLUNTEER,
+          status: AccountStatus.ACTIVE,
+          emailVerified: true,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: ElevatedButton(
-                onPressed: () => RegistrationGuard.showAlreadyRegisteredDialog(
-                  context,
-                  user: volunteer,
-                  attemptedRoleLabel: 'Runner',
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () =>
+                      RegistrationGuard.showAlreadyRegisteredDialog(
+                        context,
+                        user: volunteer,
+                        attemptedRoleLabel: 'Runner',
+                      ),
+                  child: const Text('Try Register'),
                 ),
-                child: const Text('Try Register'),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Try Register'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Try Register'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Already registered'), findsOneWidget);
-      expect(find.textContaining('Sam Volunteer, this account is registered as Volunteer.'), findsOneWidget);
-      expect(find.textContaining('so it cannot also register as Runner.'), findsOneWidget);
+        expect(find.text('Already registered'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Sam Volunteer, this account is registered as Volunteer.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('so it cannot also register as Runner.'),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-      expect(find.text('Already registered'), findsNothing);
-    });
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.text('Already registered'), findsNothing);
+      },
+    );
 
-    test('RaceCategory.fromJson & PriceQuote support dynamic backend categories', () {
-      final liveCat = RaceCategory.fromJson({
-        'id': 'ba1525bb-58b7-43d8-be29-801851cff3e7',
-        'distance': '35 KM',
-        'title': 'Happy Marathon',
-        'fee': 800,
-        'minAge': 18,
-        'startTime': '05:00',
-        'cutoffMinutes': 360,
-        'capacity': 1000,
-        'isTimed': true,
-        'isActive': true,
-        'spotsLeft': 997,
-      });
-      expect(liveCat.distance, '35 KM');
-      expect(liveCat.formattedStartTime, '05:00 AM');
-      expect(liveCat.formattedCutoff, '6h 00m');
-      expect(liveCat.spotsLeft, 997);
+    test(
+      'RaceCategory.fromJson & PriceQuote support dynamic backend categories',
+      () {
+        final liveCat = RaceCategory.fromJson({
+          'id': 'ba1525bb-58b7-43d8-be29-801851cff3e7',
+          'distance': '35 KM',
+          'title': 'Happy Marathon',
+          'fee': 800,
+          'minAge': 18,
+          'startTime': '05:00',
+          'cutoffMinutes': 360,
+          'capacity': 1000,
+          'isTimed': true,
+          'isActive': true,
+          'spotsLeft': 997,
+        });
+        expect(liveCat.distance, '35 KM');
+        expect(liveCat.formattedStartTime, '05:00 AM');
+        expect(liveCat.formattedCutoff, '6h 00m');
+        expect(liveCat.spotsLeft, 997);
 
-      final quote = PriceQuote.calculate('35 KM', categories: [liveCat], couponCode: 'EARLYBIRD');
-      expect(quote.gross, 800);
-      expect(quote.discount, 200);
-      expect(quote.net, 600);
-    });
+        final quote = PriceQuote.calculate(
+          '35 KM',
+          categories: [liveCat],
+          couponCode: 'EARLYBIRD',
+        );
+        expect(quote.gross, 800);
+        expect(quote.discount, 200);
+        expect(quote.net, 600);
+      },
+    );
 
     test('RunnerCategoryOps, TrainingPlanSummary, and GstBreakdown match backend/web rules', () {
       final reg = RunnerRegistration.fromJson({
@@ -276,41 +338,44 @@ void main() {
       expect(gstOutside.igst, gstOutside.totalGst);
     });
 
-    test('BibPdfGenerator produces valid PDF bytes with front, back & QR', () async {
-      final reg = RunnerRegistration.fromJson({
-        'id': 'reg-pdf-1',
-        'registrationNumber': 'RJG-2027-3K-9828',
-        'distance': '2 KM',
-        'raceTitle': '2K Heritage Fun Run',
-        'baseFee': 499,
-        'firstName': 'Sam',
-        'lastName': 'Runner',
-        'email': 'sam@example.com',
-        'phone': '9876543210',
-        'dateOfBirth': '1998-05-10',
-        'ageOnRaceDay': 29,
-        'gender': 'Male',
-        'bibName': 'SAM',
-        'bloodGroup': 'O+',
-        'tshirtSize': 'L',
-        'emergencyName': 'Alex',
-        'emergencyRelation': 'Brother',
-        'emergencyPhone': '9876543211',
-        'city': 'Patna',
-        'state': 'Bihar',
-        'pincode': '800001',
-        'grossAmount': 499,
-        'netAmount': 499,
-        'paymentStatus': 'CONFIRMED',
-        'qrCodeToken': 'token-xyz-123',
-        'waiverAgreed': true,
-        'createdAt': '2026-11-18T10:00:00Z',
-      });
-      final ops = RunnerCategoryOps.fromRegistration(reg);
-      final bytes = await BibPdfGenerator.buildPdfBytes(reg, ops);
-      expect(bytes.length, greaterThan(500));
-      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-    });
+    test(
+      'BibPdfGenerator produces valid PDF bytes with front, back & QR',
+      () async {
+        final reg = RunnerRegistration.fromJson({
+          'id': 'reg-pdf-1',
+          'registrationNumber': 'RJG-2027-3K-9828',
+          'distance': '2 KM',
+          'raceTitle': '2K Heritage Fun Run',
+          'baseFee': 499,
+          'firstName': 'Sam',
+          'lastName': 'Runner',
+          'email': 'sam@example.com',
+          'phone': '9876543210',
+          'dateOfBirth': '1998-05-10',
+          'ageOnRaceDay': 29,
+          'gender': 'Male',
+          'bibName': 'SAM',
+          'bloodGroup': 'O+',
+          'tshirtSize': 'L',
+          'emergencyName': 'Alex',
+          'emergencyRelation': 'Brother',
+          'emergencyPhone': '9876543211',
+          'city': 'Patna',
+          'state': 'Bihar',
+          'pincode': '800001',
+          'grossAmount': 499,
+          'netAmount': 499,
+          'paymentStatus': 'CONFIRMED',
+          'qrCodeToken': 'token-xyz-123',
+          'waiverAgreed': true,
+          'createdAt': '2026-11-18T10:00:00Z',
+        });
+        final ops = RunnerCategoryOps.fromRegistration(reg);
+        final bytes = await BibPdfGenerator.buildPdfBytes(reg, ops);
+        expect(bytes.length, greaterThan(500));
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      },
+    );
 
     test('RaceCategory parses terrain/perks/window and Community models deserialize cleanly', () {
       final cat = RaceCategory.fromJson({

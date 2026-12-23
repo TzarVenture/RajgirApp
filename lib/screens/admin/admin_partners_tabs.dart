@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -9,7 +10,8 @@ class AdminPartnersTourismTab extends StatefulWidget {
   const AdminPartnersTourismTab({super.key});
 
   @override
-  State<AdminPartnersTourismTab> createState() => _AdminPartnersTourismTabState();
+  State<AdminPartnersTourismTab> createState() =>
+      _AdminPartnersTourismTabState();
 }
 
 class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
@@ -35,8 +37,12 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
       final pkgs = await _api.getAdminTourismPackages();
       if (mounted) {
         setState(() {
-          _offers = ((sponsors['offers'] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
-          _giveaways = ((sponsors['giveaways'] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+          _offers = ((sponsors['offers'] as List?) ?? const [])
+              .map((e) => (e as Map).cast<String, dynamic>())
+              .toList();
+          _giveaways = ((sponsors['giveaways'] as List?) ?? const [])
+              .map((e) => (e as Map).cast<String, dynamic>())
+              .toList();
           _stalls = stalls;
           _tourismPackages = pkgs;
         });
@@ -50,7 +56,10 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
       await _api.reviewAdminSponsorOffer(id, decision);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -59,7 +68,10 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
       await _api.reviewAdminSponsorGiveaway(id, decision);
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -68,11 +80,16 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
       await _api.reviewAdminTourismPackage(
         id,
         decision,
-        note: decision == 'reject' ? 'Please update details and resubmit.' : null,
+        note: decision == 'reject'
+            ? 'Please update details and resubmit.'
+            : null,
       );
       _load();
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -88,13 +105,19 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
               const SizedBox(width: 8),
               Expanded(child: _subChip(1, 'Stalls (${_stalls.length})')),
               const SizedBox(width: 8),
-              Expanded(child: _subChip(2, 'Tourism (${_tourismPackages.length})')),
+              Expanded(
+                child: _subChip(2, 'Tourism (${_tourismPackages.length})'),
+              ),
             ],
           ),
         ),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppTheme.crimsonPrimary,
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
@@ -102,8 +125,8 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
                     children: _section == 0
                         ? _buildSponsorsList()
                         : _section == 1
-                            ? _buildStallsList()
-                            : _buildTourismList(),
+                        ? _buildStallsList()
+                        : _buildTourismList(),
                   ),
                 ),
         ),
@@ -120,7 +143,9 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
         decoration: BoxDecoration(
           color: active ? AppTheme.crimsonPrimary : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight),
+          border: Border.all(
+            color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+          ),
         ),
         child: Center(
           child: Text(
@@ -140,11 +165,18 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
 
   List<Widget> _buildSponsorsList() {
     if (_offers.isEmpty && _giveaways.isEmpty) {
-      return const [StatusCard(child: Text('No sponsor offers or giveaways submitted yet.'))];
+      return const [
+        StatusCard(
+          child: Text('No sponsor offers or giveaways submitted yet.'),
+        ),
+      ];
     }
     return [
       if (_offers.isNotEmpty) ...[
-        const Text('Sponsorship Offers', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        const Text(
+          'Sponsorship Offers',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 8),
         ..._offers.map((o) {
           final status = (o['status'] ?? 'PENDING').toString();
@@ -156,23 +188,44 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(o['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      MetricBadge(label: status, variant: status == 'APPROVED' ? BadgeVariant.success : BadgeVariant.warning),
+                      Expanded(
+                        child: Text(
+                          o['title'] as String? ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      MetricBadge(
+                        label: status,
+                        variant: status == 'APPROVED'
+                            ? BadgeVariant.success
+                            : BadgeVariant.warning,
+                      ),
                     ],
                   ),
-                  Text('${o['offerCategory'] ?? ''}', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                  Text(
+                    '${o['offerCategory'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                   if (status == 'PENDING') ...[
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         ElevatedButton(
-                          onPressed: () => _reviewOffer(o['id'].toString(), 'approve'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                          onPressed: () =>
+                              _reviewOffer(o['id'].toString(), 'approve'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.successGreen,
+                            foregroundColor: Colors.white,
+                          ),
                           child: const Text('Approve'),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton(
-                          onPressed: () => _reviewOffer(o['id'].toString(), 'reject'),
+                          onPressed: () =>
+                              _reviewOffer(o['id'].toString(), 'reject'),
                           child: const Text('Reject'),
                         ),
                       ],
@@ -186,7 +239,10 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
       ],
       if (_giveaways.isNotEmpty) ...[
         const SizedBox(height: 8),
-        const Text('Sponsor Giveaways', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        const Text(
+          'Sponsor Giveaways',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 8),
         ..._giveaways.map((g) {
           final status = (g['status'] ?? 'PENDING').toString();
@@ -198,24 +254,44 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(g['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      MetricBadge(label: status, variant: status == 'APPROVED' ? BadgeVariant.success : BadgeVariant.warning),
+                      Expanded(
+                        child: Text(
+                          g['title'] as String? ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      MetricBadge(
+                        label: status,
+                        variant: status == 'APPROVED'
+                            ? BadgeVariant.success
+                            : BadgeVariant.warning,
+                      ),
                     ],
                   ),
-                  Text('${g['distributionChannel'] ?? ''} · ${g['quantity'] ?? ''}',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                  Text(
+                    '${g['distributionChannel'] ?? ''} · ${g['quantity'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                   if (status == 'PENDING') ...[
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         ElevatedButton(
-                          onPressed: () => _reviewGiveaway(g['id'].toString(), 'approve'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                          onPressed: () =>
+                              _reviewGiveaway(g['id'].toString(), 'approve'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.successGreen,
+                            foregroundColor: Colors.white,
+                          ),
                           child: const Text('Approve'),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton(
-                          onPressed: () => _reviewGiveaway(g['id'].toString(), 'reject'),
+                          onPressed: () =>
+                              _reviewGiveaway(g['id'].toString(), 'reject'),
                           child: const Text('Reject'),
                         ),
                       ],
@@ -245,13 +321,26 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Stall ${s['stallNumber'] ?? s['number'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${s['stallSize'] ?? s['size'] ?? ''} · ₹${s['feeInr'] ?? s['priceInr'] ?? 0}',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                    Text(
+                      'Stall ${s['stallNumber'] ?? s['number'] ?? ''}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '${s['stallSize'] ?? s['size'] ?? ''} · ₹${s['feeInr'] ?? s['priceInr'] ?? 0}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              MetricBadge(label: status, variant: status == 'ASSIGNED' ? BadgeVariant.success : BadgeVariant.neutral),
+              MetricBadge(
+                label: status,
+                variant: status == 'ASSIGNED'
+                    ? BadgeVariant.success
+                    : BadgeVariant.neutral,
+              ),
             ],
           ),
         ),
@@ -261,7 +350,9 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
 
   List<Widget> _buildTourismList() {
     if (_tourismPackages.isEmpty) {
-      return const [StatusCard(child: Text('No tourism packages submitted yet.'))];
+      return const [
+        StatusCard(child: Text('No tourism packages submitted yet.')),
+      ];
     }
     return _tourismPackages.map((p) {
       final status = (p['status'] ?? 'DRAFT').toString().toUpperCase();
@@ -274,12 +365,28 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(p['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  MetricBadge(label: status, variant: status == 'APPROVED' ? BadgeVariant.success : BadgeVariant.warning),
+                  Expanded(
+                    child: Text(
+                      p['title'] as String? ?? '',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  MetricBadge(
+                    label: status,
+                    variant: status == 'APPROVED'
+                        ? BadgeVariant.success
+                        : BadgeVariant.warning,
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
-              Text('${p['kind'] ?? ''} · ₹${p['priceInr'] ?? 0}', style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+              Text(
+                '${p['kind'] ?? ''} · ₹${p['priceInr'] ?? 0}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.slateMuted,
+                ),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -287,19 +394,27 @@ class _AdminPartnersTourismTabState extends State<AdminPartnersTourismTab> {
                 children: [
                   if (status == 'PENDING_REVIEW' || status == 'SUBMITTED')
                     ElevatedButton(
-                      onPressed: () => _reviewTourism(p['id'].toString(), 'approve'),
-                      style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successGreen, foregroundColor: Colors.white),
+                      onPressed: () =>
+                          _reviewTourism(p['id'].toString(), 'approve'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.successGreen,
+                        foregroundColor: Colors.white,
+                      ),
                       child: const Text('Approve'),
                     ),
                   if (status == 'PENDING_REVIEW' || status == 'SUBMITTED')
                     OutlinedButton(
-                      onPressed: () => _reviewTourism(p['id'].toString(), 'reject'),
+                      onPressed: () =>
+                          _reviewTourism(p['id'].toString(), 'reject'),
                       child: const Text('Reject'),
                     ),
                   if (status == 'APPROVED')
                     OutlinedButton(
                       onPressed: () async {
-                        await _api.featureAdminTourismPackage(p['id'].toString(), !featured);
+                        await _api.featureAdminTourismPackage(
+                          p['id'].toString(),
+                          !featured,
+                        );
                         _load();
                       },
                       child: Text(featured ? 'Unfeature' : 'Feature'),

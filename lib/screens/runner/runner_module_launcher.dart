@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -91,7 +92,9 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not load your runner record.');
+      if (mounted) {
+        setState(() => _error = 'Could not load your runner record.');
+      }
     }
   }
 
@@ -107,23 +110,35 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.flag_outlined, size: 46, color: AppTheme.crimsonPrimary),
+                    const Icon(
+                      Icons.flag_outlined,
+                      size: 46,
+                      color: AppTheme.crimsonPrimary,
+                    ),
                     const SizedBox(height: 12),
                     const Text(
                       'Choose your race first',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'Pick a race category to unlock your bib pass, splits, training plan, and invoice.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.slateMuted,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () {
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const RunnerChooseRaceScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const RunnerChooseRaceScreen(),
+                          ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -135,17 +150,24 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
                   ],
                 )
               : _error != null
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.error_outline_rounded, size: 42, color: AppTheme.crimsonPrimary),
-                        const SizedBox(height: 10),
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 14),
-                        OutlinedButton(onPressed: _launch, child: const Text('Retry')),
-                      ],
-                    )
-                  : const CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 42,
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      onPressed: _launch,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                )
+              : const CircularProgressIndicator(color: AppTheme.crimsonPrimary),
         ),
       ),
     );

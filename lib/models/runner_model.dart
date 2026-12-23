@@ -50,7 +50,10 @@ class RaceCategory {
     final isTimed = json['isTimed'] as bool? ?? true;
     final rawPerks = json['perks'];
     final perks = rawPerks is List
-        ? rawPerks.map((p) => p.toString().trim()).where((p) => p.isNotEmpty).toList()
+        ? rawPerks
+              .map((p) => p.toString().trim())
+              .where((p) => p.isNotEmpty)
+              .toList()
         : const <String>[];
     return RaceCategory(
       id: json['id'] as String?,
@@ -58,7 +61,8 @@ class RaceCategory {
       title: json['title'] as String? ?? distance,
       fee: (json['fee'] as num?)?.toInt() ?? 0,
       minAge: (json['minAge'] as num?)?.toInt() ?? 18,
-      description: json['description'] as String? ??
+      description:
+          json['description'] as String? ??
           (isTimed
               ? 'RFID chip-timed race through the heritage hills of Rajgir.'
               : 'Scenic community fun run celebrating Rajgir heritage.'),
@@ -113,7 +117,8 @@ const List<RaceCategory> kRaceCategories = [
     title: 'Full Heritage Marathon',
     fee: 1999,
     minAge: 18,
-    description: 'Challenging scenic course through Ratnagiri Hills and ancient stupas.',
+    description:
+        'Challenging scenic course through Ratnagiri Hills and ancient stupas.',
   ),
   RaceCategory(
     distance: '21.1 KM',
@@ -127,14 +132,16 @@ const List<RaceCategory> kRaceCategories = [
     title: 'Rajgir Hill Challenge',
     fee: 999,
     minAge: 15,
-    description: 'Exciting hill course for fitness enthusiasts and competitive runners.',
+    description:
+        'Exciting hill course for fitness enthusiasts and competitive runners.',
   ),
   RaceCategory(
     distance: '5 KM',
     title: 'Heritage Dream Run',
     fee: 699,
     minAge: 10,
-    description: 'Scenic community run celebrating history, culture, and wellness.',
+    description:
+        'Scenic community run celebrating history, culture, and wellness.',
   ),
   RaceCategory(
     distance: '3 KM',
@@ -150,11 +157,7 @@ class AddonItem {
   final String title;
   final int price;
 
-  const AddonItem({
-    required this.id,
-    required this.title,
-    required this.price,
-  });
+  const AddonItem({required this.id, required this.title, required this.price});
 
   factory AddonItem.fromJson(Map<String, dynamic> json) {
     return AddonItem(
@@ -213,7 +216,9 @@ class PriceQuote {
     List<String> selectedAddonIds = const [],
     String? couponCode,
   }) {
-    final pool = (categories != null && categories.isNotEmpty) ? categories : RaceCategoryCatalog.current;
+    final pool = (categories != null && categories.isNotEmpty)
+        ? categories
+        : RaceCategoryCatalog.current;
     final cat = pool.firstWhere(
       (c) => c.distance == distance,
       orElse: () => pool.first,
@@ -309,7 +314,8 @@ class RaceResult {
       genderRank: (json['genderRank'] as num?)?.toInt(),
       categoryRank: (json['categoryRank'] as num?)?.toInt(),
       ageCategory: json['ageCategory'] as String?,
-      splits: (json['splits'] as List<dynamic>?)
+      splits:
+          (json['splits'] as List<dynamic>?)
               ?.map((s) => ApiSplit.fromJson(s as Map<String, dynamic>))
               .toList() ??
           [],
@@ -421,7 +427,9 @@ class RunnerRegistration {
   factory RunnerRegistration.fromJson(Map<String, dynamic> json) {
     List<AddonItem> parseAddons(dynamic raw) {
       if (raw == null || raw is! List) return [];
-      return raw.map((item) => AddonItem.fromJson(item as Map<String, dynamic>)).toList();
+      return raw
+          .map((item) => AddonItem.fromJson(item as Map<String, dynamic>))
+          .toList();
     }
 
     return RunnerRegistration(
@@ -467,7 +475,9 @@ class RunnerRegistration {
       raceCategory: json['raceCategory'] != null
           ? RaceCategory.fromJson(json['raceCategory'] as Map<String, dynamic>)
           : null,
-      result: json['result'] != null ? RaceResult.fromJson(json['result'] as Map<String, dynamic>) : null,
+      result: json['result'] != null
+          ? RaceResult.fromJson(json['result'] as Map<String, dynamic>)
+          : null,
     );
   }
 }

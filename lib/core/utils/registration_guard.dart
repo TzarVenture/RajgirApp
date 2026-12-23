@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../models/user_model.dart';
 import '../../screens/admin/admin_dashboard_screen.dart';
@@ -61,45 +62,43 @@ class RegistrationGuard {
     BuildContext context, {
     String? initialDistance,
     ApiUser? knownUser,
-  }) =>
-      _openGuarded(
-        context,
-        knownUser: knownUser,
-        matchesTarget: (r) => r == ApiRole.RUNNER,
-        attemptedRoleLabel: 'Runner',
-        dashboardBuilder: (_) => const RunnerDashboardScreen(),
-        registrationBuilder: (_) => RunnerRegistrationWizard(initialDistance: initialDistance),
-      );
+  }) => _openGuarded(
+    context,
+    knownUser: knownUser,
+    matchesTarget: (r) => r == ApiRole.RUNNER,
+    attemptedRoleLabel: 'Runner',
+    dashboardBuilder: (_) => const RunnerDashboardScreen(),
+    registrationBuilder: (_) =>
+        RunnerRegistrationWizard(initialDistance: initialDistance),
+  );
 
   /// Opens [VolunteerRegistrationScreen] only if the signed-in account has no
   /// conflicting role; routes VOLUNTEERs to [VolunteerDashboardScreen].
   static Future<void> openVolunteerRegistration(
     BuildContext context, {
     ApiUser? knownUser,
-  }) =>
-      _openGuarded(
-        context,
-        knownUser: knownUser,
-        matchesTarget: (r) => r == ApiRole.VOLUNTEER,
-        attemptedRoleLabel: 'Volunteer',
-        dashboardBuilder: (_) => const VolunteerDashboardScreen(),
-        registrationBuilder: (_) => const VolunteerRegistrationScreen(),
-      );
+  }) => _openGuarded(
+    context,
+    knownUser: knownUser,
+    matchesTarget: (r) => r == ApiRole.VOLUNTEER,
+    attemptedRoleLabel: 'Volunteer',
+    dashboardBuilder: (_) => const VolunteerDashboardScreen(),
+    registrationBuilder: (_) => const VolunteerRegistrationScreen(),
+  );
 
   /// Opens [InfluencerRegistrationScreen] only if the signed-in account has no
   /// conflicting role; routes INFLUENCERs to [InfluencerDashboardScreen].
   static Future<void> openInfluencerRegistration(
     BuildContext context, {
     ApiUser? knownUser,
-  }) =>
-      _openGuarded(
-        context,
-        knownUser: knownUser,
-        matchesTarget: (r) => r == ApiRole.INFLUENCER,
-        attemptedRoleLabel: 'Influencer',
-        dashboardBuilder: (_) => const InfluencerDashboardScreen(),
-        registrationBuilder: (_) => const InfluencerRegistrationScreen(),
-      );
+  }) => _openGuarded(
+    context,
+    knownUser: knownUser,
+    matchesTarget: (r) => r == ApiRole.INFLUENCER,
+    attemptedRoleLabel: 'Influencer',
+    dashboardBuilder: (_) => const InfluencerDashboardScreen(),
+    registrationBuilder: (_) => const InfluencerRegistrationScreen(),
+  );
 
   /// Opens [GroupPartnerRegistrationScreen] only if the signed-in account has
   /// no conflicting role; routes Group/Partner roles to [GroupPartnerDashboardScreen].
@@ -107,15 +106,15 @@ class RegistrationGuard {
     BuildContext context, {
     String? initialTrack,
     ApiUser? knownUser,
-  }) =>
-      _openGuarded(
-        context,
-        knownUser: knownUser,
-        matchesTarget: isGroupOrPartnerRole,
-        attemptedRoleLabel: 'Group or Partner',
-        dashboardBuilder: (_) => const GroupPartnerDashboardScreen(),
-        registrationBuilder: (_) => GroupPartnerRegistrationScreen(initialTrack: initialTrack),
-      );
+  }) => _openGuarded(
+    context,
+    knownUser: knownUser,
+    matchesTarget: isGroupOrPartnerRole,
+    attemptedRoleLabel: 'Group or Partner',
+    dashboardBuilder: (_) => const GroupPartnerDashboardScreen(),
+    registrationBuilder: (_) =>
+        GroupPartnerRegistrationScreen(initialTrack: initialTrack),
+  );
 
   static Future<void> _openGuarded(
     BuildContext context, {
@@ -154,7 +153,8 @@ class RegistrationGuard {
 
     if (user != null && user.role != null) {
       if (matchesTarget(user.role)) {
-        await Navigator.of(context).push(MaterialPageRoute(builder: dashboardBuilder));
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: dashboardBuilder));
         return;
       }
       await showAlreadyRegisteredDialog(
@@ -165,7 +165,8 @@ class RegistrationGuard {
       return;
     }
 
-    await Navigator.of(context).push(MaterialPageRoute(builder: registrationBuilder));
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: registrationBuilder));
   }
 
   /// Defensive check meant to be called from a registration screen's [initState].
@@ -180,7 +181,8 @@ class RegistrationGuard {
     if (!context.mounted || user == null || user.role == null) return false;
 
     if (matchesTarget(user.role)) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: dashboardBuilder));
+      Navigator.of(context)
+          .pushReplacement(MaterialPageRoute(builder: dashboardBuilder));
       return true;
     }
 
@@ -208,8 +210,12 @@ class RegistrationGuard {
     required ApiUser user,
     required String attemptedRoleLabel,
   }) {
-    final existingLabel = user.role != null ? roleLabel(user.role!) : 'another role';
-    final name = user.fullName.trim().isNotEmpty ? user.fullName.trim() : 'This account';
+    final existingLabel = user.role != null
+        ? roleLabel(user.role!)
+        : 'another role';
+    final name = user.fullName.trim().isNotEmpty
+        ? user.fullName.trim()
+        : 'This account';
 
     return showDialog<void>(
       context: context,
@@ -232,14 +238,21 @@ class RegistrationGuard {
           'Each account can hold one registration, so it cannot also register as $attemptedRoleLabel.\n\n'
           'To register as $attemptedRoleLabel, use a different email and mobile number, '
           'or delete your existing account from your profile.',
-          style: const TextStyle(fontSize: 14, color: AppTheme.charcoalBody, height: 1.45),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppTheme.charcoalBody,
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text(
               'OK',
-              style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppTheme.crimsonPrimary,
+              ),
             ),
           ),
         ],

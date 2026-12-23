@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -67,7 +68,8 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
       final ticket = await ApiClient().getChatTicket();
       final baseUrl = await SessionStorage.getApiBaseUrl();
       final uri = Uri.parse(baseUrl);
-      final origin = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+      final origin =
+          '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
 
       final socket = io.io(
         '$origin/chat',
@@ -123,7 +125,11 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
     if (text.isEmpty || _sending) return;
     if (_socket == null || !_socketReady) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connecting to live chat... Please try again in a second.')),
+        const SnackBar(
+          content: Text(
+            'Connecting to live chat... Please try again in a second.',
+          ),
+        ),
       );
       _connectSocket();
       return;
@@ -149,7 +155,9 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
             _scrollToBottom();
           }
         } else {
-          final err = (resp is Map ? resp['error'] as String? : null) ?? 'Could not send message.';
+          final err =
+              (resp is Map ? resp['error'] as String? : null) ??
+              'Could not send message.';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(err), backgroundColor: AppTheme.errorRed),
           );
@@ -174,7 +182,10 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.community.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+              widget.community.name,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             Text(
               '${widget.community.memberCount} members · ${_socketReady ? "Live" : "Syncing..."}',
               style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
@@ -193,31 +204,43 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  )
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.errorRed)),
-                        ),
-                      )
-                    : _messages.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'No messages yet. Say hello to your club!',
-                              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
-                            ),
-                          )
-                        : ListView.builder(
-                            controller: _scrollCtrl,
-                            padding: const EdgeInsets.all(14),
-                            itemCount: _messages.length,
-                            itemBuilder: (_, idx) {
-                              final msg = _messages[idx];
-                              final isMine = _myUserId != null && msg.senderId == _myUserId;
-                              return _buildMessageBubble(msg, isMine);
-                            },
-                          ),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppTheme.errorRed),
+                      ),
+                    ),
+                  )
+                : _messages.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No messages yet. Say hello to your club!',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _messages.length,
+                    itemBuilder: (_, idx) {
+                      final msg = _messages[idx];
+                      final isMine =
+                          _myUserId != null && msg.senderId == _myUserId;
+                      return _buildMessageBubble(msg, isMine);
+                    },
+                  ),
           ),
           SafeArea(
             top: false,
@@ -240,7 +263,10 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
                         hintText: 'Message ${widget.community.name}...',
                         filled: true,
                         fillColor: AppTheme.inputFill,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(22),
                           borderSide: BorderSide.none,
@@ -256,9 +282,16 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                          : const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                       onPressed: _sending ? null : _sendMessage,
                     ),
                   ),
@@ -277,7 +310,9 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
         decoration: BoxDecoration(
           color: isMine ? AppTheme.crimsonPrimary : Colors.white,
@@ -290,7 +325,11 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
             if (!isMine) ...[
               Text(
                 msg.senderName,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.crimsonPrimary),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.crimsonPrimary,
+                ),
               ),
               const SizedBox(height: 2),
             ],

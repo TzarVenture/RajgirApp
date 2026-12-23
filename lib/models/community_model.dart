@@ -6,7 +6,13 @@ class CommunityGround {
   final String? schedule;
   final String? meetingNote;
 
-  const CommunityGround({required this.name, this.area, this.mapUrl, this.schedule, this.meetingNote});
+  const CommunityGround({
+    required this.name,
+    this.area,
+    this.mapUrl,
+    this.schedule,
+    this.meetingNote,
+  });
 
   static CommunityGround? fromJson(dynamic json) {
     if (json is! Map) return null;
@@ -22,12 +28,13 @@ class CommunityGround {
   }
 
   Map<String, dynamic> toJson() => {
-        'name': name.trim(),
-        if ((area ?? '').trim().isNotEmpty) 'area': area!.trim(),
-        if ((mapUrl ?? '').trim().isNotEmpty) 'mapUrl': mapUrl!.trim(),
-        if ((schedule ?? '').trim().isNotEmpty) 'schedule': schedule!.trim(),
-        if ((meetingNote ?? '').trim().isNotEmpty) 'meetingNote': meetingNote!.trim(),
-      };
+    'name': name.trim(),
+    if ((area ?? '').trim().isNotEmpty) 'area': area!.trim(),
+    if ((mapUrl ?? '').trim().isNotEmpty) 'mapUrl': mapUrl!.trim(),
+    if ((schedule ?? '').trim().isNotEmpty) 'schedule': schedule!.trim(),
+    if ((meetingNote ?? '').trim().isNotEmpty)
+      'meetingNote': meetingNote!.trim(),
+  };
 }
 
 class ClubCommunity {
@@ -89,7 +96,9 @@ class ClubCommunity {
       channelId: json['channelId'] as String?,
       pendingRequests: (json['pendingRequests'] as num?)?.toInt() ?? 0,
       ground: CommunityGround.fromJson(json['ground']),
-      groundName: json['groundName'] as String? ?? (json['ground'] is Map ? json['ground']['name'] as String? : null),
+      groundName:
+          json['groundName'] as String? ??
+          (json['ground'] is Map ? json['ground']['name'] as String? : null),
       visibility: json['visibility'] as String? ?? 'PUBLIC',
       maxMembers: (json['maxMembers'] as num?)?.toInt() ?? 0,
       isFull: json['isFull'] as bool? ?? false,
@@ -118,7 +127,8 @@ class CommunityJoinRequest {
   });
 
   factory CommunityJoinRequest.fromJson(Map<String, dynamic> json) {
-    final person = (json['person'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final person =
+        (json['person'] as Map?)?.cast<String, dynamic>() ?? const {};
     return CommunityJoinRequest(
       id: json['id'] as String? ?? '',
       note: json['note'] as String?,
@@ -240,11 +250,7 @@ class ChatPerson {
   final String name;
   final String? role;
 
-  const ChatPerson({
-    required this.id,
-    required this.name,
-    this.role,
-  });
+  const ChatPerson({required this.id, required this.name, this.role});
 
   factory ChatPerson.fromJson(Map<String, dynamic> json) {
     return ChatPerson(

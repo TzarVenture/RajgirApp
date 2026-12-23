@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -16,7 +17,8 @@ class CommunitiesScreen extends StatefulWidget {
   State<CommunitiesScreen> createState() => _CommunitiesScreenState();
 }
 
-class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTickerProviderStateMixin {
+class _CommunitiesScreenState extends State<CommunitiesScreen>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
   final _searchCtrl = TextEditingController();
 
@@ -89,7 +91,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
           ],
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _loadData),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadData,
+          ),
         ],
       ),
       floatingActionButton: _canCreateCommunity
@@ -98,32 +103,38 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
               backgroundColor: AppTheme.crimsonPrimary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Create Club', style: TextStyle(fontWeight: FontWeight.w700)),
+              label: const Text(
+                'Create Club',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.errorRed)),
-                        const SizedBox(height: 12),
-                        CustomButton(text: 'Retry', onPressed: _loadData),
-                      ],
-                    ),
-                  ),
-                )
-              : TabBarView(
-                  controller: _tabCtrl,
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildMyCommunitiesTab(),
-                    _buildExploreTab(),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppTheme.errorRed),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomButton(text: 'Retry', onPressed: _loadData),
                   ],
                 ),
+              ),
+            )
+          : TabBarView(
+              controller: _tabCtrl,
+              children: [_buildMyCommunitiesTab(), _buildExploreTab()],
+            ),
     );
   }
 
@@ -135,11 +146,19 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.groups_rounded, size: 52, color: AppTheme.coolGrey),
+              const Icon(
+                Icons.groups_rounded,
+                size: 52,
+                color: AppTheme.coolGrey,
+              ),
               const SizedBox(height: 14),
               const Text(
                 'No Club Communities Yet',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.obsidianHeadings,
+                ),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -201,7 +220,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                     children: const [
                       SizedBox(height: 80),
                       Center(
-                        child: Text('No club communities found.', style: TextStyle(color: AppTheme.slateMuted)),
+                        child: Text(
+                          'No club communities found.',
+                          style: TextStyle(color: AppTheme.slateMuted),
+                        ),
                       ),
                     ],
                   )
@@ -232,12 +254,19 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                     children: [
                       Text(
                         c.name,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${c.clubName} · ${c.city}${c.focus != null && c.focus!.isNotEmpty ? " · ${c.focus}" : ""}',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.slateMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -248,7 +277,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
             const SizedBox(height: 10),
             Text(
               c.description,
-              style: const TextStyle(fontSize: 13, color: AppTheme.charcoalBody, height: 1.4),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.charcoalBody,
+                height: 1.4,
+              ),
             ),
             if (c.ground != null) ...[
               const SizedBox(height: 10),
@@ -263,36 +296,60 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
             ],
             if (c.frozen) ...[
               const SizedBox(height: 8),
-              const Text('This community is frozen by the organisers.',
-                  style: TextStyle(fontSize: 12, color: AppTheme.errorRed, fontWeight: FontWeight.w600)),
+              const Text(
+                'This community is frozen by the organisers.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.errorRed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.people_outline_rounded, size: 15, color: AppTheme.slateMuted),
+                const Icon(
+                  Icons.people_outline_rounded,
+                  size: 15,
+                  color: AppTheme.slateMuted,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   '${c.memberCount}${c.maxMembers > 0 ? "/${c.maxMembers}" : ""} member${c.memberCount == 1 ? "" : "s"}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.slateMuted,
+                  ),
                 ),
                 const Spacer(),
                 if (c.isMember && c.channelId != null)
                   ElevatedButton.icon(
                     onPressed: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => CommunityChatScreen(community: c)),
+                        MaterialPageRoute(
+                          builder: (_) => CommunityChatScreen(community: c),
+                        ),
                       );
                     },
-                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 16,
+                    ),
                     label: const Text('Group Chat'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.crimsonPrimary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                     ),
                   )
-                else if ((c.myStatus == 'NONE' || c.myStatus == 'REJECTED') && !c.isFull && !c.frozen)
+                else if ((c.myStatus == 'NONE' || c.myStatus == 'REJECTED') &&
+                    !c.isFull &&
+                    !c.frozen)
                   OutlinedButton(
                     onPressed: () => _openJoinRequestDialog(c),
                     child: const Text('Request to Join'),
@@ -308,7 +365,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                   OutlinedButton.icon(
                     onPressed: () => _openRequestsSheet(c),
                     icon: const Icon(Icons.person_add_outlined, size: 16),
-                    label: Text('Requests${c.pendingRequests > 0 ? " (${c.pendingRequests})" : ""}'),
+                    label: Text(
+                      'Requests${c.pendingRequests > 0 ? " (${c.pendingRequests})" : ""}',
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _openMembersSheet(c),
@@ -328,7 +387,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => _leaveCommunity(c),
-                  child: const Text('Leave Community', style: TextStyle(color: AppTheme.errorRed, fontSize: 12)),
+                  child: const Text(
+                    'Leave Community',
+                    style: TextStyle(color: AppTheme.errorRed, fontSize: 12),
+                  ),
                 ),
               ),
             ],
@@ -370,8 +432,14 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+      ),
     );
   }
 
@@ -394,19 +462,31 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.crimsonPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: sending
                   ? null
                   : () async {
                       setDlgState(() => sending = true);
                       try {
-                        await ApiClient().requestJoinCommunity(c.id, note: noteCtrl.text);
+                        await ApiClient().requestJoinCommunity(
+                          c.id,
+                          note: noteCtrl.text,
+                        );
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            const SnackBar(content: Text('Join request sent!'), backgroundColor: AppTheme.successGreen),
+                            const SnackBar(
+                              content: Text('Join request sent!'),
+                              backgroundColor: AppTheme.successGreen,
+                            ),
                           );
                           _loadData();
                         }
@@ -414,7 +494,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                         setDlgState(() => sending = false);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                            SnackBar(
+                              content: Text(e.message),
+                              backgroundColor: AppTheme.errorRed,
+                            ),
                           );
                         }
                       }
@@ -432,15 +515,17 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
     try {
       await ApiClient().leaveCommunity(c.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Left ${c.name}.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Left ${c.name}.')));
         _loadData();
       }
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppTheme.errorRed,
+          ),
         );
       }
     }
@@ -468,26 +553,34 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                 children: [
                   TextFormField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Community Name'),
-                    validator: (v) => (v ?? '').trim().length < 3 ? 'Min 3 characters' : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Community Name',
+                    ),
+                    validator: (v) =>
+                        (v ?? '').trim().length < 3 ? 'Min 3 characters' : null,
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: cityCtrl,
                     decoration: const InputDecoration(labelText: 'City'),
-                    validator: (v) => (v ?? '').trim().length < 2 ? 'Enter city' : null,
+                    validator: (v) =>
+                        (v ?? '').trim().length < 2 ? 'Enter city' : null,
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: focusCtrl,
-                    decoration: const InputDecoration(labelText: 'Focus (optional)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Focus (optional)',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: descCtrl,
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Description'),
-                    validator: (v) => (v ?? '').trim().length < 10 ? 'Min 10 characters' : null,
+                    validator: (v) => (v ?? '').trim().length < 10
+                        ? 'Min 10 characters'
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   ...ground.fields(),
@@ -496,9 +589,15 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.crimsonPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: saving
                   ? null
                   : () async {
@@ -518,7 +617,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
                         setDlgState(() => saving = false);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                            SnackBar(
+                              content: Text(e.message),
+                              backgroundColor: AppTheme.errorRed,
+                            ),
                           );
                         }
                       }
@@ -544,29 +646,48 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
-          title: Text(c.ground == null ? 'Add Running Ground' : 'Edit Running Ground'),
+          title: Text(
+            c.ground == null ? 'Add Running Ground' : 'Edit Running Ground',
+          ),
           content: Form(
             key: formKey,
-            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: ground.fields())),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: ground.fields(),
+              ),
+            ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.crimsonPrimary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.crimsonPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: saving
                   ? null
                   : () async {
                       if (!formKey.currentState!.validate()) return;
                       setDlgState(() => saving = true);
                       try {
-                        await ApiClient().updateCommunityGround(c.id, ground.value);
+                        await ApiClient().updateCommunityGround(
+                          c.id,
+                          ground.value,
+                        );
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) _loadData();
                       } on ApiException catch (e) {
                         setDlgState(() => saving = false);
                         if (mounted) {
                           ScaffoldMessenger.of(this.context).showSnackBar(
-                            SnackBar(content: Text(e.message), backgroundColor: AppTheme.errorRed),
+                            SnackBar(
+                              content: Text(e.message),
+                              backgroundColor: AppTheme.errorRed,
+                            ),
                           );
                         }
                       }
@@ -591,34 +712,57 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Join Requests · ${c.name}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+              'Join Requests · ${c.name}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             if (requests.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('No pending join requests.', style: TextStyle(color: AppTheme.slateMuted)),
+                child: Text(
+                  'No pending join requests.',
+                  style: TextStyle(color: AppTheme.slateMuted),
+                ),
               )
             else
               ...requests.map(
                 (r) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(r.personName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: r.note != null && r.note!.isNotEmpty ? Text(r.note!) : null,
+                  title: Text(
+                    r.personName,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: r.note != null && r.note!.isNotEmpty
+                      ? Text(r.note!)
+                      : null,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: AppTheme.errorRed),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppTheme.errorRed,
+                        ),
                         onPressed: () async {
-                          await ApiClient().decideCommunityJoinRequest(r.id, approve: false);
+                          await ApiClient().decideCommunityJoinRequest(
+                            r.id,
+                            approve: false,
+                          );
                           if (ctx.mounted) Navigator.pop(ctx);
                           _loadData();
                         },
                       ),
                       IconButton(
-                        icon: const Icon(Icons.check_circle_rounded, color: AppTheme.successGreen),
+                        icon: const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppTheme.successGreen,
+                        ),
                         onPressed: () async {
-                          await ApiClient().decideCommunityJoinRequest(r.id, approve: true);
+                          await ApiClient().decideCommunityJoinRequest(
+                            r.id,
+                            approve: true,
+                          );
                           if (ctx.mounted) Navigator.pop(ctx);
                           _loadData();
                         },
@@ -644,17 +788,26 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Members (${members.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+              'Members (${members.length})',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             ...members.map(
               (m) => ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Text(
+                  m.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 subtitle: Text(m.isOwner ? 'Owner' : (m.role ?? 'Member')),
                 trailing: m.isOwner
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.remove_circle_outline_rounded, color: AppTheme.errorRed),
+                        icon: const Icon(
+                          Icons.remove_circle_outline_rounded,
+                          color: AppTheme.errorRed,
+                        ),
                         onPressed: () async {
                           await ApiClient().removeCommunityMember(c.id, m.id);
                           if (ctx.mounted) Navigator.pop(ctx);
@@ -670,76 +823,94 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> with SingleTicker
   }
 }
 
-
 /// Form controllers for a community ground (mirrors backend CommunityGroundDto limits).
 class _GroundControllers {
   static final _mapsUrl = RegExp(
-      r'^https://(?:(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?/maps|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?/|maps\.app\.goo\.gl/|goo\.gl/maps/)\S*$',
-      caseSensitive: false);
+    r'^https://(?:(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?/maps|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?/|maps\.app\.goo\.gl/|goo\.gl/maps/)\S*$',
+    caseSensitive: false,
+  );
   final TextEditingController name, area, mapUrl, schedule, note;
 
   _GroundControllers([CommunityGround? g])
-      : name = TextEditingController(text: g?.name ?? ''),
-        area = TextEditingController(text: g?.area ?? ''),
-        mapUrl = TextEditingController(text: g?.mapUrl ?? ''),
-        schedule = TextEditingController(text: g?.schedule ?? ''),
-        note = TextEditingController(text: g?.meetingNote ?? '');
+    : name = TextEditingController(text: g?.name ?? ''),
+      area = TextEditingController(text: g?.area ?? ''),
+      mapUrl = TextEditingController(text: g?.mapUrl ?? ''),
+      schedule = TextEditingController(text: g?.schedule ?? ''),
+      note = TextEditingController(text: g?.meetingNote ?? '');
 
   CommunityGround get value => CommunityGround(
-        name: name.text.trim(),
-        area: area.text,
-        mapUrl: mapUrl.text,
-        schedule: schedule.text,
-        meetingNote: note.text,
-      );
+    name: name.text.trim(),
+    area: area.text,
+    mapUrl: mapUrl.text,
+    schedule: schedule.text,
+    meetingNote: note.text,
+  );
 
-  String? Function(String?) _max(int n) => (v) => (v ?? '').trim().length > n ? 'Max $n characters' : null;
+  String? Function(String?) _max(int n) =>
+      (v) => (v ?? '').trim().length > n ? 'Max $n characters' : null;
 
   List<Widget> fields() => [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: Text('Where your group runs', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: name,
-          decoration: const InputDecoration(labelText: 'Ground name', hintText: 'e.g. Rajgir Sports Complex'),
-          validator: (v) {
-            final t = (v ?? '').trim();
-            return t.length < 2 || t.length > 80 ? 'Ground name must be 2 to 80 characters' : null;
-          },
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: area,
-          decoration: const InputDecoration(labelText: 'Area / landmark (optional)'),
-          validator: _max(120),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: schedule,
-          decoration: const InputDecoration(labelText: 'Run days & time (optional)', hintText: 'Sun 6:00 AM, Wed 6:30 AM'),
-          validator: _max(80),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: mapUrl,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Google Maps link (optional)'),
-          validator: (v) {
-            final t = (v ?? '').trim();
-            if (t.isEmpty) return null;
-            if (t.length > 500 || !_mapsUrl.hasMatch(t)) return 'Paste a Google Maps link';
-            return null;
-          },
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: note,
-          decoration: const InputDecoration(labelText: 'Meeting point (optional)'),
-          validator: _max(200),
-        ),
-      ];
+    const Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        'Where your group runs',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+      ),
+    ),
+    const SizedBox(height: 6),
+    TextFormField(
+      controller: name,
+      decoration: const InputDecoration(
+        labelText: 'Ground name',
+        hintText: 'e.g. Rajgir Sports Complex',
+      ),
+      validator: (v) {
+        final t = (v ?? '').trim();
+        return t.length < 2 || t.length > 80
+            ? 'Ground name must be 2 to 80 characters'
+            : null;
+      },
+    ),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: area,
+      decoration: const InputDecoration(
+        labelText: 'Area / landmark (optional)',
+      ),
+      validator: _max(120),
+    ),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: schedule,
+      decoration: const InputDecoration(
+        labelText: 'Run days & time (optional)',
+        hintText: 'Sun 6:00 AM, Wed 6:30 AM',
+      ),
+      validator: _max(80),
+    ),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: mapUrl,
+      keyboardType: TextInputType.url,
+      decoration: const InputDecoration(
+        labelText: 'Google Maps link (optional)',
+      ),
+      validator: (v) {
+        final t = (v ?? '').trim();
+        if (t.isEmpty) return null;
+        if (t.length > 500 || !_mapsUrl.hasMatch(t)) {
+          return 'Paste a Google Maps link';
+        }
+        return null;
+      },
+    ),
+    const SizedBox(height: 8),
+    TextFormField(
+      controller: note,
+      decoration: const InputDecoration(labelText: 'Meeting point (optional)'),
+      validator: _max(200),
+    ),
+  ];
 
   void dispose() {
     for (final c in [name, area, mapUrl, schedule, note]) {
@@ -754,7 +925,10 @@ class _GroundTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sub = [ground.area, ground.schedule].where((e) => (e ?? '').isNotEmpty).join(' · ');
+    final sub = [
+      ground.area,
+      ground.schedule,
+    ].where((e) => (e ?? '').isNotEmpty).join(' · ');
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -765,18 +939,47 @@ class _GroundTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.place_rounded, size: 18, color: AppTheme.stupaGoldDark),
+          const Icon(
+            Icons.place_rounded,
+            size: 18,
+            color: AppTheme.stupaGoldDark,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ground.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                Text(
+                  ground.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
                 if ((ground.meetingNote ?? '').isNotEmpty)
-                  Text(ground.meetingNote!, style: const TextStyle(fontSize: 12, color: AppTheme.charcoalBody)),
+                  Text(
+                    ground.meetingNote!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.charcoalBody,
+                    ),
+                  ),
                 if ((ground.mapUrl ?? '').isNotEmpty)
-                  SelectableText(ground.mapUrl!, style: const TextStyle(fontSize: 11, color: AppTheme.crimsonPrimary)),
+                  SelectableText(
+                    ground.mapUrl!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  ),
               ],
             ),
           ),

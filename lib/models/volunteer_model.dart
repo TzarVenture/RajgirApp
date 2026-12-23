@@ -178,12 +178,16 @@ class ApiVolunteerDashboard {
 
   factory ApiVolunteerDashboard.fromJson(Map<String, dynamic> json) {
     return ApiVolunteerDashboard(
-      volunteer: ApiVolunteer.fromJson(json['volunteer'] as Map<String, dynamic>),
-      attendance: (json['attendance'] as List<dynamic>?)
+      volunteer: ApiVolunteer.fromJson(
+        json['volunteer'] as Map<String, dynamic>,
+      ),
+      attendance:
+          (json['attendance'] as List<dynamic>?)
               ?.map((e) => ApiAttendance.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      incidents: (json['incidents'] as List<dynamic>?)
+      incidents:
+          (json['incidents'] as List<dynamic>?)
               ?.map((e) => ApiIncident.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

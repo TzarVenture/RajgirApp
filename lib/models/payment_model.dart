@@ -42,13 +42,16 @@ class RunnerOrderResponse {
       currency: json['currency'] as String? ?? 'INR',
       keyId: json['keyId'] as String? ?? '',
       registrationNumber: json['registrationNumber'] as String? ?? '',
-      prefill: PaymentPrefill.fromJson((json['prefill'] as Map?)?.cast<String, dynamic>() ?? {}),
+      prefill: PaymentPrefill.fromJson(
+        (json['prefill'] as Map?)?.cast<String, dynamic>() ?? {},
+      ),
     );
   }
 
   static const int gstRatePercent = 18;
 
   static int gstShareOfInclusive(int inclusiveAmount) {
-    return ((inclusiveAmount * gstRatePercent) / (100 + gstRatePercent)).round();
+    return ((inclusiveAmount * gstRatePercent) / (100 + gstRatePercent))
+        .round();
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../core/api/api_client.dart';
 import '../core/errors/api_exception.dart';
 import '../core/storage/session_storage.dart';
@@ -22,12 +23,15 @@ class AuthProvider extends ChangeNotifier {
   ApiUser? get currentUser => _currentUser;
   String? get errorMessage => _errorMessage;
   bool get needsEmailVerification => _needsEmailVerification;
-  bool get isAuthenticated => _status == AuthStatus.authenticated && _currentUser != null;
+  bool get isAuthenticated =>
+      _status == AuthStatus.authenticated && _currentUser != null;
 
   /// Synchronizes singleton auth state when [ApiClient] updates or clears session.
   void syncUser(ApiUser? user) {
     _currentUser = user;
-    _status = user != null ? AuthStatus.authenticated : AuthStatus.unauthenticated;
+    _status = user != null
+        ? AuthStatus.authenticated
+        : AuthStatus.unauthenticated;
     _errorMessage = null;
     notifyListeners();
   }
@@ -71,7 +75,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _api.login(identifier: identifier, password: password);
+      final result = await _api.login(
+        identifier: identifier,
+        password: password,
+      );
       _currentUser = result['user'] as ApiUser;
       _status = AuthStatus.authenticated;
       _errorMessage = null;
@@ -162,7 +169,10 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> changePassword({required String currentPassword, required String newPassword}) async {
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
     try {
       await _api.changePassword(
         currentPassword: currentPassword,

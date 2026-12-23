@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -85,7 +86,10 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
       _registeredDistances.contains(cat.distance);
 
   bool _isSelectable(RaceCategory cat) =>
-      !_isRegistered(cat) && !cat.isClosed && !cat.isNotYetOpen && !cat.isSoldOut;
+      !_isRegistered(cat) &&
+      !cat.isClosed &&
+      !cat.isNotYetOpen &&
+      !cat.isSoldOut;
 
   RaceCategory? get _selectedCategory {
     if (_selectedDistance == null) return null;
@@ -139,7 +143,10 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
               children: [
                 Text(
                   'Request Late Entry (${cat.distance})',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -162,7 +169,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                     final reason = reasonCtrl.text.trim();
                     if (reason.length < 10) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Please enter at least 10 characters.')),
+                        const SnackBar(
+                          content: Text('Please enter at least 10 characters.'),
+                        ),
                       );
                       return;
                     }
@@ -184,7 +193,8 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                     } on ApiException catch (e) {
                       setSheet(() => sending = false);
                       if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.message)));
+                        ScaffoldMessenger.of(ctx)
+                            .showSnackBar(SnackBar(content: Text(e.message)));
                       }
                     } catch (_) {
                       setSheet(() => sending = false);
@@ -218,16 +228,23 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => RunnerPaymentScreen(registration: reg)),
+        MaterialPageRoute(
+          builder: (_) => RunnerPaymentScreen(registration: reg),
+        ),
       );
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save your race selection. Please try again.')),
+          const SnackBar(
+            content: Text(
+              'Could not save your race selection. Please try again.',
+            ),
+          ),
         );
       }
     } finally {
@@ -247,35 +264,57 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
         actions: [
           TextButton.icon(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.dashboard_outlined, size: 17, color: AppTheme.obsidianHeadings),
+            icon: const Icon(
+              Icons.dashboard_outlined,
+              size: 17,
+              color: AppTheme.obsidianHeadings,
+            ),
             label: const Text(
               'Overview',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
           ),
           const SizedBox(width: 4),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.crimsonPrimary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+            )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
                 const Text(
                   'Register for another race',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Race day is Sunday, 21 November 2027. Pick a race, then pay to confirm your place.',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.slateMuted,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 18),
 
                 // Race Radio Cards
                 const Text(
                   'Race',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 ..._categories.map(_buildRaceRadioCard),
@@ -287,7 +326,11 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                   children: [
                     const Text(
                       'Expected finish time',
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.obsidianHeadings,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -296,7 +339,10 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                             ? 'Optional, H:MM · Cut-off ${selectedCat.formattedCutoff}'
                             : 'Optional, H:MM',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.slateMuted,
+                        ),
                       ),
                     ),
                   ],
@@ -316,10 +362,20 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                   children: [
                     Text(
                       'Extras',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.obsidianHeadings,
+                      ),
                     ),
                     SizedBox(width: 6),
-                    Text('Optional', style: TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                    Text(
+                      'Optional',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -343,14 +399,19 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                         child: Row(
                           children: [
                             Icon(
-                              _showCoupon ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded,
+                              _showCoupon
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_right_rounded,
                               size: 20,
                               color: AppTheme.obsidianHeadings,
                             ),
                             const SizedBox(width: 4),
                             const Text(
                               'Have a coupon code?',
-                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ],
                         ),
@@ -386,7 +447,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: const Border(top: BorderSide(color: AppTheme.borderLight)),
+                border: const Border(
+                  top: BorderSide(color: AppTheme.borderLight),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.06),
@@ -414,30 +477,43 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                         ),
                         const Text(
                           'Taxes included',
-                          style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.slateMuted,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: (_submitting || _selectedDistance == null) ? null : _submit,
+                        onPressed: (_submitting || _selectedDistance == null)
+                            ? null
+                            : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.crimsonPrimary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: _submitting
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
                             : const Text(
                                 'Continue to payment',
-                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                       ),
                     ),
@@ -471,7 +547,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
-          onTap: selectable ? () => setState(() => _selectedDistance = cat.distance) : null,
+          onTap: selectable
+              ? () => setState(() => _selectedDistance = cat.distance)
+              : null,
           child: Opacity(
             opacity: selectable ? 1.0 : 0.62,
             child: AnimatedContainer(
@@ -482,7 +560,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: selected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                  color: selected
+                      ? AppTheme.crimsonPrimary
+                      : AppTheme.borderLight,
                   width: selected ? 1.8 : 1.0,
                 ),
               ),
@@ -494,7 +574,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected ? AppTheme.crimsonPrimary : AppTheme.coolGrey,
+                        color: selected
+                            ? AppTheme.crimsonPrimary
+                            : AppTheme.coolGrey,
                         width: 1.8,
                       ),
                     ),
@@ -524,11 +606,20 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                       children: [
                         Text(
                           distNum,
-                          style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900, height: 1),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            height: 1,
+                          ),
                         ),
                         Text(
                           distUnit,
-                          style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),
@@ -542,14 +633,21 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                           cat.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Starts ${cat.formattedStartTime} · Cut-off ${cat.formattedCutoff} · Age ${cat.minAge}+',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.slateMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -560,12 +658,20 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                     children: [
                       Text(
                         '₹${cat.fee}',
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppTheme.obsidianHeadings,
+                        ),
                       ),
                       if (statusTag != null)
                         Text(
                           statusTag,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.slateMuted,
+                          ),
                         ),
                     ],
                   ),
@@ -579,7 +685,10 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
             padding: const EdgeInsets.only(left: 12, bottom: 12),
             child: Row(
               children: [
-                const Text('Missed the deadline?  ', style: TextStyle(fontSize: 12, color: AppTheme.slateMuted)),
+                const Text(
+                  'Missed the deadline?  ',
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                ),
                 GestureDetector(
                   onTap: () => _openLateEntryAppeal(cat),
                   child: const Text(
@@ -644,10 +753,22 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(addon.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  Text(
+                    addon.title,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   if (desc != null) ...[
                     const SizedBox(height: 2),
-                    Text(desc, style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted)),
+                    Text(
+                      desc,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -655,7 +776,11 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
             const SizedBox(width: 8),
             Text(
               '+₹${addon.price}',
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: AppTheme.obsidianHeadings),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.obsidianHeadings,
+              ),
             ),
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/storage/session_storage.dart';
@@ -19,7 +20,8 @@ class TrainingScreen extends StatefulWidget {
   State<TrainingScreen> createState() => _TrainingScreenState();
 }
 
-class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProviderStateMixin {
+class _TrainingScreenState extends State<TrainingScreen>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
   String _selectedDistance = '21.1 KM';
@@ -56,7 +58,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   Future<void> _loadData() async {
-    final user = AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
+    final user =
+        AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
     if (mounted) setState(() => _user = user);
     try {
       final live = await ApiClient().getPublicEvents();
@@ -72,9 +75,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   RaceCategory get _activeCategory => _categories.firstWhere(
-        (c) => c.distance == _selectedDistance,
-        orElse: () => _categories.first,
-      );
+    (c) => c.distance == _selectedDistance,
+    orElse: () => _categories.first,
+  );
 
   Color _phaseColor(String phase) {
     final p = phase.toLowerCase();
@@ -92,7 +95,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       appBar: AppBar(
         title: const Text('Training'),
         actions: [
-          NotificationsBellButton(onOpenChatTab: () => widget.onSelectTab?.call(2)),
+          NotificationsBellButton(
+            onOpenChatTab: () => widget.onSelectTab?.call(2),
+          ),
           UserProfileMenuButton(user: _user, onProfileChanged: _loadData),
         ],
         bottom: TabBar(
@@ -103,7 +108,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           tabs: const [
             Tab(icon: Icon(Icons.bar_chart_rounded, size: 19), text: 'Plan'),
             Tab(icon: Icon(Icons.speed_rounded, size: 19), text: 'Pace'),
-            Tab(icon: Icon(Icons.monitor_heart_outlined, size: 19), text: 'BMI & Tips'),
+            Tab(
+              icon: Icon(Icons.monitor_heart_outlined, size: 19),
+              text: 'BMI & Tips',
+            ),
           ],
         ),
       ),
@@ -135,7 +143,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: active ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+                  color: active
+                      ? AppTheme.crimsonPrimary
+                      : AppTheme.borderLight,
                   width: 1.2,
                 ),
               ),
@@ -170,7 +180,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       peakLongRunKm: _peakLongFor(cat.distance),
     );
     final plan = TrainingPlanSummary.build(ops);
-    final maxWeekly = plan.weeks.fold<int>(1, (m, w) => w.weeklyKm > m ? w.weeklyKm : m);
+    final maxWeekly = plan.weeks.fold<int>(
+      1,
+      (m, w) => w.weeklyKm > m ? w.weeklyKm : m,
+    );
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -232,11 +245,19 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.equalizer_rounded, size: 18, color: AppTheme.crimsonPrimary),
+                        const Icon(
+                          Icons.equalizer_rounded,
+                          size: 18,
+                          color: AppTheme.crimsonPrimary,
+                        ),
                         const SizedBox(width: 6),
                         const Text(
                           'Weekly Volume Curve',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.obsidianHeadings),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                       ],
                     ),
@@ -260,7 +281,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                           children: [
                             Text(
                               '${w.weeklyKm}',
-                              style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                              style: const TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.slateMuted,
+                              ),
                             ),
                             const SizedBox(height: 3),
                             Flexible(
@@ -278,7 +303,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                             const SizedBox(height: 4),
                             Text(
                               'W${w.week}',
-                              style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: AppTheme.charcoalBody),
+                              style: const TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.charcoalBody,
+                              ),
                             ),
                           ],
                         ),
@@ -296,7 +325,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
         ...plan.weeks.map((w) {
           final color = _phaseColor(w.phase);
           final weekRatio = (w.weeklyKm / maxWeekly).clamp(0.05, 1.0);
-          final longRatio = (w.longRunKm / (ops.peakLongRunKm > 0 ? ops.peakLongRunKm : 1)).clamp(0.05, 1.0);
+          final longRatio =
+              (w.longRunKm / (ops.peakLongRunKm > 0 ? ops.peakLongRunKm : 1))
+                  .clamp(0.05, 1.0);
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             child: StatusCard(
@@ -315,7 +346,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                         child: Center(
                           child: Text(
                             'W${w.week}',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: color),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: color,
+                            ),
                           ),
                         ),
                       ),
@@ -328,25 +363,40 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                               w.focus,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.obsidianHeadings),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.obsidianHeadings,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${w.weeklyKm} km total · ${w.longRunKm} km long',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.slateMuted,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           w.phase,
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: color,
+                          ),
                         ),
                       ),
                     ],
@@ -354,9 +404,23 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _miniBar('Weekly', '${w.weeklyKm} km', weekRatio, color)),
+                      Expanded(
+                        child: _miniBar(
+                          'Weekly',
+                          '${w.weeklyKm} km',
+                          weekRatio,
+                          color,
+                        ),
+                      ),
                       const SizedBox(width: 12),
-                      Expanded(child: _miniBar('Long Run', '${w.longRunKm} km', longRatio, AppTheme.stupaGoldDark)),
+                      Expanded(
+                        child: _miniBar(
+                          'Long Run',
+                          '${w.longRunKm} km',
+                          longRatio,
+                          AppTheme.stupaGoldDark,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -385,9 +449,20 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 3),
-        Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppTheme.slateMuted)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.slateMuted,
+          ),
+        ),
       ],
     );
   }
@@ -399,8 +474,22 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.coolGrey)),
-            Text(val, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.coolGrey,
+              ),
+            ),
+            Text(
+              val,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 4),
@@ -430,11 +519,19 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
           ),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.slateMuted),
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.slateMuted,
+            ),
           ),
         ],
       ),
@@ -446,7 +543,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final h = totalSec ~/ 3600;
     final m = (totalSec % 3600) ~/ 60;
     final s = totalSec % 60;
-    if (h > 0) return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 
@@ -472,19 +571,19 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final zoneLabel = paceMinPerKm <= 0
         ? '--'
         : paceMinPerKm < 4.5
-            ? 'Fast Race'
-            : paceMinPerKm < 5.8
-                ? 'Tempo'
-                : paceMinPerKm < 7.0
-                    ? 'Steady'
-                    : 'Easy';
+        ? 'Fast Race'
+        : paceMinPerKm < 5.8
+        ? 'Tempo'
+        : paceMinPerKm < 7.0
+        ? 'Steady'
+        : 'Easy';
     final zoneColor = paceMinPerKm <= 0
         ? AppTheme.slateMuted
         : paceMinPerKm < 4.5
-            ? AppTheme.crimsonPrimary
-            : paceMinPerKm < 5.8
-                ? AppTheme.stupaGoldDark
-                : const Color(0xFF0F766E);
+        ? AppTheme.crimsonPrimary
+        : paceMinPerKm < 5.8
+        ? AppTheme.stupaGoldDark
+        : const Color(0xFF0F766E);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -502,7 +601,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                       label: const Center(child: Text('By target time')),
                       selected: _paceByTargetTime,
                       selectedColor: AppTheme.crimsonSoft,
-                      onSelected: (_) => setState(() => _paceByTargetTime = true),
+                      onSelected: (_) =>
+                          setState(() => _paceByTargetTime = true),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -511,7 +611,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                       label: const Center(child: Text('By pace')),
                       selected: !_paceByTargetTime,
                       selectedColor: AppTheme.crimsonSoft,
-                      onSelected: (_) => setState(() => _paceByTargetTime = false),
+                      onSelected: (_) =>
+                          setState(() => _paceByTargetTime = false),
                     ),
                   ),
                 ],
@@ -582,16 +683,28 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.speed_rounded, color: Color(0xFFFDE68A), size: 18),
+                      const Icon(
+                        Icons.speed_rounded,
+                        color: Color(0xFFFDE68A),
+                        size: 18,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         _paceByTargetTime ? 'TARGET PACE' : 'FINISH TIME',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFDE68A), letterSpacing: 1),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFDE68A),
+                          letterSpacing: 1,
+                        ),
                       ),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: zoneColor.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(14),
@@ -599,7 +712,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                     ),
                     child: Text(
                       zoneLabel,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -607,26 +724,58 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               const SizedBox(height: 12),
               Text(
                 _paceByTargetTime
-                    ? (paceMinPerKm > 0 ? '$paceMin:${paceSec.toString().padLeft(2, '0')} /km' : '--:-- /km')
+                    ? (paceMinPerKm > 0
+                          ? '$paceMin:${paceSec.toString().padLeft(2, '0')} /km'
+                          : '--:-- /km')
                     : (finishMin > 0 ? _formatDurationMin(finishMin) : '--:--'),
-                style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.white),
+                style: const TextStyle(
+                  fontSize: 38,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
-                speedKmh > 0 ? '${speedKmh.toStringAsFixed(1)} km/h · ${km.toStringAsFixed(1)} km' : '${km.toStringAsFixed(1)} km',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white70),
+                speedKmh > 0
+                    ? '${speedKmh.toStringAsFixed(1)} km/h · ${km.toStringAsFixed(1)} km'
+                    : '${km.toStringAsFixed(1)} km',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
               ),
               if (paceMinPerKm > 0) ...[
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(child: _splitTile('5 KM', _formatDurationMin(paceMinPerKm * 5))),
+                    Expanded(
+                      child: _splitTile(
+                        '5 KM',
+                        _formatDurationMin(paceMinPerKm * 5),
+                      ),
+                    ),
                     const SizedBox(width: 6),
-                    Expanded(child: _splitTile('10 KM', _formatDurationMin(paceMinPerKm * 10))),
+                    Expanded(
+                      child: _splitTile(
+                        '10 KM',
+                        _formatDurationMin(paceMinPerKm * 10),
+                      ),
+                    ),
                     const SizedBox(width: 6),
-                    Expanded(child: _splitTile('15 KM', _formatDurationMin(paceMinPerKm * 15))),
+                    Expanded(
+                      child: _splitTile(
+                        '15 KM',
+                        _formatDurationMin(paceMinPerKm * 15),
+                      ),
+                    ),
                     const SizedBox(width: 6),
-                    Expanded(child: _splitTile('FINISH', _formatDurationMin(finishMin))),
+                    Expanded(
+                      child: _splitTile(
+                        'FINISH',
+                        _formatDurationMin(finishMin),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -647,9 +796,23 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       ),
       child: Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFDE68A))),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFFFDE68A),
+            ),
+          ),
           const SizedBox(height: 3),
-          Text(time, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+          Text(
+            time,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -663,21 +826,21 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final bmiStatus = bmi == null
         ? 'Enter height & weight'
         : bmi < 18.5
-            ? 'Underweight'
-            : bmi < 25
-                ? 'Healthy'
-                : bmi < 30
-                    ? 'Overweight'
-                    : 'Obese';
+        ? 'Underweight'
+        : bmi < 25
+        ? 'Healthy'
+        : bmi < 30
+        ? 'Overweight'
+        : 'Obese';
     final bmiColor = bmi == null
         ? AppTheme.slateMuted
         : bmi < 18.5
-            ? const Color(0xFF1D4ED8)
-            : bmi < 25
-                ? AppTheme.successGreen
-                : bmi < 30
-                    ? AppTheme.stupaGoldDark
-                    : AppTheme.crimsonPrimary;
+        ? const Color(0xFF1D4ED8)
+        : bmi < 25
+        ? AppTheme.successGreen
+        : bmi < 30
+        ? AppTheme.stupaGoldDark
+        : AppTheme.crimsonPrimary;
     final bmiFraction = bmi == null ? 0.5 : ((bmi - 14) / 22).clamp(0.03, 0.97);
 
     return ListView(
@@ -689,20 +852,34 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             children: [
               Row(
                 children: [
-                  const Icon(Icons.monitor_weight_outlined, color: AppTheme.crimsonPrimary, size: 20),
+                  const Icon(
+                    Icons.monitor_weight_outlined,
+                    color: AppTheme.crimsonPrimary,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
-                  const Text('BMI Meter', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const Text(
+                    'BMI Meter',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
                   const Spacer(),
                   if (bmi != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: bmiColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
                         '${bmi.toStringAsFixed(1)} · $bmiStatus',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: bmiColor),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: bmiColor,
+                        ),
                       ),
                     ),
                 ],
@@ -747,10 +924,34 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                               borderRadius: BorderRadius.circular(6),
                               child: Row(
                                 children: [
-                                  Expanded(flex: 20, child: Container(height: 10, color: const Color(0xFF3B82F6))),
-                                  Expanded(flex: 30, child: Container(height: 10, color: AppTheme.successGreen)),
-                                  Expanded(flex: 25, child: Container(height: 10, color: AppTheme.stupaGoldDark)),
-                                  Expanded(flex: 25, child: Container(height: 10, color: AppTheme.crimsonPrimary)),
+                                  Expanded(
+                                    flex: 20,
+                                    child: Container(
+                                      height: 10,
+                                      color: const Color(0xFF3B82F6),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 30,
+                                    child: Container(
+                                      height: 10,
+                                      color: AppTheme.successGreen,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 25,
+                                    child: Container(
+                                      height: 10,
+                                      color: AppTheme.stupaGoldDark,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 25,
+                                    child: Container(
+                                      height: 10,
+                                      color: AppTheme.crimsonPrimary,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -763,7 +964,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: bmiColor, width: 2.5),
+                                    border: Border.all(
+                                      color: bmiColor,
+                                      width: 2.5,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -774,11 +978,41 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('14', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
-                          Text('18.5', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
-                          Text('25', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
-                          Text('30', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
-                          Text('36+', style: TextStyle(fontSize: 10, color: AppTheme.slateMuted)),
+                          Text(
+                            '14',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
+                          Text(
+                            '18.5',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
+                          Text(
+                            '25',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
+                          Text(
+                            '30',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
+                          Text(
+                            '36+',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -849,7 +1083,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                   child: Icon(icon, color: color, size: 18),
                 ),
                 const SizedBox(width: 10),
-                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -859,7 +1099,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                     (t) => Expanded(
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 3),
-                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 9,
+                          horizontal: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: AppTheme.baseCanvas,
                           borderRadius: BorderRadius.circular(10),
@@ -871,14 +1114,22 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                               t.value,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: color),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: color,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               t.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.slateMuted),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.slateMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -895,7 +1146,15 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 
   int _planWeeksFor(String d) {
     final km = RunnerCategoryOps.parseDistanceKm(d);
-    return km >= 30 ? 16 : km >= 15 ? 12 : km >= 8 ? 8 : km >= 4 ? 6 : 4;
+    return km >= 30
+        ? 16
+        : km >= 15
+        ? 12
+        : km >= 8
+        ? 8
+        : km >= 4
+        ? 6
+        : 4;
   }
 
   int _peakWeeklyFor(String d) {

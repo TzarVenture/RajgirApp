@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../core/api/api_client.dart';
 import '../core/errors/api_exception.dart';
 import '../models/volunteer_model.dart';
@@ -75,7 +76,8 @@ class VolunteerProvider extends ChangeNotifier {
           'languagesSpoken': languagesSpoken.trim(),
         if (dietaryRestrictions != null && dietaryRestrictions.isNotEmpty)
           'dietaryRestrictions': dietaryRestrictions.trim(),
-        if (medicalCertification != null) 'medicalCertification': medicalCertification,
+        if (medicalCertification != null)
+          'medicalCertification': medicalCertification,
         'waiverAgreed': true,
       });
 

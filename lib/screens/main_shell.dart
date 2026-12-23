@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../config/app_theme.dart';
 import '../providers/auth_provider.dart';
 import 'auth/login_screen.dart';
@@ -69,10 +70,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       extendBody: false,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -114,19 +112,51 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           ),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
+                            color: AppTheme.crimsonPrimary.withValues(
+                              alpha: 0.18,
+                            ),
                           ),
                         ),
                       ),
                     ),
                     Row(
                       children: [
-                        _buildNavItem(0, 'Home', Icons.home_outlined, Icons.home_rounded),
-                        _buildNavItem(1, 'Training', Icons.directions_run_outlined, Icons.directions_run_rounded),
-                        _buildNavItem(2, 'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-                        _buildNavItem(3, 'Clubs', Icons.volunteer_activism_outlined, Icons.volunteer_activism_rounded),
-                        _buildNavItem(4, 'Results', Icons.emoji_events_outlined, Icons.emoji_events_rounded),
-                        _buildNavItem(5, 'Media', Icons.photo_camera_outlined, Icons.photo_camera_rounded),
+                        _buildNavItem(
+                          0,
+                          'Home',
+                          Icons.home_outlined,
+                          Icons.home_rounded,
+                        ),
+                        _buildNavItem(
+                          1,
+                          'Training',
+                          Icons.directions_run_outlined,
+                          Icons.directions_run_rounded,
+                        ),
+                        _buildNavItem(
+                          2,
+                          'Chat',
+                          Icons.chat_bubble_outline_rounded,
+                          Icons.chat_bubble_rounded,
+                        ),
+                        _buildNavItem(
+                          3,
+                          'Clubs',
+                          Icons.volunteer_activism_outlined,
+                          Icons.volunteer_activism_rounded,
+                        ),
+                        _buildNavItem(
+                          4,
+                          'Results',
+                          Icons.emoji_events_outlined,
+                          Icons.emoji_events_rounded,
+                        ),
+                        _buildNavItem(
+                          5,
+                          'Media',
+                          Icons.photo_camera_outlined,
+                          Icons.photo_camera_rounded,
+                        ),
                       ],
                     ),
                   ],
@@ -139,7 +169,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, String label, IconData icon, IconData activeIcon) {
+  Widget _buildNavItem(
+    int index,
+    String label,
+    IconData icon,
+    IconData activeIcon,
+  ) {
     final selected = _currentIndex == index;
     final color = selected ? AppTheme.crimsonPrimary : AppTheme.slateMuted;
 
@@ -165,11 +200,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 color: color,
                 letterSpacing: 0.1,
               ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
