@@ -48,7 +48,7 @@ class CustomTextField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppTheme.charcoalBody,
@@ -58,8 +58,10 @@ class CustomTextField extends StatelessWidget {
         TextFormField(
           controller: controller,
           obscureText: obscureText,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
+          keyboardType: maxLines == 1 ? keyboardType : TextInputType.multiline,
+          textInputAction: maxLines == 1
+              ? textInputAction
+              : TextInputAction.newline,
           validator: validator,
           onChanged: onChanged,
           inputFormatters: inputFormatters,
@@ -67,7 +69,7 @@ class CustomTextField extends StatelessWidget {
           maxLength: maxLength,
           readOnly: readOnly,
           onTap: onTap,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
             color: AppTheme.obsidianHeadings,

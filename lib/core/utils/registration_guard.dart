@@ -61,6 +61,7 @@ class RegistrationGuard {
   static Future<void> openRunnerRegistration(
     BuildContext context, {
     String? initialDistance,
+    bool initialPickLater = false,
     ApiUser? knownUser,
   }) => _openGuarded(
     context,
@@ -68,8 +69,10 @@ class RegistrationGuard {
     matchesTarget: (r) => r == ApiRole.RUNNER,
     attemptedRoleLabel: 'Runner',
     dashboardBuilder: (_) => const RunnerDashboardScreen(),
-    registrationBuilder: (_) =>
-        RunnerRegistrationWizard(initialDistance: initialDistance),
+    registrationBuilder: (_) => RunnerRegistrationWizard(
+      initialDistance: initialDistance,
+      initialPickLater: initialPickLater,
+    ),
   );
 
   /// Opens [VolunteerRegistrationScreen] only if the signed-in account has no
@@ -220,15 +223,15 @@ class RegistrationGuard {
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Row(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
           children: [
             Icon(Icons.info_outline_rounded, color: AppTheme.crimsonPrimary),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Already registered',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
               ),
             ),
           ],
@@ -238,7 +241,7 @@ class RegistrationGuard {
           'Each account can hold one registration, so it cannot also register as $attemptedRoleLabel.\n\n'
           'To register as $attemptedRoleLabel, use a different email and mobile number, '
           'or delete your existing account from your profile.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             color: AppTheme.charcoalBody,
             height: 1.45,
@@ -247,10 +250,10 @@ class RegistrationGuard {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
+            child: Text(
               'OK',
               style: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.crimsonPrimary,
               ),
             ),

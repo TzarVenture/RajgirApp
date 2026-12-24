@@ -3,15 +3,18 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/storage/session_storage.dart';
+import '../../models/certificate_model.dart';
 import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/status_card.dart';
-import '../../widgets/user_profile_menu_button.dart';
+import '../../widgets/ui.dart';
 import '../media/media_screen.dart';
 import '../runner/runner_invoice_screen.dart';
 import '../runner/runner_splits_screen.dart';
+import 'leaderboard_screen.dart';
+import 'public_result.dart';
 
 class ResultsScreen extends StatefulWidget {
   final ValueChanged<int>? onSelectTab;
@@ -22,15 +25,18 @@ class ResultsScreen extends StatefulWidget {
 }
 
 class _ResultsScreenState extends State<ResultsScreen> {
-  ApiUser? _user;
   RunnerRegistration? _registration;
-  List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  List<RaceCategory> _categories = const [];
   List<Map<String, dynamic>> _publishedRaces = [];
   List<Map<String, dynamic>> _searchResults = [];
   final _searchCtrl = TextEditingController();
   bool _searching = false;
   bool _hasSearched = false;
   bool _loading = true;
+
+  /// The published results, or the runner's own registration, could not be read.
+  bool _resultsFailed = false;
+  Object? _searchError;
 
   @override
   void initState() {
@@ -51,11 +57,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
     RunnerRegistration? reg;
     List<RaceCategory> cats = _categories;
     List<Map<String, dynamic>> published = [];
+    var failed = false;
 
     try {
       final live = await ApiClient().getPublicEvents();
-      if (live.isNotEmpty) cats = live;
-    } catch (_) {}
+      cats = live;
+    } catch (_) {
+      if (RaceCategoryCatalog.isLive) cats = RaceCategoryCatalog.current;
+    }
 
     try {
       final highlights = await ApiClient().getPublicResultsHighlights();
@@ -63,21 +72,25 @@ class _ResultsScreenState extends State<ResultsScreen> {
       published = rawRaces
           .map((e) => (e as Map).cast<String, dynamic>())
           .toList();
-    } catch (_) {}
+    } catch (_) {
+      failed = true;
+    }
 
     if (user?.role == ApiRole.RUNNER) {
       try {
         final status = await ApiClient().getRunnerMeStatus();
         reg = status.registration;
-      } catch (_) {}
+      } catch (_) {
+        failed = true;
+      }
     }
 
     if (mounted) {
       setState(() {
-        _user = user;
         _registration = reg;
         _categories = cats;
         _publishedRaces = published;
+        _resultsFailed = failed;
         _loading = false;
       });
     }
@@ -88,23 +101,42 @@ class _ResultsScreenState extends State<ResultsScreen> {
     if (q.isEmpty) {
       setState(() {
         _searchResults = [];
+        _searchError = null;
         _hasSearched = false;
       });
       return;
     }
+    // One letter would match nearly everybody; one digit can be a bib.
+    if (q.length < 2 && int.tryParse(q) == null) {
+      showSnack(context, 'Type at least two letters or your bib number.');
+      return;
+    }
     setState(() {
       _searching = true;
+      _searchError = null;
       _hasSearched = true;
     });
     try {
       final list = await ApiClient().searchPublicResults(q);
       if (mounted) setState(() => _searchResults = list);
-    } catch (_) {
-      if (mounted) setState(() => _searchResults = []);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _searchResults = [];
+          _searchError = e;
+        });
+      }
     } finally {
       if (mounted) setState(() => _searching = false);
     }
   }
+
+  void _openLeaderboard(String distance, String title) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => LeaderboardScreen(distance: distance, title: title),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -117,18 +149,22 @@ class _ResultsScreenState extends State<ResultsScreen> {
           NotificationsBellButton(
             onOpenChatTab: () => widget.onSelectTab?.call(2),
           ),
-          UserProfileMenuButton(user: _user, onProfileChanged: _load),
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
+          ? const SkeletonList(count: 3, height: 120)
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (_resultsFailed) ...[
+                    ErrorState(
+                      message: 'Results could not be loaded right now. Please try again in a moment.',
+                      onRetry: _load,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (_registration?.result != null)
                     _buildPublishedResult(_registration!)
                   else
@@ -151,14 +187,16 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     const SizedBox(height: 10),
                     ..._publishedRaces.map(_buildPublishedRaceTile),
                   ],
-                  const SizedBox(height: 20),
-                  _sectionHeader(
-                    Icons.sensors_rounded,
-                    'RFID Timed Races',
-                    '${timed.length} Events',
-                  ),
-                  const SizedBox(height: 10),
-                  ...timed.map(_buildTimedCategoryCard),
+                  if (timed.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    _sectionHeader(
+                      Icons.sensors_rounded,
+                      'RFID Timed Races',
+                      '${timed.length} Events',
+                    ),
+                    const SizedBox(height: 10),
+                    ...timed.map(_buildTimedCategoryCard),
+                  ],
                   const SizedBox(height: 18),
                   _sectionHeader(
                     Icons.leaderboard_rounded,
@@ -184,7 +222,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
             () {
               if (_publishedRaces.isNotEmpty) {
                 final first = _publishedRaces.first;
-                _openLeaderboardSheet(
+                _openLeaderboard(
                   first['distance'] as String? ?? '',
                   first['title'] as String? ?? 'Leaderboard',
                 );
@@ -230,10 +268,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
             Icons.photo_library_outlined,
             'Photos',
             const Color(0xFF1D4ED8),
-            () {
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const MediaScreen()));
-            },
+            () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => MediaScreen(
+                  raceDay: true,
+                  // Straight to the runner's own photos once they have a result.
+                  bib: _registration?.result == null
+                      ? null
+                      : _registration!.bibNumber,
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -242,10 +287,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
             Icons.videocam_outlined,
             'Videos',
             const Color(0xFF0F766E),
-            () {
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const MediaScreen()));
-            },
+            () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const MediaScreen(raceDay: true, initialTab: 1),
+              ),
+            ),
           ),
         ),
       ],
@@ -259,15 +305,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
     VoidCallback onTap,
   ) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: AppTheme.surfaceElevated,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Column(
@@ -286,9 +332,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.obsidianHeadings,
                 ),
               ),
@@ -304,18 +350,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
-          const Icon(
-            Icons.search_rounded,
-            color: AppTheme.crimsonPrimary,
-            size: 20,
-          ),
+          Icon(Icons.search_rounded, color: AppTheme.crimsonPrimary, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: _searchCtrl,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _runSearch(),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search results by runner name or bib...',
                 border: InputBorder.none,
                 isDense: true,
@@ -325,7 +367,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ),
           if (_hasSearched)
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.clear_rounded,
                 size: 18,
                 color: AppTheme.coolGrey,
@@ -334,6 +376,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 _searchCtrl.clear();
                 setState(() {
                   _searchResults = [];
+                  _searchError = null;
                   _hasSearched = false;
                 });
               },
@@ -346,7 +389,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: Size.zero,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             child: _searching
@@ -360,7 +403,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   )
                 : const Text(
                     'Find',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
           ),
         ],
@@ -370,88 +413,40 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Widget _buildSearchResultsSection() {
     if (_searching) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(16),
           child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
         ),
       );
     }
+    if (_searchError != null) {
+      return ErrorState(
+        message: errorText(
+          _searchError!,
+          'Search is not available right now. Please try again in a moment.',
+        ),
+        onRetry: _runSearch,
+      );
+    }
     if (_searchResults.isEmpty) {
-      return const StatusCard(
+      return StatusCard(
         child: Text(
-          'No published results matched your search.',
+          'No published result matches your search. Results appear here once the organisers publish your race.',
           style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
         ),
       );
     }
     return Column(
-      children: _searchResults.map((row) {
-        final name = row['name'] as String? ?? 'Runner';
-        final bib = row['bib'] as String? ?? '--';
-        final dist = row['distance'] as String? ?? '';
-        final net = row['netTime'] as String? ?? '--:--';
-        final rank = row['overallRank'];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: StatusCard(
-            onTap: () => _openPublicResultSheet(row['id'] as String?),
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppTheme.crimsonSoft,
-                  child: Text(
-                    rank != null ? '#$rank' : '--',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'Bib $bib • $dist',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  net,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: AppTheme.coolGrey,
-                ),
-              ],
-            ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final row in _searchResults) ResultRow(row, showRace: true),
+        if (_searchResults.length >= 25)
+          Text(
+            'Showing the first 25 matches. Add more of the name, or search by bib.',
+            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
           ),
-        );
-      }).toList(),
+      ],
     );
   }
 
@@ -462,7 +457,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: StatusCard(
-        onTap: () => _openLeaderboardSheet(distance, title),
+        onTap: () => _openLeaderboard(distance, title),
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
@@ -470,14 +465,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppTheme.crimsonPrimary,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 distance,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -489,301 +484,23 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     '$finishers official finishers',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.slateMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.leaderboard_rounded,
               size: 18,
               color: AppTheme.crimsonPrimary,
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openPublicResultSheet(String? id) async {
-    if (id == null || id.isEmpty) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => FutureBuilder<Map<String, dynamic>>(
-        future: ApiClient().getPublicResultEntry(id),
-        builder: (ctx, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const SizedBox(
-              height: 220,
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: AppTheme.crimsonPrimary,
-                ),
-              ),
-            );
-          }
-          final d = snap.data;
-          if (d == null || d.isEmpty) {
-            return const SizedBox(
-              height: 160,
-              child: Center(child: Text('Could not load result details.')),
-            );
-          }
-          final splits = (d['splits'] as List?) ?? const [];
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    d['name'] as String? ?? 'Runner',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  Text(
-                    'Bib ${d['bib'] ?? '--'} • ${d['distance'] ?? ''} (${d['ageCategory'] ?? 'Open'})',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _statBadge(
-                        'Chip Time',
-                        d['netTime'] as String? ?? '--:--',
-                      ),
-                      _statBadge(
-                        'Gun Time',
-                        d['gunTime'] as String? ?? '--:--',
-                      ),
-                      _statBadge(
-                        'Overall',
-                        d['overallRank'] != null
-                            ? '#${d['overallRank']}'
-                            : '--',
-                      ),
-                    ],
-                  ),
-                  if (splits.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Checkpoint Splits',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...splits.map((s) {
-                      final m = (s as Map).cast<String, dynamic>();
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              m['label'] as String? ?? '',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              m['elapsed'] as String? ?? '--:--',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _statBadge(String label, String val) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          val,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: AppTheme.crimsonPrimary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _openLeaderboardSheet(String distance, String title) {
-    String? gender;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setSheetState) => DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.78,
-          maxChildSize: 0.94,
-          builder: (_, scrollCtrl) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$distance Leaderboard',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.slateMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ChoiceChip(
-                      label: const Text('All'),
-                      selected: gender == null,
-                      onSelected: (_) => setSheetState(() => gender = null),
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: const Text('M'),
-                      selected: gender == 'M',
-                      onSelected: (_) => setSheetState(() => gender = 'M'),
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: const Text('F'),
-                      selected: gender == 'F',
-                      onSelected: (_) => setSheetState(() => gender = 'F'),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: FutureBuilder<Map<String, dynamic>>(
-                  future: ApiClient().getPublicLeaderboard(
-                    distance,
-                    gender: gender,
-                  ),
-                  builder: (_, snap) {
-                    if (snap.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: CircularProgressIndicator(
-                          color: AppTheme.crimsonPrimary,
-                        ),
-                      );
-                    }
-                    final rows = (snap.data?['results'] as List?) ?? const [];
-                    if (rows.isEmpty) {
-                      return const Center(
-                        child: Text(
-                          'No results found.',
-                          style: TextStyle(color: AppTheme.slateMuted),
-                        ),
-                      );
-                    }
-                    return ListView.separated(
-                      controller: scrollCtrl,
-                      padding: const EdgeInsets.all(14),
-                      itemCount: rows.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (_, i) {
-                        final r = (rows[i] as Map).cast<String, dynamic>();
-                        final rank = r['overallRank'] ?? (i + 1);
-                        return ListTile(
-                          leading: CircleAvatar(
-                            radius: 16,
-                            backgroundColor: AppTheme.crimsonSoft,
-                            child: Text(
-                              '#$rank',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.crimsonPrimary,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            r['name'] as String? ?? 'Runner',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Bib ${r['bib'] ?? '--'} • ${r['gender'] ?? ''}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          trailing: Text(
-                            r['netTime'] as String? ?? '--:--',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          onTap: () =>
-                              _openPublicResultSheet(r['id'] as String?),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -802,27 +519,29 @@ class _ResultsScreenState extends State<ResultsScreen> {
           child: Icon(icon, size: 17, color: AppTheme.crimsonPrimary),
         ),
         const SizedBox(width: 10),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-            color: AppTheme.obsidianHeadings,
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.obsidianHeadings,
+            ),
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppTheme.surfaceElevated,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Text(
             pill,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.slateMuted,
             ),
           ),
@@ -835,19 +554,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.2),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: AppTheme.darkPanel,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,7 +567,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 height: 48,
                 decoration: BoxDecoration(
                   color: AppTheme.crimsonPrimary.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: AppTheme.crimsonPrimary.withValues(alpha: 0.45),
                   ),
@@ -871,7 +579,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -879,7 +587,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       'Race Results',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
@@ -889,7 +597,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFCBD5E1),
+                        color: AppTheme.borderLight,
                       ),
                     ),
                   ],
@@ -929,7 +637,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 icon: const Icon(Icons.timeline_rounded, size: 18),
                 label: const Text(
                   'My Splits & Countdown',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.crimsonPrimary,
@@ -937,7 +645,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
               ),
@@ -953,20 +661,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 18, color: const Color(0xFFCBD5E1)),
+          Icon(icon, size: 18, color: AppTheme.borderLight),
           const SizedBox(height: 4),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: Colors.white,
             ),
           ),
@@ -977,6 +685,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Widget _buildPublishedResult(RunnerRegistration reg) {
     final res = reg.result!;
+    final finished = res.status == 'FINISHED';
+    final tone = finished ? AppTheme.successGreen : AppTheme.stupaGoldDark;
     return StatusCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -987,22 +697,18 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppTheme.successGreen.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: tone.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(
-                  Icons.military_tech_rounded,
-                  color: AppTheme.successGreen,
-                  size: 24,
-                ),
+                child: Icon(Icons.military_tech_rounded, color: tone, size: 24),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   reg.distance,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.obsidianHeadings,
                   ),
                 ),
@@ -1013,15 +719,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.successGreen.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  color: tone.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  res.status,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.successGreen,
+                  resultStatusLabel(res.status),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tone,
                   ),
                 ),
               ),
@@ -1054,7 +760,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 child: _rankCard(
                   Icons.public_rounded,
                   'Overall',
-                  '#${res.overallRank ?? '--'}',
+                  rankLabel(res.overallRank),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1062,7 +768,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 child: _rankCard(
                   Icons.person_rounded,
                   'Gender',
-                  '#${res.genderRank ?? '--'}',
+                  rankLabel(res.genderRank),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1070,7 +776,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 child: _rankCard(
                   Icons.groups_rounded,
                   'Category',
-                  '#${res.categoryRank ?? '--'}',
+                  rankLabel(res.categoryRank),
                 ),
               ),
             ],
@@ -1132,9 +838,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
               child: Center(
                 child: Text(
                   c.distance.replaceAll(' KM', 'K'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.crimsonPrimary,
                   ),
                 ),
@@ -1149,16 +855,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     c.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.obsidianHeadings,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.wb_sunny_outlined,
                         size: 12,
                         color: AppTheme.stupaGoldDark,
@@ -1166,14 +873,14 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       const SizedBox(width: 3),
                       Text(
                         c.formattedStartTime,
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.slateMuted,
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Icon(
+                      Icon(
                         Icons.hourglass_bottom_rounded,
                         size: 12,
                         color: AppTheme.stupaGoldDark,
@@ -1181,8 +888,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                       const SizedBox(width: 3),
                       Text(
                         c.formattedCutoff,
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.slateMuted,
                         ),
@@ -1196,9 +903,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
                 color: AppTheme.stupaGoldLight,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
@@ -1210,8 +917,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   Text(
                     'RFID',
                     style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.stupaGoldDark,
                     ),
                   ),
@@ -1225,7 +932,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 
   Widget _buildAgeBracketsGrid() {
-    const brackets = [
+    final brackets = [
       _Bracket('U18', 'Junior', Icons.bolt_rounded, Color(0xFF1D4ED8)),
       _Bracket(
         '18–34',
@@ -1242,20 +949,23 @@ class _ResultsScreenState extends State<ResultsScreen> {
       ),
     ];
 
-    return GridView.count(
-      crossAxisCount: 2,
+    return GridView(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        // Room for one line of age and two of label at any text size.
+        mainAxisExtent: 22 + MediaQuery.textScalerOf(context).scale(62),
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 2.15,
       children: brackets
           .map(
             (b) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                color: AppTheme.surfaceElevated,
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Row(
@@ -1279,15 +989,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
                           b.age,
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: b.color,
                           ),
                         ),
                         Text(
                           b.label,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.slateMuted,
                           ),
                         ),
@@ -1307,7 +1019,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.crimsonSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1318,9 +1030,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
               const SizedBox(width: 4),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.crimsonPrimary,
                 ),
               ),
@@ -1329,9 +1041,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: AppTheme.crimsonPrimary,
             ),
           ),
@@ -1345,7 +1057,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         color: AppTheme.baseCanvas,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -1354,17 +1066,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
           const SizedBox(height: 3),
           Text(
             val,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: AppTheme.obsidianHeadings,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: AppTheme.slateMuted,
             ),
           ),

@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/errors/api_exception.dart';
+import '../../core/utils/tourism.dart' show formatInr;
+import '../../models/race_entry_rules.dart';
+import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
-import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
+import 'late_entry.dart';
 import 'runner_payment_screen.dart';
 
-/// Mobile-first version of the website's Runner -> Races page (`/dashboard/runner/race`):
-/// "Register for another race" with radio cards, late-entry appeal, optional finish time,
-/// optional extras, coupon toggle, and a sticky bottom checkout bar.
+/// Website /dashboard/runner/race: pick a race (or another one), extras and a coupon, then pay.
+/// A closed race can be picked while the runner holds an approved late-entry pass.
 class RunnerChooseRaceScreen extends StatefulWidget {
   final Set<String> alreadyRegisteredDistances;
   const RunnerChooseRaceScreen({
@@ -23,30 +26,36 @@ class RunnerChooseRaceScreen extends StatefulWidget {
 }
 
 class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
+  static const Map<String, String> _addonDescriptions = {
+    'hoodie': 'Premium fleece hoodie with embroidered 2027 heritage crest.',
+    'transit_patna': 'Patna Jn. to Rajgir Race Village scheduled air-conditioned coach, both ways.',
+    'transit_gaya': 'Gaya to Rajgir Race Village scheduled air-conditioned coach, both ways.',
+    'pasta_party':
+        'Athlete nutritionist-approved pasta and carb buffet on race eve.',
+  };
+
   final _api = ApiClient();
   final _finishTimeCtrl = TextEditingController();
   final _couponCtrl = TextEditingController();
 
   bool _loading = true;
   bool _submitting = false;
-  bool _showCoupon = false;
+  String? _loadError;
+  String? _error;
+  String? _finishError;
+  String? _couponError;
+  String? _coupon;
 
-  List<RaceCategory> _categories = RaceCategoryCatalog.current;
+  List<RaceCategory> _races = const [];
+  List<Appeal> _appeals = const [];
+  late final Set<String> _registered = {...widget.alreadyRegisteredDistances};
+  int? _age;
   String? _selectedDistance;
-  final Set<String> _selectedAddons = {};
-  Set<String> _registeredDistances = {};
-
-  static const Map<String, String> _addonDescriptions = {
-    'hoodie': 'Premium fleece hoodie with 2027 heritage crest.',
-    'transit_patna': 'Patna Jn. ↔ Rajgir Race Village AC coach.',
-    'transit_gaya': 'Gaya ↔ Rajgir Race Village AC coach.',
-    'pasta_party': 'Nutritionist-curated race-eve pasta buffet.',
-  };
+  final Set<String> _addons = {};
 
   @override
   void initState() {
     super.initState();
-    _registeredDistances = Set<String>.from(widget.alreadyRegisteredDistances);
     _load();
   }
 
@@ -58,173 +67,118 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
-      final live = await _api.getPublicEvents();
-      if (live.isNotEmpty) {
-        RaceCategoryCatalog.update(live);
-        _categories = live;
+      final races = await _api.getPublicEvents();
+      List<Appeal> appeals = const [];
+      String? dob;
+      // The page still works without these two; the server checks age and appeals again.
+      try {
+        appeals = await _api.getMyAppeals();
+      } catch (_) {}
+      try {
+        final me = await _api.getRunnerMeOverview();
+        _registered.addAll(me.registrations.map((r) => r.distance));
+        dob = me.registration?.dateOfBirth;
+        if (me.raceNotChosen) {
+          dob =
+              (await _api.getMyRegistration()).profile?['dateOfBirth']
+                  as String?;
+        }
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _races = races;
+        _appeals = appeals;
+        _age = ageOnRaceDay(dob);
+        if (_selected == null) {
+          _selectedDistance = null;
+          for (final r in races) {
+            if (_canEnter(r)) {
+              _selectedDistance = r.distance;
+              break;
+            }
+          }
+        }
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadError = errorText(
+            e,
+            'We could not load the races just now. Please try again in a moment.',
+          );
+          _loading = false;
+        });
       }
-    } catch (_) {}
-
-    try {
-      final status = await _api.getRunnerMeStatus();
-      if (status.registration != null) {
-        _registeredDistances.add(status.registration!.distance);
-      }
-    } catch (_) {}
-
-    final firstOpen = _categories.where(_isSelectable).toList();
-    if (_selectedDistance == null && firstOpen.isNotEmpty) {
-      _selectedDistance = firstOpen.first.distance;
     }
-
-    if (mounted) setState(() => _loading = false);
   }
 
-  bool _isRegistered(RaceCategory cat) =>
-      _registeredDistances.contains(cat.distance);
+  bool _isRegistered(RaceCategory r) => _registered.contains(r.distance);
 
-  bool _isSelectable(RaceCategory cat) =>
-      !_isRegistered(cat) &&
-      !cat.isClosed &&
-      !cat.isNotYetOpen &&
-      !cat.isSoldOut;
+  bool _approved(RaceCategory r) =>
+      !r.isBookable && !r.isSoldOut && appealApproved(appealFor(_appeals, r));
 
-  RaceCategory? get _selectedCategory {
-    if (_selectedDistance == null) return null;
-    for (final c in _categories) {
-      if (c.distance == _selectedDistance) return c;
+  bool _oldEnough(RaceCategory r) => _age == null || _age! >= r.minAge;
+
+  bool _canEnter(RaceCategory r) =>
+      !_isRegistered(r) && (r.isBookable || _approved(r)) && _oldEnough(r);
+
+  RaceCategory? get _selected {
+    for (final r in _races) {
+      if (r.distance == _selectedDistance && _canEnter(r)) return r;
     }
     return null;
   }
 
   PriceQuote? get _quote {
-    final dist = _selectedDistance;
-    if (dist == null) return null;
+    final race = _selected;
+    if (race == null) return null;
     return PriceQuote.calculate(
-      dist,
-      categories: _categories,
-      selectedAddonIds: _selectedAddons.toList(),
-      couponCode: _couponCtrl.text.trim(),
+      race.distance,
+      categories: _races,
+      selectedAddonIds: _addons.toList(),
+      couponCode: _coupon,
     );
   }
 
-  Color _badgeBg(String distance) {
-    if (distance.contains('35')) return const Color(0xFF334155);
-    if (distance.contains('21')) return const Color(0xFF6366F1);
-    if (distance.contains('10')) return const Color(0xFF479F96);
-    if (distance.contains('5')) return const Color(0xFFD9B26F);
-    return const Color(0xFF7CA264);
-  }
-
-  Future<void> _openLateEntryAppeal(RaceCategory cat) async {
-    final reasonCtrl = TextEditingController();
-    bool sending = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (_, setSheet) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              18,
-              18,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Request Late Entry (${cat.distance})',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Explain briefly why you missed the deadline. Admins will review your request.',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
-                ),
-                const SizedBox(height: 12),
-                CustomTextField(
-                  controller: reasonCtrl,
-                  label: 'Reason',
-                  hint: 'e.g. Training injury recovered / group delayed',
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 14),
-                CustomButton(
-                  text: 'Submit Appeal',
-                  isLoading: sending,
-                  width: double.infinity,
-                  onPressed: () async {
-                    final reason = reasonCtrl.text.trim();
-                    if (reason.length < 10) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please enter at least 10 characters.'),
-                        ),
-                      );
-                      return;
-                    }
-                    setSheet(() => sending = true);
-                    try {
-                      await _api.submitMyAppeal(
-                        categoryId: cat.id ?? cat.distance,
-                        reason: reason,
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Late-entry appeal submitted!'),
-                            backgroundColor: AppTheme.successGreen,
-                          ),
-                        );
-                      }
-                    } on ApiException catch (e) {
-                      setSheet(() => sending = false);
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx)
-                            .showSnackBar(SnackBar(content: Text(e.message)));
-                      }
-                    } catch (_) {
-                      setSheet(() => sending = false);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  void _applyCoupon() {
+    final code = _couponCtrl.text.trim().toUpperCase();
+    if (code.isEmpty || _races.isEmpty) return;
+    final works =
+        PriceQuote.calculate(
+          _races.first.distance,
+          categories: _races,
+          couponCode: code,
+        ).discount >
+        0;
+    setState(() {
+      _coupon = works ? code : null;
+      _couponError = works ? null : 'That code is not valid.';
+    });
   }
 
   Future<void> _submit() async {
-    final dist = _selectedDistance;
-    if (dist == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an open race category.')),
-      );
-      return;
-    }
+    final race = _selected;
+    if (race == null) return;
+    final finishError = finishTimeError(_finishTimeCtrl.text, race);
+    setState(() {
+      _finishError = finishError;
+      _error = finishError;
+    });
+    if (finishError != null) return;
 
     setState(() => _submitting = true);
     try {
       final reg = await _api.chooseRace(
-        categoryDistance: dist,
-        selectedAddons: _selectedAddons.toList(),
-        couponCode: _couponCtrl.text.trim(),
-        estimatedFinishTime: _finishTimeCtrl.text.trim(),
+        categoryDistance: race.distance,
+        selectedAddons: _addons.toList(),
+        couponCode: _coupon,
+        estimatedFinishTime: race.isTimed ? _finishTimeCtrl.text.trim() : null,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -232,18 +186,12 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
           builder: (_) => RunnerPaymentScreen(registration: reg),
         ),
       );
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not save your race selection. Please try again.',
-            ),
+        setState(
+          () => _error = errorText(
+            e,
+            'We could not save your race. Please try again.',
           ),
         );
       }
@@ -252,503 +200,250 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
     }
   }
 
+  static final _heading = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: AppTheme.obsidianHeadings,
+  );
+  static final _muted = TextStyle(
+    fontSize: 12,
+    color: AppTheme.slateMuted,
+    height: 1.4,
+  );
+
   @override
-  Widget build(BuildContext context) {
-    final selectedCat = _selectedCategory;
-    final quote = _quote;
-
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: const Text('Races'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(
-              Icons.dashboard_outlined,
-              size: 17,
-              color: AppTheme.obsidianHeadings,
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppTheme.baseCanvas,
+    appBar: AppBar(title: const Text('Choose a race')),
+    body: _loading
+        ? const SkeletonList()
+        : _loadError != null
+        ? Center(
+            child: SingleChildScrollView(
+              child: ErrorState(message: _loadError!, onRetry: _load),
             ),
-            label: const Text(
-              'Overview',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.obsidianHeadings,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              children: [
-                const Text(
-                  'Register for another race',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Race day is Sunday, 21 November 2027. Pick a race, then pay to confirm your place.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.slateMuted,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 18),
+          )
+        : _content(),
+    bottomNavigationBar: _loading || _selected == null ? null : _payBar(),
+  );
 
-                // Race Radio Cards
-                const Text(
-                  'Race',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ..._categories.map(_buildRaceRadioCard),
-
-                const SizedBox(height: 18),
-
-                // Expected Finish Time
-                Row(
-                  children: [
-                    const Text(
-                      'Expected finish time',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.obsidianHeadings,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        selectedCat != null
-                            ? 'Optional, H:MM · Cut-off ${selectedCat.formattedCutoff}'
-                            : 'Optional, H:MM',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                CustomTextField(
-                  controller: _finishTimeCtrl,
-                  label: 'Expected finish time (H:MM)',
-                  hint: '2:15',
-                  keyboardType: TextInputType.datetime,
-                ),
-
-                const SizedBox(height: 20),
-
-                // Extras (Optional)
-                const Row(
-                  children: [
-                    Text(
-                      'Extras',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.obsidianHeadings,
-                      ),
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Optional',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ...kAvailableAddons.map(_buildAddonCard),
-
-                const SizedBox(height: 12),
-
-                // Collapsible Coupon Card
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.borderLight),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      InkWell(
-                        onTap: () => setState(() => _showCoupon = !_showCoupon),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _showCoupon
-                                  ? Icons.keyboard_arrow_down_rounded
-                                  : Icons.keyboard_arrow_right_rounded,
-                              size: 20,
-                              color: AppTheme.obsidianHeadings,
-                            ),
-                            const SizedBox(width: 4),
-                            const Text(
-                              'Have a coupon code?',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_showCoupon) ...[
-                        const SizedBox(height: 10),
-                        CustomTextField(
-                          controller: _couponCtrl,
-                          label: 'Coupon code',
-                          hint: 'Enter coupon code',
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        if (quote != null && quote.discount > 0) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            'Discount applied: -₹${quote.discount}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.successGreen,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-      bottomNavigationBar: _loading
-          ? null
-          : Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: const Border(
-                  top: BorderSide(color: AppTheme.borderLight),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 12,
-                    offset: const Offset(0, -3),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          quote != null ? '₹${quote.net}' : '₹--',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: AppTheme.obsidianHeadings,
-                            height: 1.05,
-                          ),
-                        ),
-                        const Text(
-                          'Taxes included',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.slateMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: (_submitting || _selectedDistance == null)
-                            ? null
-                            : _submit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.crimsonPrimary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Continue to payment',
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
-
-  Widget _buildRaceRadioCard(RaceCategory cat) {
-    final already = _isRegistered(cat);
-    final selectable = _isSelectable(cat);
-    final selected = _selectedDistance == cat.distance && selectable;
-    final parts = cat.distance.split(' ');
-    final distNum = parts.isNotEmpty ? parts.first : cat.distance;
-    final distUnit = parts.length > 1 ? parts[1] : 'KM';
-
-    String? statusTag;
-    if (already) {
-      statusTag = 'Already registered';
-    } else if (cat.isClosed) {
-      statusTag = 'Registration closed';
-    } else if (cat.isNotYetOpen) {
-      statusTag = 'Opens soon';
-    } else if (cat.isSoldOut) {
-      statusTag = 'Sold out';
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _content() {
+    final race = _selected;
+    final nothing = !_races.any(_canEnter);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        GestureDetector(
-          onTap: selectable
-              ? () => setState(() => _selectedDistance = cat.distance)
-              : null,
-          child: Opacity(
-            opacity: selectable ? 1.0 : 0.62,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: selected
-                      ? AppTheme.crimsonPrimary
-                      : AppTheme.borderLight,
-                  width: selected ? 1.8 : 1.0,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected
-                            ? AppTheme.crimsonPrimary
-                            : AppTheme.coolGrey,
-                        width: 1.8,
-                      ),
-                    ),
-                    child: selected
-                        ? Center(
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.crimsonPrimary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _badgeBg(cat.distance),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          distNum,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w900,
-                            height: 1,
-                          ),
-                        ),
-                        Text(
-                          distUnit,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          cat.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.obsidianHeadings,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Starts ${cat.formattedStartTime} · Cut-off ${cat.formattedCutoff} · Age ${cat.minAge}+',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.slateMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '₹${cat.fee}',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.obsidianHeadings,
-                        ),
-                      ),
-                      if (statusTag != null)
-                        Text(
-                          statusTag,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.slateMuted,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+        Text(
+          _registered.isEmpty
+              ? 'Choose your race'
+              : 'Register for another race',
+          style: TextStyle(
+            fontSize: 28,
+            height: 1.15,
+            letterSpacing: -0.8,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.obsidianHeadings,
           ),
         ),
-        if (cat.isClosed && !already)
-          Padding(
-            padding: const EdgeInsets.only(left: 12, bottom: 12),
-            child: Row(
-              children: [
-                const Text(
-                  'Missed the deadline?  ',
-                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-                ),
-                GestureDetector(
-                  onTap: () => _openLateEntryAppeal(cat),
-                  child: const Text(
-                    'Request Late Entry',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.crimsonPrimary,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        const SizedBox(height: 4),
+        Text(
+          'Race day is ${RunnerEventInfo.raceDateDisplay}. Pick a race, then pay to confirm your place.',
+          style: TextStyle(
+            fontSize: 13,
+            color: AppTheme.slateMuted,
+            height: 1.4,
           ),
+        ),
+        const SizedBox(height: 16),
+        if (nothing) ...[
+          _Notice(
+            title: 'No race you can enter is open right now',
+            text: _races.any((r) => r.isBookable && !_isRegistered(r))
+                ? 'The open races have a minimum age above yours on race day. If your date of birth is wrong, ask the help desk to correct it.'
+                : 'No race is open for registration at the moment. You can ask for late entry below, or we will tell you when a race opens.',
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (_error != null) ...[
+          _Notice(title: 'Please check', text: _error!, error: true),
+          const SizedBox(height: 16),
+        ],
+        Text('Race', style: _heading),
+        const SizedBox(height: 10),
+        for (final r in _races) _raceCard(r),
+        if (race != null) ...[
+          if (race.isTimed) ...[
+            const SizedBox(height: 12),
+            CustomTextField(
+              controller: _finishTimeCtrl,
+              label: 'Expected finish time (optional)',
+              hint: 'H:MM',
+              errorText: _finishError,
+              keyboardType: TextInputType.datetime,
+              onChanged: (_) {
+                if (_finishError != null) {
+                  setState(() {
+                    _finishError = null;
+                    _error = null;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 4),
+            Text('Cut-off ${race.cutoffLabel}.', style: _muted),
+          ],
+          const SizedBox(height: 20),
+          Text('Extras (optional)', style: _heading),
+          const SizedBox(height: 10),
+          for (final a in kAvailableAddons) _addonCard(a),
+          const SizedBox(height: 12),
+          _summary(),
+        ],
       ],
     );
   }
 
-  Widget _buildAddonCard(AddonItem addon) {
-    final checked = _selectedAddons.contains(addon.id);
-    final desc = _addonDescriptions[addon.id];
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (checked) {
-            _selectedAddons.remove(addon.id);
-          } else {
-            _selectedAddons.add(addon.id);
-          }
-        });
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: checked ? AppTheme.crimsonPrimary : AppTheme.borderLight,
-            width: checked ? 1.5 : 1.0,
+  Widget _raceCard(RaceCategory r) {
+    final registered = _isRegistered(r);
+    final approved = !registered && _approved(r);
+    final allowed = _canEnter(r);
+    final selected = allowed && r.distance == _selectedDistance;
+    final status = registered
+        ? 'Already registered'
+        : approved
+        ? 'Late entry approved'
+        : r.unavailableLabel ??
+              (_oldEnough(r) ? null : 'Minimum age ${r.minAge}');
+    final label = status ?? r.fewPlacesLabel;
+    final facts = [
+      'Starts ${RunnerCategoryOps.formatClock(r.startTime)}',
+      if (r.isTimed && r.cutoffMinutes > 0) 'cut-off ${r.cutoffLabel}',
+      'age ${r.minAge}+',
+    ].join(', ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            selected: selected,
+            enabled: allowed,
+            inMutuallyExclusiveGroup: true,
+            child: StatusCard(
+              padding: const EdgeInsets.all(12),
+              onTap: allowed
+                  ? () => setState(() {
+                      _selectedDistance = r.distance;
+                      _finishError = null;
+                      _error = null;
+                    })
+                  : null,
+              border: Border.all(
+                color: selected
+                    ? AppTheme.crimsonPrimary
+                    : AppTheme.borderLight,
+                width: selected ? 1.6 : 1,
+              ),
+              child: Opacity(
+                opacity: allowed ? 1 : 0.6,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 20,
+                      color: selected
+                          ? AppTheme.crimsonPrimary
+                          : AppTheme.coolGrey,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(r.distance, style: _heading),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(formatInr(r.fee), style: _heading),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            r.title,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.charcoalBody,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(facts, style: _muted),
+                          if (label != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: approved
+                                    ? AppTheme.successGreen
+                                    : status == null
+                                    ? AppTheme.stupaGoldDark
+                                    : AppTheme.slateMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
+          if (!registered && !approved && r.canAppeal(_age))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+              child: LateEntryLine(
+                race: r,
+                appeal: appealFor(_appeals, r),
+                onSent: (a) => setState(() => _appeals = [a, ..._appeals]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _addonCard(AddonItem addon) {
+    final checked = _addons.contains(addon.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: StatusCard(
+        padding: const EdgeInsets.all(12),
+        onTap: () => setState(
+          () => checked ? _addons.remove(addon.id) : _addons.add(addon.id),
+        ),
+        border: Border.all(
+          color: checked ? AppTheme.crimsonPrimary : AppTheme.borderLight,
+          width: checked ? 1.6 : 1,
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(
-              value: checked,
-              activeColor: AppTheme.crimsonPrimary,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              onChanged: (v) {
-                setState(() {
-                  if (v == true) {
-                    _selectedAddons.add(addon.id);
-                  } else {
-                    _selectedAddons.remove(addon.id);
-                  }
-                });
-              },
+            Icon(
+              checked
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank_rounded,
+              size: 22,
+              color: checked ? AppTheme.crimsonPrimary : AppTheme.coolGrey,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -756,35 +451,178 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
                   Text(
                     addon.title,
                     style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (desc != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      desc,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                  ],
+                  if (_addonDescriptions[addon.id] != null)
+                    Text(_addonDescriptions[addon.id]!, style: _muted),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             Text(
-              '+₹${addon.price}',
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w900,
-                color: AppTheme.obsidianHeadings,
-              ),
+              '+${formatInr(addon.price)}',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _summary() {
+    final q = _quote!;
+    Widget line(String label, String value, {bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                color: AppTheme.charcoalBody,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: bold ? 16 : 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.obsidianHeadings,
+            ),
+          ),
+        ],
+      ),
+    );
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your entry', style: _heading),
+          const SizedBox(height: 8),
+          line(
+            '${q.category.distance} ${q.category.title}',
+            formatInr(q.category.fee),
+          ),
+          for (final a in q.addons) line(a.title, formatInr(a.price)),
+          if (q.discount > 0)
+            line('Coupon ${q.coupon}', '-${formatInr(q.discount)}'),
+          const Divider(height: 20),
+          line('Total', formatInr(q.net), bold: true),
+          Text('Taxes included.', style: _muted),
+          const SizedBox(height: 14),
+          if (_coupon != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Coupon $_coupon applied.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.successGreen,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _coupon = null;
+                    _couponCtrl.clear();
+                  }),
+                  child: const Text('Remove'),
+                ),
+              ],
+            )
+          else ...[
+            CustomTextField(
+              controller: _couponCtrl,
+              label: 'Have a coupon code?',
+              hint: 'Coupon code',
+              errorText: _couponError,
+              onChanged: (_) {
+                if (_couponError != null) setState(() => _couponError = null);
+              },
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _applyCoupon, child: const Text('Apply')),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _payBar() => Container(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+    decoration: BoxDecoration(
+      color: AppTheme.surfaceElevated,
+      border: Border(top: BorderSide(color: AppTheme.borderLight)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Row(
+        children: [
+          Text(
+            formatInr(_quote!.net),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.obsidianHeadings,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: _submitting ? null : _submit,
+              child: Text(
+                _submitting ? 'Saving your race' : 'Continue to payment',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Notice extends StatelessWidget {
+  final String title, text;
+  final bool error;
+  const _Notice({required this.title, required this.text, this.error = false});
+
+  @override
+  Widget build(BuildContext context) => StatusCard(
+    backgroundColor: error ? AppTheme.crimsonSoft : AppTheme.stupaGoldLight,
+    border: Border.all(
+      color: error ? AppTheme.crimsonBorder : AppTheme.stupaGoldBorder,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.obsidianHeadings,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 13,
+            color: AppTheme.charcoalBody,
+            height: 1.4,
+          ),
+        ),
+      ],
+    ),
+  );
 }

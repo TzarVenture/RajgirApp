@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
@@ -13,6 +12,9 @@ import '../../widgets/profile_photo_card.dart';
 import '../../core/storage/session_storage.dart';
 import '../../models/user_model.dart';
 import '../main_shell.dart';
+
+/// Sizes the profile endpoint accepts. Registration also offers 3XL, which it cannot save.
+const _profileSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 class RunnerProfileScreen extends StatefulWidget {
   final RunnerRegistration registration;
@@ -62,10 +64,11 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     _stateCtrl = TextEditingController(text: r.state);
     _pinCtrl = TextEditingController(text: r.pincode);
     _clubCtrl = TextEditingController(text: r.runningClub ?? '');
-    _tshirtSize = AppConstants.tshirtSizes.contains(r.tshirtSize)
-        ? r.tshirtSize
-        : 'L';
+    _tshirtSize = r.tshirtSize.trim();
   }
+
+  /// False while the runner has only saved their details and not chosen a race.
+  bool get _hasRace => widget.registration.registrationNumber.isNotEmpty;
 
   @override
   void dispose() {
@@ -85,6 +88,15 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
 
   Future<void> _saveProfile() async {
     if (!_profileKey.currentState!.validate()) return;
+    if (!_profileSizes.contains(_tshirtSize)) {
+      // The server needs a size with every save and turns this one down.
+      setState(
+        () => _profileError = _tshirtSize.isEmpty
+            ? 'Choose a T-shirt size.'
+            : 'Your stored T-shirt size ($_tshirtSize) cannot be saved from here. Choose a size from XS to XXL, or ask the help desk to change your details and keep $_tshirtSize.',
+      );
+      return;
+    }
     setState(() {
       _savingProfile = true;
       _profileError = null;
@@ -99,12 +111,15 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         'city': _cityCtrl.text.trim(),
         'state': _stateCtrl.text.trim(),
         'pincode': _pinCtrl.text.trim(),
+        // Left out, the server would set it back to India.
+        if ((widget.registration.country ?? '').trim().isNotEmpty)
+          'country': widget.registration.country!.trim(),
         if (_clubCtrl.text.trim().isNotEmpty)
           'runningClub': _clubCtrl.text.trim(),
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Athlete profile updated!'),
           backgroundColor: AppTheme.successGreen,
         ),
@@ -134,8 +149,10 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
       _currentPwdCtrl.clear();
       _newPwdCtrl.clear();
       _confirmPwdCtrl.clear();
+      // Reloads the account, so the "temporary password" reminder goes away.
+      ApiClient().getMe().then((_) {}, onError: (_) {});
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Password updated successfully!'),
           backgroundColor: AppTheme.successGreen,
         ),
@@ -178,10 +195,12 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _revokingRace = true);
     try {
-      await ApiClient().revokeRace();
+      await ApiClient().revokeRace(
+        registrationNumber: widget.registration.registrationNumber,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Race revoked. You can now pick a new race category.'),
           backgroundColor: AppTheme.successGreen,
         ),
@@ -199,7 +218,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Could not revoke race category.'),
             backgroundColor: AppTheme.errorRed,
           ),
@@ -214,12 +233,32 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Profile & Account')),
+      appBar: AppBar(title: const Text('Runner profile')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             ProfilePhotoCard(user: _account),
+            const SizedBox(height: 16),
+            StatusCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _fact('Email', widget.registration.email),
+                  _fact(
+                    'Registered race',
+                    _hasRace
+                        ? '${widget.registration.distance} ${widget.registration.raceTitle}'
+                        : 'Not chosen yet',
+                  ),
+                  if (_hasRace)
+                    _fact(
+                      'Registration number',
+                      widget.registration.registrationNumber,
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             // Athlete Profile Form
             StatusCard(
@@ -228,11 +267,11 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Athlete Profile Details',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -240,7 +279,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                     if (_profileError != null) ...[
                       Text(
                         _profileError!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.errorRed,
                           fontSize: 12,
                         ),
@@ -276,9 +315,9 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                       label: 'Mobile (10 digits)',
                       keyboardType: TextInputType.phone,
                       validator: (v) =>
-                          RegExp(r'^[6-9]\d{9}$').hasMatch((v ?? '').trim())
+                          RegExp(r'^\d{10}$').hasMatch((v ?? '').trim())
                           ? null
-                          : 'Invalid mobile',
+                          : 'Enter a 10-digit mobile number',
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -288,8 +327,11 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           child: CustomTextField(
                             controller: _bibCtrl,
                             label: 'Bib Name',
-                            validator: (v) =>
-                                (v ?? '').trim().length < 2 ? 'Required' : null,
+                            validator: (v) {
+                              final n = (v ?? '').trim().length;
+                              if (n < 1) return 'Required';
+                              return n > 20 ? 'At most 20 characters' : null;
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -297,7 +339,12 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                           child: LabeledDropdown(
                             label: 'T-Shirt',
                             value: _tshirtSize,
-                            items: AppConstants.tshirtSizes,
+                            items: [
+                              // A stored size outside the list stays visible.
+                              if (!_profileSizes.contains(_tshirtSize))
+                                _tshirtSize,
+                              ..._profileSizes,
+                            ],
                             onChanged: (v) => setState(() => _tshirtSize = v),
                           ),
                         ),
@@ -368,16 +415,16 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Account Security',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Update your login password anytime.',
                       style: TextStyle(
                         fontSize: 12,
@@ -388,7 +435,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                     if (_passwordError != null) ...[
                       Text(
                         _passwordError!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.errorRed,
                           fontSize: 12,
                         ),
@@ -431,7 +478,8 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 ),
               ),
             ),
-            if (widget.registration.kitCollectedAt == null &&
+            if (_hasRace &&
+                widget.registration.kitCollectedAt == null &&
                 widget.registration.result == null) ...[
               const SizedBox(height: 16),
               StatusCard(
@@ -440,16 +488,16 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Change Race Category',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.crimsonPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'You can revoke your current race before collecting your kit at the expo and pick a different category.',
                       style: TextStyle(
                         fontSize: 12,
@@ -471,25 +519,25 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
             ],
             const SizedBox(height: 16),
             StatusCard(
-              backgroundColor: const Color(0xFFFEF2F2),
+              backgroundColor: AppTheme.errorSoft,
               border: Border.all(color: AppTheme.crimsonBorder),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Danger Zone: Delete Account',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.errorRed,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Permanently delete your user account and withdraw your runner registration (${widget.registration.registrationNumber}). '
+                    'Permanently delete your user account and withdraw your runner registration${_hasRace ? ' (${widget.registration.registrationNumber})' : ''}. '
                     'This removes your digital bib pass, forfeits kit pickup, and wipes race history. This action is irreversible.',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: 13,
                       color: AppTheme.charcoalBody,
                       height: 1.45,
                     ),
@@ -499,7 +547,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
                     onPressed: _confirmDeleteAccount,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.errorRed,
-                      side: const BorderSide(color: AppTheme.errorRed),
+                      side: BorderSide(color: AppTheme.errorRed),
                     ),
                     icon: const Icon(Icons.delete_forever_outlined, size: 18),
                     label: const Text('Delete Account'),
@@ -513,30 +561,35 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
     );
   }
 
+  Widget _fact(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value.isEmpty ? '-' : value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _confirmDeleteAccount() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: Text(
-          'This permanently deletes your account and your runner registration ${widget.registration.registrationNumber}. It cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(
-                color: AppTheme.errorRed,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
+      builder: (_) => _DeleteAccountDialog(
+        registrationNumber: widget.registration.registrationNumber,
       ),
     );
     if (ok != true) return;
@@ -552,6 +605,76 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not delete your account. Please try again.'),
+          ),
+        );
+      }
     }
+  }
+}
+
+/// Deleting an account cannot be undone, so the runner types DELETE first (as on the website).
+class _DeleteAccountDialog extends StatefulWidget {
+  final String registrationNumber;
+  const _DeleteAccountDialog({required this.registrationNumber});
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final number = widget.registrationNumber;
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'This permanently deletes your account and your runner registration${number.isEmpty ? '' : ' $number'}. It cannot be undone.',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _ctrl,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Type DELETE to confirm',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: AppTheme.slateMuted),
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: AppTheme.errorRed),
+          onPressed: _ctrl.text.trim() == 'DELETE'
+              ? () => Navigator.pop(context, true)
+              : null,
+          child: const Text('Delete account'),
+        ),
+      ],
+    );
   }
 }

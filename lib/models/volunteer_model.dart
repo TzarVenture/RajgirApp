@@ -27,8 +27,10 @@ class ApiVolunteer {
   final String dutyStatus; // OFF_DUTY | ON_DUTY | ON_BREAK
   final String? dutyStatusAt;
   final Map<String, dynamic> checklist;
+  final String? rejectionNote;
 
   ApiVolunteer({
+    this.rejectionNote,
     required this.id,
     required this.fullName,
     required this.email,
@@ -85,6 +87,7 @@ class ApiVolunteer {
       shiftEnd: json['shiftEnd'] as String?,
       dutyStatus: json['dutyStatus'] as String? ?? 'OFF_DUTY',
       dutyStatusAt: json['dutyStatusAt'] as String?,
+      rejectionNote: json['rejectionNote'] as String?,
       checklist: (json['checklist'] as Map<String, dynamic>?) ?? {},
     );
   }

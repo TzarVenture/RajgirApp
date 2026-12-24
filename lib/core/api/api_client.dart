@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../errors/api_exception.dart';
@@ -20,7 +21,24 @@ class ApiClient {
   factory ApiClient() => _instance;
   ApiClient._internal();
 
-  final http.Client _httpClient = http.Client();
+  http.Client _httpClient = http.Client();
+
+  /// Lets tests answer requests without a network.
+  @visibleForTesting
+  set httpClient(http.Client client) => _httpClient = client;
+
+  /// Rows of a response that is either a plain list or an envelope such as
+  /// `{communities: [...], page, hasMore}`.
+  static List<Map<String, dynamic>> _rows(dynamic data, [String? key]) {
+    final raw = data is List
+        ? data
+        : (data is Map && key != null ? data[key] : null);
+    if (raw is! List) return [];
+    return raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+  }
+
+  static Map<String, dynamic> _map(dynamic data) =>
+      data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
 
   Future<Map<String, String>> _buildHeaders({bool requiresAuth = true}) async {
     final headers = <String, String>{
@@ -63,7 +81,8 @@ class ApiClient {
     dynamic responseBody;
     try {
       if (response.body.isNotEmpty) {
-        responseBody = jsonDecode(response.body);
+        // JSON is always UTF-8, whatever the content-type header says.
+        responseBody = jsonDecode(utf8.decode(response.bodyBytes));
       }
     } catch (_) {
       responseBody = response.body;
@@ -128,20 +147,30 @@ class ApiClient {
     );
   }
 
-  Future<bool> _attemptTokenRefresh() async {
+  Future<bool>? _refreshing;
+
+  /// The server rotates refresh tokens, so requests that fail together must share one refresh:
+  /// a second call with the already used token would end the session.
+  Future<bool> _attemptTokenRefresh() =>
+      _refreshing ??= _refreshTokens().whenComplete(() => _refreshing = null);
+
+  Future<bool> _refreshTokens() async {
     try {
       final refreshToken = await SessionStorage.getRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) return false;
 
       final uri = await _buildUri(ApiEndpoints.authRefresh);
-      final res = await _httpClient.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refreshToken': refreshToken}),
-      );
+      final res = await _httpClient
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 20));
 
-      if (res.statusCode == 200) {
-        final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        final body =
+            jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final session = ApiSession.fromJson(
           body['session'] as Map<String, dynamic>,
         );
@@ -219,11 +248,12 @@ class ApiClient {
   Future<dynamic> post(
     String path, {
     dynamic body,
+    Map<String, dynamic>? query,
     bool requiresAuth = true,
     bool retried = false,
   }) async {
     try {
-      final uri = await _buildUri(path);
+      final uri = await _buildUri(path, query);
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
       return await _sendWithRetry(
         () => _httpClient
@@ -241,6 +271,7 @@ class ApiClient {
         return post(
           path,
           body: body,
+          query: query,
           requiresAuth: requiresAuth,
           retried: true,
         );
@@ -279,6 +310,54 @@ class ApiClient {
         );
       }
       rethrow;
+    }
+  }
+
+  Future<dynamic> put(
+    String path, {
+    dynamic body,
+    bool requiresAuth = true,
+    bool retried = false,
+  }) async {
+    try {
+      final uri = await _buildUri(path);
+      final headers = await _buildHeaders(requiresAuth: requiresAuth);
+      return await _sendWithRetry(
+        () => _httpClient
+            .put(
+              uri,
+              headers: headers,
+              body: body != null ? jsonEncode(body) : null,
+            )
+            .timeout(const Duration(seconds: 25)),
+        requiresAuth: requiresAuth,
+        retried: retried,
+      );
+    } catch (e) {
+      if (e is ApiException && e.code == 'SESSION_REFRESHED') {
+        return put(path, body: body, requiresAuth: requiresAuth, retried: true);
+      }
+      rethrow;
+    }
+  }
+
+  /// A file only signed-in people may open, such as a certificate.
+  Future<Uint8List> getBytes(String path, {bool retried = false}) async {
+    final uri = await _buildUri(path);
+    final headers = await _buildHeaders();
+    late http.Response response;
+    try {
+      await _sendWithRetry(
+        () async => response = await _httpClient
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 60)),
+        requiresAuth: true,
+        retried: retried,
+      );
+      return response.bodyBytes;
+    } on ApiException catch (e) {
+      if (e.code != 'SESSION_REFRESHED') rethrow;
+      return getBytes(path, retried: true);
     }
   }
 
@@ -482,9 +561,12 @@ class ApiClient {
     return data as Map<String, dynamic>;
   }
 
-  Future<RunnerRegistration?> getRunnerMe() async {
+  Future<RunnerRegistration?> getRunnerMe({String? registrationNumber}) async {
     try {
-      final data = await get(ApiEndpoints.runnerMe);
+      final data = await get(
+        ApiEndpoints.runnerMe,
+        query: _regQuery(registrationNumber),
+      );
       if (data == null) return null;
       return RunnerRegistration.fromJson(data as Map<String, dynamic>);
     } catch (e) {
@@ -502,16 +584,12 @@ class ApiClient {
     })
   >
   getRunnerMeOverview() async {
-    try {
-      final data = await get(ApiEndpoints.runnerMe);
-      if (data == null) {
-        return (
-          registration: null,
-          registrations: <RunnerRegistration>[],
-          raceNotChosen: false,
-        );
-      }
-      final map = data as Map<String, dynamic>;
+    ({
+      RunnerRegistration? registration,
+      List<RunnerRegistration> registrations,
+      bool raceNotChosen,
+    })
+    parse(Map<String, dynamic> map) {
       final primary = RunnerRegistration.fromJson(map);
       final rawList = map['registrations'];
       final list = rawList is List
@@ -527,6 +605,23 @@ class ApiClient {
         registrations: list.isEmpty ? [primary] : list,
         raceNotChosen: false,
       );
+    }
+
+    try {
+      final data = await get(ApiEndpoints.runnerMe);
+      runnerFromCache = false;
+      if (data == null) {
+        return (
+          registration: null,
+          registrations: <RunnerRegistration>[],
+          raceNotChosen: false,
+        );
+      }
+      final map = data as Map<String, dynamic>;
+      try {
+        await SessionStorage.saveRunnerCache(jsonEncode(map));
+      } catch (_) {}
+      return parse(map);
     } catch (e) {
       if (e is ApiException && e.statusCode == 404) {
         return (
@@ -535,9 +630,20 @@ class ApiClient {
           raceNotChosen: e.code == 'RACE_NOT_CHOSEN',
         );
       }
+      // No connection: show the last saved copy so the pass still opens.
+      if (e is ApiException && e.statusCode == null) {
+        final cached = await SessionStorage.getRunnerCache();
+        if (cached != null) {
+          runnerFromCache = true;
+          return parse(jsonDecode(cached) as Map<String, dynamic>);
+        }
+      }
       rethrow;
     }
   }
+
+  /// True when the last [getRunnerMeOverview] answer came from the saved copy (offline).
+  static bool runnerFromCache = false;
 
   /// Returns the runner registration or indicates whether the runner has a saved draft (`RACE_NOT_CHOSEN`).
   Future<({RunnerRegistration? registration, bool raceNotChosen})>
@@ -581,9 +687,17 @@ class ApiClient {
     return RunnerRegistration.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<void> revokeRace() async {
-    await post(ApiEndpoints.runnerRevokeRace, body: {});
+  /// [registrationNumber] says which race to give up when the runner has more than one.
+  Future<void> revokeRace({String? registrationNumber}) async {
+    await post(
+      ApiEndpoints.runnerRevokeRace,
+      body: {},
+      query: _regQuery(registrationNumber),
+    );
   }
+
+  static Map<String, dynamic>? _regQuery(String? registrationNumber) =>
+      (registrationNumber ?? '').isEmpty ? null : {'reg': registrationNumber};
 
   Future<Map<String, dynamic>> submitMyAppeal({
     required String categoryId,
@@ -700,8 +814,12 @@ class ApiClient {
     return ApiIncident.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<ApiVolunteer> reappealVolunteer() async {
-    final data = await post(ApiEndpoints.volunteerReappeal, body: {});
+  /// [reason] is required by the server (10 to 500 characters).
+  Future<ApiVolunteer> reappealVolunteer(String reason) async {
+    final data = await post(
+      ApiEndpoints.volunteerReappeal,
+      body: {'reason': reason.trim()},
+    );
     await getMe();
     return ApiVolunteer.fromJson(data as Map<String, dynamic>);
   }
@@ -820,8 +938,14 @@ class ApiClient {
   }
 
   // Runner Payments (Razorpay)
-  Future<Map<String, dynamic>> createRunnerPaymentOrder() async {
-    final data = await post(ApiEndpoints.paymentsRunnerOrder, body: {});
+  Future<Map<String, dynamic>> createRunnerPaymentOrder({
+    String? registrationNumber,
+  }) async {
+    final data = await post(
+      ApiEndpoints.paymentsRunnerOrder,
+      body: {},
+      query: _regQuery(registrationNumber),
+    );
     return data as Map<String, dynamic>;
   }
 
@@ -866,17 +990,95 @@ class ApiClient {
   }
 
   // Communities & Club Group Chat
-  Future<List<ClubCommunity>> listCommunities({String? query}) async {
+  Future<({List<ClubCommunity> communities, bool hasMore})> listCommunities({
+    String? query,
+    int page = 1,
+  }) async {
+    final q = query?.trim() ?? '';
     final data = await get(
       ApiEndpoints.communities,
-      query: (query != null && query.trim().isNotEmpty)
-          ? {'q': query.trim()}
-          : null,
+      query: {'page': page, if (q.isNotEmpty) 'q': q},
     );
-    if (data is! List) return [];
-    return data
-        .map((e) => ClubCommunity.fromJson((e as Map).cast<String, dynamic>()))
-        .toList();
+    return (
+      communities: _rows(
+        data,
+        'communities',
+      ).map(ClubCommunity.fromJson).toList(),
+      hasMore: data is Map && data['hasMore'] == true,
+    );
+  }
+
+  Future<ClubCommunity> getCommunity(String communityId) async {
+    final data = await get(ApiEndpoints.communityById(communityId));
+    return ClubCommunity.fromJson(_map(data));
+  }
+
+  /// How many communities I may own, and any request for more.
+  Future<CommunityQuota> getCommunityQuota() async =>
+      CommunityQuota.fromJson(_map(await get(ApiEndpoints.communitiesQuota)));
+
+  /// Sends the request, or edits it when one is still open.
+  Future<void> saveCommunityQuotaAppeal({
+    required int requested,
+    required String reason,
+    bool edit = false,
+  }) async {
+    final body = {'requested': requested, 'reason': reason.trim()};
+    const path = ApiEndpoints.communitiesQuotaAppeal;
+    await (edit ? patch(path, body: body) : post(path, body: body));
+  }
+
+  Future<void> withdrawCommunityQuotaAppeal() async {
+    await delete(ApiEndpoints.communitiesQuotaAppeal);
+  }
+
+  /// My own registered runners, to choose from when creating a community.
+  Future<List<RosterRunner>> getCommunityRoster() async => _rows(
+    await get(ApiEndpoints.communitiesRoster),
+    'runners',
+  ).map(RosterRunner.fromJson).toList();
+
+  /// My registered runners who are not in this community yet.
+  Future<List<RosterRunner>> getEligibleRunners(String communityId) async =>
+      _rows(
+        await get(ApiEndpoints.communityEligibleRunners(communityId)),
+        'runners',
+      ).map(RosterRunner.fromJson).toList();
+
+  Future<void> addCommunityMembers(
+    String communityId,
+    List<String> userIds,
+  ) async {
+    await post(
+      ApiEndpoints.communityMembers(communityId),
+      body: {'userIds': userIds},
+    );
+  }
+
+  Future<void> setCommunityMemberRole(
+    String communityId,
+    String userId, {
+    required bool admin,
+  }) async {
+    await patch(
+      ApiEndpoints.communityRemoveMember(communityId, userId),
+      body: {'role': admin ? 'ADMIN' : 'MEMBER'},
+    );
+  }
+
+  Future<void> saveCommunityLimitAppeal(
+    String communityId, {
+    required int requestedLimit,
+    required String reason,
+    bool edit = false,
+  }) async {
+    final path = ApiEndpoints.communityLimitAppeal(communityId);
+    final body = {'requestedLimit': requestedLimit, 'reason': reason.trim()};
+    await (edit ? patch(path, body: body) : post(path, body: body));
+  }
+
+  Future<void> withdrawCommunityLimitAppeal(String communityId) async {
+    await delete(ApiEndpoints.communityLimitAppeal(communityId));
   }
 
   Future<List<ClubCommunity>> getMyCommunities() async {
@@ -894,6 +1096,8 @@ class ApiClient {
     required CommunityGround ground,
     String? focus,
     String visibility = 'PUBLIC',
+    bool adminsOnlyPost = false,
+    List<String> memberIds = const [],
   }) async {
     final data = await post(
       ApiEndpoints.communities,
@@ -903,13 +1107,22 @@ class ApiClient {
         'city': city.trim(),
         if (focus != null && focus.trim().isNotEmpty) 'focus': focus.trim(),
         'visibility': visibility,
+        'adminsOnlyPost': adminsOnlyPost,
+        if (memberIds.isNotEmpty) 'memberIds': memberIds,
         'ground': ground.toJson(),
       },
     );
     return ClubCommunity.fromJson((data as Map).cast<String, dynamic>());
   }
 
-  /// Owner / group admin edits the community (here: its ground).
+  /// Owner / group admin edits the community; only the given fields change.
+  Future<void> updateCommunity(
+    String communityId,
+    Map<String, dynamic> changes,
+  ) async {
+    await patch(ApiEndpoints.communityById(communityId), body: changes);
+  }
+
   Future<void> updateCommunityGround(
     String communityId,
     CommunityGround ground,
@@ -979,7 +1192,8 @@ class ApiClient {
     return (data as Map)['ticket'] as String;
   }
 
-  Future<List<ChatMessage>> getChatMessages(
+  /// One page of messages, oldest first. Pass the oldest loaded id as [before] for the page above.
+  Future<({List<ChatMessage> messages, bool hasMore})> getChatMessages(
     String channelId, {
     String? before,
   }) async {
@@ -987,10 +1201,16 @@ class ApiClient {
       ApiEndpoints.chatMessages(channelId),
       query: before != null ? {'before': before} : null,
     );
-    if (data is! List) return [];
-    return data
-        .map((e) => ChatMessage.fromJson((e as Map).cast<String, dynamic>()))
-        .toList();
+    final messages = _rows(data, 'messages').map(ChatMessage.fromJson).toList();
+    messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return (
+      messages: messages,
+      hasMore: data is Map && data['hasMore'] == true,
+    );
+  }
+
+  Future<void> deleteChatMessage(String messageId) async {
+    await delete(ApiEndpoints.chatMessageById(messageId));
   }
 
   Future<void> markChatRead(String channelId) async {
@@ -1051,10 +1271,12 @@ class ApiClient {
     await post(ApiEndpoints.chatClear(channelId), body: {});
   }
 
-  Future<void> reportDirectChat(
+  /// [reportedUserId] is needed for community chats; a direct chat always reports the other person.
+  Future<void> reportChat(
     String channelId, {
     required String reason,
     String? description,
+    String? reportedUserId,
   }) async {
     await post(
       ApiEndpoints.chatReport(channelId),
@@ -1062,6 +1284,7 @@ class ApiClient {
         'reason': reason,
         if (description != null && description.trim().isNotEmpty)
           'description': description.trim(),
+        if (reportedUserId != null) 'reportedUserId': reportedUserId,
       },
     );
   }
@@ -1096,19 +1319,8 @@ class ApiClient {
 
   // User Profile Photo (Cloudflare R2)
   Future<String?> uploadUserAvatar(List<int> bytes, String filename) async {
-    final uri = await _buildUri(ApiEndpoints.userAvatar);
-    final token = await SessionStorage.getAccessToken();
-    final req = http.MultipartRequest('POST', uri);
-    if (token != null && token.isNotEmpty) {
-      req.headers['Authorization'] = 'Bearer $token';
-    }
-    req.files.add(
-      http.MultipartFile.fromBytes('file', bytes, filename: filename),
-    );
-    final streamed = await req.send().timeout(const Duration(seconds: 30));
-    final res = await http.Response.fromStream(streamed);
-    final body = await _handleResponse(res, retryOnAuth: false, authed: true);
-    final url = (body as Map?)?['avatarUrl'] as String?;
+    final body = await uploadFile(ApiEndpoints.userAvatar, bytes, filename);
+    final url = body['avatarUrl'] as String?;
     await getMe();
     return url;
   }
@@ -1264,10 +1476,25 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewRunnerAppeal(id),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (hoursValid != null) 'hoursValid': hoursValid,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminVolunteerAppeals() async =>
+      _rows(await get(ApiEndpoints.adminVolunteerAppeals));
+
+  Future<void> reviewAdminVolunteerAppeal(
+    String id,
+    String decision, {
+    String? note,
+  }) async {
+    final text = note?.trim() ?? '';
+    await post(
+      '${ApiEndpoints.adminVolunteerAppeals}/$id/review',
+      body: {'decision': decision, if (text.isNotEmpty) 'note': text},
     );
   }
 
@@ -1286,16 +1513,28 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewQuotaAppeal(type, id),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (approvedQuota != null) 'approvedQuota': approvedQuota,
       },
     );
   }
 
+  /// Every application, with the group it came from in `type` (the server groups them by kind).
   Future<List<Map<String, dynamic>>> getAdminApplications() async {
     final data = await get(ApiEndpoints.adminApplications);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    if (data is List) return _rows(data);
+    const types = {
+      'corporates': 'corporate',
+      'schools': 'school',
+      'sponsors': 'sponsor',
+      'vendors': 'vendor',
+      'tourism': 'tourism',
+      'teams': 'team',
+    };
+    return [
+      for (final e in types.entries)
+        for (final row in _rows(data, e.key)) {...row, 'type': e.value},
+    ];
   }
 
   Future<void> reviewAdminApplication(
@@ -1306,12 +1545,12 @@ class ApiClient {
     if (type.toLowerCase() == 'influencer') {
       await post(
         ApiEndpoints.adminReviewInfluencer(id),
-        body: {'decision': decision},
+        body: {'decision': decision.toLowerCase()},
       );
     } else {
       await post(
         ApiEndpoints.adminReviewApplication(type, id),
-        body: {'decision': decision},
+        body: {'decision': decision.toLowerCase()},
       );
     }
   }
@@ -1323,8 +1562,7 @@ class ApiClient {
       ApiEndpoints.adminCommunities,
       query: filter != null && filter != 'all' ? {'filter': filter} : null,
     );
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return _rows(data, 'communities');
   }
 
   Future<List<Map<String, dynamic>>> getAdminCommunityQuotaAppeals({
@@ -1334,8 +1572,7 @@ class ApiClient {
       ApiEndpoints.adminCommunityQuotaAppeals,
       query: {'status': status},
     );
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return _rows(data, 'appeals');
   }
 
   Future<void> reviewAdminCommunityQuotaAppeal(
@@ -1347,7 +1584,7 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewCommunityQuotaAppeal(userId),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (approvedLimit != null) 'approvedLimit': approvedLimit,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
@@ -1363,7 +1600,7 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewCommunityLimitAppeal(communityId),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (approvedLimit != null) 'approvedLimit': approvedLimit,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
@@ -1398,13 +1635,12 @@ class ApiClient {
   }) async {
     final data = await get(
       ApiEndpoints.adminChatReports,
-      query: status != null && status != 'ALL' ? {'status': status} : null,
+      query: {
+        'limit': 50,
+        if (status != null && status != 'ALL') 'status': status,
+      },
     );
-    if (data is List) {
-      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-    }
-    final items = (data as Map?)?['items'] as List? ?? const [];
-    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    return _rows(data, 'reports');
   }
 
   Future<void> resolveAdminChatReport(
@@ -1481,8 +1717,8 @@ class ApiClient {
     return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
   }
 
-  Future<void> upsertAdminSetting(String key, String value) async {
-    await post(ApiEndpoints.adminSettings, body: {'key': key, 'value': value});
+  Future<void> upsertAdminSetting(Map<String, dynamic> setting) async {
+    await post(ApiEndpoints.adminSettings, body: setting);
   }
 
   // ── Sponsor Portal ────────────────────────────────────────────────────────
@@ -1496,6 +1732,20 @@ class ApiClient {
   ) async {
     final data = await post(ApiEndpoints.sponsorOffers, body: payload);
     return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
+  Future<void> updateSponsorOffer(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    await patch(ApiEndpoints.sponsorOfferById(id), body: payload);
+  }
+
+  Future<void> updateSponsorGiveaway(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    await patch(ApiEndpoints.sponsorGiveawayById(id), body: payload);
   }
 
   Future<void> deleteSponsorOffer(String id) async {
@@ -1579,6 +1829,75 @@ class ApiClient {
     return (data as Map?)?.cast<String, dynamic>() ?? const {};
   }
 
+  Future<Map<String, dynamic>> getTourismPartner(String id) async =>
+      _map(await get(ApiEndpoints.tourismPartnerById(id)));
+
+  Future<Map<String, dynamic>> getTourismBooking(String id) async =>
+      _map(await get(ApiEndpoints.tourismBookingById(id)));
+
+  Future<void> reviewTourismBooking(
+    String id, {
+    required int rating,
+    String? comment,
+  }) async {
+    final text = comment?.trim() ?? '';
+    await post(
+      ApiEndpoints.tourismBookingReview(id),
+      body: {'rating': rating, if (text.isNotEmpty) 'comment': text},
+    );
+  }
+
+  Future<Map<String, dynamic>> getTourismPartnerDetails() async =>
+      _map(await get(ApiEndpoints.tourismPartnerDetails));
+
+  Future<void> updateTourismPartnerDetails(Map<String, dynamic> payload) async {
+    await patch(ApiEndpoints.tourismPartnerDetails, body: payload);
+  }
+
+  Future<void> uploadTourismPartnerDocument(
+    String type,
+    List<int> bytes,
+    String filename,
+  ) async {
+    await uploadFile(
+      ApiEndpoints.tourismPartnerDocuments,
+      bytes,
+      filename,
+      query: {'type': type},
+    );
+  }
+
+  Future<void> deleteTourismPartnerDocument(String id) async {
+    await delete('${ApiEndpoints.tourismPartnerDocuments}/$id');
+  }
+
+  Future<void> requestTourismPartnerVerification() async {
+    await post(ApiEndpoints.tourismPartnerVerification, body: {});
+  }
+
+  Future<Map<String, dynamic>> getTourismPartnerReviews() async =>
+      _map(await get(ApiEndpoints.tourismPartnerReviews));
+
+  /// An empty [reply] removes the reply.
+  Future<void> replyTourismReview(String id, String reply) async {
+    await post(
+      '${ApiEndpoints.tourismPartnerReviews}/$id/reply',
+      body: {'reply': reply.trim()},
+    );
+  }
+
+  /// The saved package: editing a live one can send it back to review.
+  Future<Map<String, dynamic>> updateTourismPartnerPackage(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final data = await patch(
+      ApiEndpoints.tourismPartnerPackageById(id),
+      body: payload,
+    );
+    return (data as Map?)?.cast<String, dynamic>() ?? const {};
+  }
+
   Future<Map<String, dynamic>> createTourismBooking(
     Map<String, dynamic> payload,
   ) async {
@@ -1595,12 +1914,21 @@ class ApiClient {
     return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
   }
 
-  Future<void> cancelMyTourismBooking(String id, {String? note}) async {
-    await post(
-      ApiEndpoints.tourismBookingCancel(id),
-      body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
-    );
-  }
+  /// Whether the organisers now owe the guest a refund.
+  Future<bool> cancelMyTourismBooking(String id, {String? note}) async =>
+      _map(
+        await post(
+          ApiEndpoints.tourismBookingCancel(id),
+          body: {
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          },
+        ),
+      )['refundDue'] ==
+      true;
+
+  /// The start line (name, latitude, longitude) and the lists behind the filters.
+  Future<Map<String, dynamic>> getTourismMeta() async =>
+      _map(await get('tourism/meta'));
 
   Future<Map<String, dynamic>> createTourismOrder(String bookingId) async {
     final data = await post(
@@ -1626,13 +1954,8 @@ class ApiClient {
     return (data as Map?)?.cast<String, dynamic>() ?? const {};
   }
 
-  Future<List<Map<String, dynamic>>> getTourismPartnerPackages() async {
-    final data = await get(ApiEndpoints.tourismPartnerPackages);
-    if (data is List) {
-      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-    }
-    return const [];
-  }
+  Future<List<Map<String, dynamic>>> getTourismPartnerPackages() async =>
+      _rows(await get(ApiEndpoints.tourismPartnerPackages), 'packages');
 
   Future<Map<String, dynamic>> createTourismPartnerPackage(
     Map<String, dynamic> payload,
@@ -1704,7 +2027,7 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewSponsorOffer(id),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
     );
@@ -1719,7 +2042,7 @@ class ApiClient {
     await post(
       ApiEndpoints.adminReviewSponsorGiveaway(id),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
         if (isActive != null) 'isActive': isActive,
       },
@@ -1772,7 +2095,7 @@ class ApiClient {
     await post(
       ApiEndpoints.adminTourismPackageReview(id),
       body: {
-        'decision': decision,
+        'decision': decision.toLowerCase(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
     );
@@ -1802,6 +2125,9 @@ class ApiClient {
     return data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
   }
 
+  /// What the website's media page shows, including the community spotlights.
+  Future<Map<String, dynamic>> getMediaHighlights() =>
+      _publicMap(ApiEndpoints.contentMedia);
   Future<Map<String, dynamic>> getMediaAlbums({
     String section = 'EVENT',
     int page = 1,
@@ -1825,39 +2151,60 @@ class ApiClient {
   Future<Map<String, dynamic>> getPressKit() =>
       _publicMap(ApiEndpoints.contentPressKit);
 
-  // Multipart uploads (vendor FSSAI certificate, tourism package photo)
-  Future<Map<String, dynamic>> _uploadFile(
+  // Multipart uploads (certificates, photos, videos and press files)
+  Future<Map<String, dynamic>> uploadFile(
     String path,
     List<int> bytes,
-    String filename,
-  ) async {
-    final uri = await _buildUri(path);
+    String filename, {
+    Map<String, dynamic>? query,
+    Map<String, String> fields = const {},
+    bool retried = false,
+  }) async {
+    final uri = await _buildUri(path, query);
     final token = await SessionStorage.getAccessToken();
     final req = http.MultipartRequest('POST', uri);
     if (token != null && token.isNotEmpty) {
       req.headers['Authorization'] = 'Bearer $token';
     }
+    req.fields.addAll(fields);
     req.files.add(
       http.MultipartFile.fromBytes('file', bytes, filename: filename),
     );
-    final res = await http.Response.fromStream(
-      await req.send().timeout(const Duration(seconds: 40)),
-    );
-    final body = await _handleResponse(res, retryOnAuth: false, authed: true);
-    return body is Map ? body.cast<String, dynamic>() : <String, dynamic>{};
+    try {
+      final body = await _sendWithRetry(
+        () async => http.Response.fromStream(
+          await _httpClient
+              .send(req)
+              .timeout(Duration(seconds: bytes.length > 5 << 20 ? 300 : 60)),
+        ),
+        requiresAuth: true,
+        retried: retried,
+      );
+      return _map(body);
+    } on ApiException catch (e) {
+      if (e.code != 'SESSION_REFRESHED') rethrow;
+      return uploadFile(
+        path,
+        bytes,
+        filename,
+        query: query,
+        fields: fields,
+        retried: true,
+      );
+    }
   }
 
   Future<Map<String, dynamic>> uploadVendorFssaiDocument(
     List<int> bytes,
     String filename,
-  ) => _uploadFile(ApiEndpoints.vendorFssaiDocument, bytes, filename);
+  ) => uploadFile(ApiEndpoints.vendorFssaiDocument, bytes, filename);
   Future<void> deleteVendorFssaiDocument() async =>
       delete(ApiEndpoints.vendorFssaiDocument);
   Future<Map<String, dynamic>> uploadTourismPackagePhoto(
     String id,
     List<int> bytes,
     String filename,
-  ) => _uploadFile(
+  ) => uploadFile(
     '${ApiEndpoints.tourismPartnerPackageById(id)}/photo',
     bytes,
     filename,

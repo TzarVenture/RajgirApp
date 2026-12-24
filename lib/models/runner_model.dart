@@ -104,9 +104,14 @@ class RaceCategory {
 class RaceCategoryCatalog {
   static List<RaceCategory> current = List<RaceCategory>.from(kRaceCategories);
 
+  /// True once the races came from the server. Until then [current] is only a placeholder and must
+  /// not be offered as open for registration.
+  static bool isLive = false;
+
   static void update(List<RaceCategory> live) {
     if (live.isNotEmpty) {
       current = List<RaceCategory>.from(live);
+      isLive = true;
     }
   }
 }

@@ -37,7 +37,6 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.6
   intl: ^0.20.3
-  google_fonts: ^9.0.0
   qr_flutter: ^4.1.0
   razorpay_flutter: ^1.4.7
   pdf: ^3.13.1
@@ -49,6 +48,9 @@ dependencies:
   csv: ^6.0.0
   archive: ^4.0.0
   xml: ^7.0.0
+  geolocator: ^14.0.2
+  share_plus: ^12.0.2
+  home_widget: ^0.11.0
 
 dev_dependencies:
   flutter_test:
@@ -75,6 +77,15 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

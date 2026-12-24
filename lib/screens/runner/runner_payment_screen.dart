@@ -9,6 +9,7 @@ import '../../models/runner_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+import 'runner_pass_view.dart';
 
 class RunnerPaymentScreen extends StatefulWidget {
   final RunnerRegistration registration;
@@ -23,9 +24,14 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
   late final Razorpay _razorpay;
 
   bool _isProcessing = false;
-  bool _isVerified = false;
   String? _errorMessage;
-  String? _confirmedRegNumber;
+
+  /// Razorpay took the payment but we could not confirm it yet; the server confirms it by itself.
+  bool _unconfirmed = false;
+  bool _checking = false;
+
+  /// Set once the payment is confirmed: shows the runner pass.
+  RunnerRegistration? _confirmed;
 
   @override
   void initState() {
@@ -42,14 +48,64 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     super.dispose();
   }
 
+  /// Reads the registration again. Shows the pass and returns true when it is paid.
+  Future<bool> _showIfPaid() async {
+    final fresh = await _api.getRunnerMe(
+      registrationNumber: widget.registration.registrationNumber,
+    );
+    if (fresh == null ||
+        fresh.registrationNumber != widget.registration.registrationNumber ||
+        fresh.paymentStatus != 'CONFIRMED') {
+      return false;
+    }
+    if (mounted) {
+      setState(() {
+        _confirmed = fresh;
+        _isProcessing = false;
+        _unconfirmed = false;
+        _errorMessage = null;
+      });
+    }
+    return true;
+  }
+
+  Future<void> _checkStatus() async {
+    setState(() => _checking = true);
+    try {
+      final paid = await _showIfPaid();
+      if (!paid && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Not confirmed yet. Please check again in a few minutes.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not check the payment. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   Future<void> _startCheckout() async {
     setState(() {
       _isProcessing = true;
       _errorMessage = null;
+      _unconfirmed = false;
     });
 
     try {
-      final raw = await _api.createRunnerPaymentOrder();
+      final raw = await _api.createRunnerPaymentOrder(
+        registrationNumber: widget.registration.registrationNumber,
+      );
       final order = RunnerOrderResponse.fromJson(raw);
 
       if (order.keyId.isEmpty || order.orderId.isEmpty) {
@@ -71,11 +127,17 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
           'email': order.prefill.email,
           'contact': order.prefill.contact,
         },
-        'theme': {'color': '#E51922'},
+        'theme': {'color': '#E31B23'},
       };
 
       _razorpay.open(options);
     } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        // Already paid, for example confirmed while this screen was open.
+        try {
+          if (await _showIfPaid()) return;
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
           _isProcessing = false;
@@ -105,34 +167,30 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       final paymentId = response.paymentId ?? '';
       final signature = response.signature ?? '';
 
-      final verified = await _api.verifyRunnerPayment(
+      await _api.verifyRunnerPayment(
         razorpayOrderId: orderId,
         razorpayPaymentId: paymentId,
         razorpaySignature: signature,
       );
-
-      if (!mounted) return;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _unconfirmed = true;
+          _errorMessage = e is ApiException ? e.message : null;
+        });
+      }
+      return;
+    }
+    // Verified. The pass needs the QR token, which is only handed out after payment.
+    try {
+      if (await _showIfPaid()) return;
+    } catch (_) {}
+    if (mounted) {
       setState(() {
         _isProcessing = false;
-        _isVerified = true;
-        _confirmedRegNumber =
-            verified['registrationNumber'] as String? ??
-            widget.registration.registrationNumber;
+        _confirmed = widget.registration;
       });
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-          _errorMessage = e.message;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-          _errorMessage = 'Payment captured, but verification timed out. Please refresh your Runner Hub in a moment.';
-        });
-      }
     }
   }
 
@@ -163,101 +221,16 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     final gstAmount = RunnerOrderResponse.gstShareOfInclusive(reg.netAmount);
     final taxableAmount = reg.netAmount - gstAmount;
 
-    if (_isVerified) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF0FDF4),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.verified_rounded,
-                    color: AppTheme.successGreen,
-                    size: 52,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Registration Confirmed!',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Payment verified for ${_confirmedRegNumber ?? reg.registrationNumber}. Your Expo QR Pass and Digital Bib are now unlocked.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppTheme.slateMuted,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                StatusCard(
-                  backgroundColor: AppTheme.warmHeritage,
-                  border: Border.all(color: AppTheme.stupaGoldBorder),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            reg.raceTitle,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${reg.distance} • ${reg.bibName}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.slateMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '₹${reg.netAmount}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.successGreen,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 32),
-                CustomButton(
-                  text: 'Return to Runner Hub',
-                  width: double.infinity,
-                  onPressed: () => Navigator.of(context).pop(true),
-                ),
-              ],
-            ),
-          ),
-        ),
+    if (_confirmed != null) {
+      return RunnerPassView(
+        registration: _confirmed!,
+        onDone: () => Navigator.of(context).pop(true),
       );
     }
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Complete Registration Payment')),
+      appBar: AppBar(title: const Text('Payment')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -269,23 +242,22 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF111827), Color(0xFF1F2937)],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: AppTheme.heroGradient,
+                  borderRadius: BorderRadius.circular(AppTheme.rXl - 4),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         MetricBadge(
                           label: reg.distance,
                           variant: BadgeVariant.primary,
                         ),
                         const MetricBadge(
-                          label: 'PAYMENT PENDING',
+                          label: 'Payment pending',
                           variant: BadgeVariant.warning,
                         ),
                       ],
@@ -295,7 +267,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       reg.raceTitle,
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
@@ -312,12 +284,12 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text(
+                        Text(
                           'TOTAL PAYABLE',
                           style: TextStyle(
                             color: AppTheme.stupaGold,
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: 1.5,
                           ),
                         ),
@@ -326,7 +298,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 30,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -336,17 +308,53 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
               ),
               const SizedBox(height: 16),
 
-              if (_errorMessage != null) ...[
+              if (_unconfirmed) ...[
+                StatusCard(
+                  backgroundColor: AppTheme.stupaGoldLight,
+                  border: Border.all(color: AppTheme.stupaGoldBorder),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'We could not confirm your payment yet',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.obsidianHeadings,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_errorMessage == null ? '' : '$_errorMessage '}If money was deducted, your registration is confirmed automatically within a few minutes. Check the status below.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.charcoalBody,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      CustomButton(
+                        text: 'Check payment status',
+                        icon: Icons.refresh_rounded,
+                        width: double.infinity,
+                        isLoading: _checking,
+                        onPressed: _checkStatus,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ] else if (_errorMessage != null) ...[
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppTheme.crimsonSoft,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppTheme.crimsonBorder),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         color: AppTheme.crimsonPrimary,
                         size: 20,
@@ -355,7 +363,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.crimsonPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -373,11 +381,11 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Invoice & Fee Breakdown',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -418,7 +426,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
               StatusCard(
                 backgroundColor: AppTheme.warmHeritage,
                 border: Border.all(color: AppTheme.stupaGoldBorder),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       Icons.lock_outline_rounded,
@@ -442,8 +450,13 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
               const SizedBox(height: 24),
 
               CustomButton(
-                text: 'Pay ₹${reg.netAmount} with Razorpay',
+                text: _unconfirmed
+                    ? 'Try again: pay ₹${reg.netAmount}'
+                    : 'Pay ₹${reg.netAmount} with Razorpay',
                 icon: Icons.payment_rounded,
+                variant: _unconfirmed
+                    ? ButtonVariant.outline
+                    : ButtonVariant.primary,
                 isLoading: _isProcessing,
                 width: double.infinity,
                 onPressed: _startCheckout,
@@ -472,7 +485,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
               label,
               style: TextStyle(
                 fontSize: muted ? 12 : 13,
-                fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
+                fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
                 color: isBold ? AppTheme.obsidianHeadings : AppTheme.slateMuted,
               ),
             ),
@@ -481,7 +494,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
             value,
             style: TextStyle(
               fontSize: isBold ? 16 : (muted ? 12 : 14),
-              fontWeight: isBold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w600,
               color:
                   valueColor ??
                   (muted ? AppTheme.slateMuted : AppTheme.obsidianHeadings),

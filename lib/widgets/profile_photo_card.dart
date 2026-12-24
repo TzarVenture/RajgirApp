@@ -6,6 +6,35 @@ import '../core/api/api_client.dart';
 import '../core/errors/api_exception.dart';
 import '../models/user_model.dart';
 
+/// The photo of [user], or their initials while there is none.
+class UserAvatar extends StatelessWidget {
+  final ApiUser user;
+  final double radius;
+  const UserAvatar({super.key, required this.user, this.radius = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = user.avatarUrl ?? '';
+    final first = user.firstName.isNotEmpty ? user.firstName : user.fullName;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppTheme.crimsonSoft,
+      foregroundImage: url.isEmpty ? null : NetworkImage(url),
+      onForegroundImageError: url.isEmpty ? null : (_, __) {},
+      child: Text(
+        '${first.isEmpty ? '' : first[0]}${user.lastName.isEmpty ? '' : user.lastName[0]}'
+            .toUpperCase(),
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: radius * 0.7,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.crimsonPrimary,
+        ),
+      ),
+    );
+  }
+}
+
 /// "Profile photo" card shown on every portal's profile page (website: Add / Change / Remove photo).
 /// Uploads to POST users/me/avatar (JPEG/PNG/WebP) and removes with DELETE users/me/avatar.
 class ProfilePhotoCard extends StatefulWidget {
@@ -53,8 +82,8 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
     );
     if (file == null) return;
     final bytes = await file.readAsBytes();
-    if (bytes.length > 3 * 1024 * 1024) {
-      _toast('The photo must be 3 MB or smaller.');
+    if (bytes.length > 2 * 1024 * 1024) {
+      _toast('The photo must be 2 MB or smaller.');
       return;
     }
     await _run(() async {
@@ -115,11 +144,11 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
             ),
             if (_url != null)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.delete_outline_rounded,
                   color: AppTheme.errorRed,
                 ),
-                title: const Text(
+                title: Text(
                   'Remove photo',
                   style: TextStyle(color: AppTheme.errorRed),
                 ),
@@ -140,7 +169,7 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
       ),
@@ -155,9 +184,9 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
                 child: _url == null
                     ? Text(
                         _initials,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.crimsonPrimary,
                         ),
                       )
@@ -182,10 +211,10 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
               children: [
                 const Text(
                   'Profile photo',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                Text(
                   'Add a photo so teammates and coordinators recognize you across portals and chats.',
                   style: TextStyle(
                     fontSize: 12,

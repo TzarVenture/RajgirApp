@@ -11,6 +11,18 @@ import '../main_shell.dart';
 import 'role_chooser_screen.dart';
 import 'login_screen.dart';
 
+/// The ten digits of an Indian mobile number typed in any usual way (+91, 0, spaces, dashes),
+/// or null when it is not one.
+String? normalizeMobile(String text) {
+  var digits = text.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 12 && digits.startsWith('91')) {
+    digits = digits.substring(2);
+  } else if (digits.length == 11 && digits.startsWith('0')) {
+    digits = digits.substring(1);
+  }
+  return digits.length == 10 ? digits : null;
+}
+
 class SignupScreen extends StatefulWidget {
   final VoidCallback? onSignupSuccess;
   final String? intendedRoleLabel;
@@ -48,16 +60,14 @@ class _SignupScreenState extends State<SignupScreen> {
   void _scheduleAvailabilityCheck() {
     _availabilityTimer?.cancel();
     final email = _emailController.text.trim();
-    final mobile = _mobileController.text.trim();
+    final mobile = normalizeMobile(_mobileController.text);
     if (_emailTakenMsg != null || _mobileTakenMsg != null) {
       setState(() {
         _emailTakenMsg = null;
         _mobileTakenMsg = null;
       });
     }
-    if (!email.contains('@') ||
-        !email.contains('.') ||
-        !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
+    if (!email.contains('@') || !email.contains('.') || mobile == null) {
       return;
     }
     _availabilityTimer = Timer(const Duration(milliseconds: 650), () async {
@@ -68,7 +78,7 @@ class _SignupScreenState extends State<SignupScreen> {
         );
         if (!mounted) return;
         if (_emailController.text.trim() == email &&
-            _mobileController.text.trim() == mobile) {
+            normalizeMobile(_mobileController.text) == mobile) {
           setState(() {
             _emailTakenMsg = (res['emailTaken'] as bool? ?? false)
                 ? 'This email is already registered.'
@@ -96,6 +106,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   Future<void> _handleSignup() async {
     if (!_formKey.currentState!.validate()) return;
+    final mobile = normalizeMobile(_mobileController.text)!;
 
     setState(() {
       _isLoading = true;
@@ -107,7 +118,7 @@ class _SignupScreenState extends State<SignupScreen> {
       try {
         final avail = await ApiClient().checkAvailability(
           email: _emailController.text.trim(),
-          mobile: _mobileController.text.trim(),
+          mobile: mobile,
         );
         final emailTaken = avail['emailTaken'] as bool? ?? false;
         final mobileTaken = avail['mobileTaken'] as bool? ?? false;
@@ -138,19 +149,22 @@ class _SignupScreenState extends State<SignupScreen> {
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
         email: _emailController.text.trim(),
-        mobile: _mobileController.text.trim(),
+        mobile: mobile,
         password: _passwordController.text,
       );
 
+      if (!mounted) return;
       setState(() {
         _accountCreated = true;
         _needsEmailVerification = res['needsVerification'] as bool? ?? false;
       });
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Could not create account. Please check details.';
       });
@@ -167,89 +181,90 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     if (_accountCreated) {
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceElevated,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF0FDF4),
-                    shape: BoxShape.circle,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              child: Column(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppTheme.successSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      color: AppTheme.successGreen,
+                      size: 48,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppTheme.successGreen,
-                    size: 48,
+                  const SizedBox(height: 24),
+                  Text(
+                    'Account created',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.obsidianHeadings,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Account Created!',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.obsidianHeadings,
+                  const SizedBox(height: 12),
+                  Text(
+                    _needsEmailVerification
+                        ? 'We have sent a verification email to ${_emailController.text.trim()}. Open the link in it: it finishes on the Rajgir Marathon website. Then come back to this app and sign in.'
+                        : 'Your Rajgir Marathon profile has been established successfully.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.slateMuted,
+                      height: 1.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  _needsEmailVerification
-                      ? 'We have sent a verification email to ${_emailController.text.trim()}. Please verify to activate full access, or continue to home.'
-                      : 'Your Rajgir Marathon profile has been established successfully.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppTheme.slateMuted,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 36),
-                CustomButton(
-                  text: _needsEmailVerification
-                      ? (widget.intendedRoleLabel != null
-                            ? 'Sign In for ${widget.intendedRoleLabel} Registration'
-                            : 'Sign In After Verifying')
-                      : (widget.intendedRoleLabel != null
-                            ? 'Continue to ${widget.intendedRoleLabel} Registration'
-                            : 'Choose How You Take Part'),
-                  width: double.infinity,
-                  onPressed: () {
-                    if (!_needsEmailVerification &&
-                        widget.onSignupSuccess != null) {
-                      widget.onSignupSuccess!();
-                    } else if (_needsEmailVerification) {
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => LoginScreen(
-                            onLoginSuccess: widget.onSignupSuccess,
-                            intendedRoleLabel: widget.intendedRoleLabel,
-                            initialIdentifier: _emailController.text.trim(),
+                  const SizedBox(height: 36),
+                  CustomButton(
+                    text: _needsEmailVerification
+                        ? (widget.intendedRoleLabel != null
+                              ? 'Sign In for ${widget.intendedRoleLabel} Registration'
+                              : 'Sign In After Verifying')
+                        : (widget.intendedRoleLabel != null
+                              ? 'Continue to ${widget.intendedRoleLabel} Registration'
+                              : 'Choose How You Take Part'),
+                    width: double.infinity,
+                    onPressed: () {
+                      if (!_needsEmailVerification &&
+                          widget.onSignupSuccess != null) {
+                        widget.onSignupSuccess!();
+                      } else if (_needsEmailVerification) {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => LoginScreen(
+                              onLoginSuccess: widget.onSignupSuccess,
+                              intendedRoleLabel: widget.intendedRoleLabel,
+                              initialIdentifier: _emailController.text.trim(),
+                            ),
                           ),
-                        ),
-                      );
-                    } else {
-                      // Same as the website: after creating the account, choose a role to register as.
-                      final nav = Navigator.of(context);
-                      nav.pushAndRemoveUntil(
-                        MaterialPageRoute(
-                          builder: (_) => const MainShellScreen(),
-                        ),
-                        (route) => false,
-                      );
-                      nav.push(
-                        MaterialPageRoute(
-                          builder: (_) => const RoleChooserScreen(),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ],
+                        );
+                      } else {
+                        // Same as the website: after creating the account, choose a role to register as.
+                        final nav = Navigator.of(context);
+                        nav.pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const MainShellScreen(),
+                          ),
+                          (route) => false,
+                        );
+                        nav.push(
+                          MaterialPageRoute(
+                            builder: (_) => const RoleChooserScreen(),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -274,18 +289,18 @@ class _SignupScreenState extends State<SignupScreen> {
                   20,
                   28,
                 ),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF111827),
-                      Color(0xFF1F2937),
-                      Color(0xFF3B0D14),
-                    ],
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15151B),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/tile-runners.jpg'),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      Color(0xC2140A0C),
+                      BlendMode.darken,
+                    ),
                   ),
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(28),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(32),
                   ),
                 ),
                 child: Column(
@@ -310,8 +325,8 @@ class _SignupScreenState extends State<SignupScreen> {
                           height: 52,
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppTheme.surfaceElevated,
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: AppTheme.stupaGold.withValues(alpha: 0.5),
                             ),
@@ -319,7 +334,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           child: Image.asset(
                             'assets/images/rajgir_new_logo.png',
                             cacheWidth: 200,
-                            errorBuilder: (_, __, ___) => const Icon(
+                            errorBuilder: (_, __, ___) => Icon(
                               Icons.directions_run_rounded,
                               color: AppTheme.crimsonPrimary,
                               size: 30,
@@ -340,14 +355,14 @@ class _SignupScreenState extends State<SignupScreen> {
                                   color: AppTheme.crimsonPrimary.withValues(
                                     alpha: 0.25,
                                   ),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'RAJGIR MARATHON 2027',
                                   style: TextStyle(
                                     color: AppTheme.stupaGold,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                     letterSpacing: 1.2,
                                   ),
                                 ),
@@ -357,7 +372,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                 'Create Account',
                                 style: TextStyle(
                                   fontSize: 26,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   color: Colors.white,
                                   height: 1.1,
                                 ),
@@ -396,12 +411,12 @@ class _SignupScreenState extends State<SignupScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: AppTheme.warmHeritage,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppTheme.stupaGoldBorder),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.person_add_alt_1_rounded,
                                 size: 18,
                                 color: AppTheme.stupaGoldDark,
@@ -410,9 +425,9 @@ class _SignupScreenState extends State<SignupScreen> {
                               Expanded(
                                 child: Text(
                                   '${widget.intendedRoleLabel} Sign-Up · Step 1: Create your account',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
                                     color: AppTheme.obsidianHeadings,
                                   ),
                                 ),
@@ -427,16 +442,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
+                          color: AppTheme.surfaceElevated,
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderLight),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,14 +454,14 @@ class _SignupScreenState extends State<SignupScreen> {
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   color: AppTheme.crimsonSoft,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: AppTheme.crimsonBorder,
                                   ),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.error_outline_rounded,
                                       color: AppTheme.crimsonPrimary,
                                       size: 20,
@@ -462,7 +470,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     Expanded(
                                       child: Text(
                                         _errorMessage!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: AppTheme.crimsonPrimary,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
@@ -533,7 +541,7 @@ class _SignupScreenState extends State<SignupScreen> {
                               const SizedBox(height: 6),
                               Text(
                                 _emailTakenMsg!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.errorRed,
                                   fontWeight: FontWeight.w600,
@@ -549,17 +557,16 @@ class _SignupScreenState extends State<SignupScreen> {
                               prefixIcon: Icons.phone_outlined,
                               keyboardType: TextInputType.phone,
                               validator: (val) {
-                                if (val == null || val.trim().length < 10) {
-                                  return 'Enter a valid 10-digit mobile number';
-                                }
-                                return null;
+                                return normalizeMobile(val ?? '') == null
+                                    ? 'Enter a valid 10-digit mobile number.'
+                                    : null;
                               },
                             ),
                             if (_mobileTakenMsg != null) ...[
                               const SizedBox(height: 6),
                               Text(
                                 _mobileTakenMsg!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.errorRed,
                                   fontWeight: FontWeight.w600,
@@ -612,10 +619,10 @@ class _SignupScreenState extends State<SignupScreen> {
                                   : null,
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'By creating an account you agree to receive race updates by email and SMS.',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: AppTheme.slateMuted,
                               ),
                             ),
@@ -639,13 +646,13 @@ class _SignupScreenState extends State<SignupScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppTheme.surfaceElevated,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderLight),
                         ),
                         child: Column(
                           children: [
-                            const Text(
+                            Text(
                               'Already registered?',
                               style: TextStyle(
                                 fontSize: 13,
@@ -675,11 +682,11 @@ class _SignupScreenState extends State<SignupScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Center(
+                      Center(
                         child: Text(
                           '21 Nov 2027 · Vishwa Shanti Stupa, Rajgir',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: AppTheme.coolGrey,
                             fontWeight: FontWeight.w600,
                           ),

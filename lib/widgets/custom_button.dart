@@ -52,7 +52,7 @@ class CustomButton extends StatelessWidget {
 
     BorderSide? getBorderSide() {
       if (variant == ButtonVariant.outline) {
-        return const BorderSide(color: AppTheme.borderLight, width: 1.2);
+        return BorderSide(color: AppTheme.borderLight, width: 1);
       }
       return null;
     }
@@ -78,13 +78,18 @@ class CustomButton extends StatelessWidget {
                 Icon(icon, size: 18, color: getTextColor()),
                 const SizedBox(width: 8),
               ],
-              Text(
-                text,
-                style: TextStyle(
-                  color: getTextColor(),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.1,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: getTextColor(),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -102,9 +107,9 @@ class CustomButton extends StatelessWidget {
           side: getBorderSide(),
           disabledBackgroundColor: AppTheme.borderLight,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.rMd),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
         child: child,
       ),

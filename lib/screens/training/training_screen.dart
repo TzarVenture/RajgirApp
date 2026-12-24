@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/storage/session_storage.dart';
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
-import '../../models/user_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/status_card.dart';
-import '../../widgets/user_profile_menu_button.dart';
 
 class TrainingScreen extends StatefulWidget {
   final ValueChanged<int>? onSelectTab;
@@ -25,12 +22,11 @@ class _TrainingScreenState extends State<TrainingScreen>
   late final TabController _tabCtrl;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
   String _selectedDistance = '21.1 KM';
-  ApiUser? _user;
-
   // Pace calculator
   bool _paceByTargetTime = true;
   final _hoursCtrl = TextEditingController(text: '2');
   final _minsCtrl = TextEditingController(text: '0');
+  final _secsCtrl = TextEditingController(text: '0');
   final _paceMinCtrl = TextEditingController(text: '5');
   final _paceSecCtrl = TextEditingController(text: '30');
 
@@ -50,6 +46,7 @@ class _TrainingScreenState extends State<TrainingScreen>
     _tabCtrl.dispose();
     _hoursCtrl.dispose();
     _minsCtrl.dispose();
+    _secsCtrl.dispose();
     _paceMinCtrl.dispose();
     _paceSecCtrl.dispose();
     _heightCtrl.dispose();
@@ -58,9 +55,6 @@ class _TrainingScreenState extends State<TrainingScreen>
   }
 
   Future<void> _loadData() async {
-    final user =
-        AuthProvider().currentUser ?? await SessionStorage.getCachedUser();
-    if (mounted) setState(() => _user = user);
     try {
       final live = await ApiClient().getPublicEvents();
       if (mounted && live.isNotEmpty) {
@@ -98,20 +92,13 @@ class _TrainingScreenState extends State<TrainingScreen>
           NotificationsBellButton(
             onOpenChatTab: () => widget.onSelectTab?.call(2),
           ),
-          UserProfileMenuButton(user: _user, onProfileChanged: _loadData),
         ],
         bottom: TabBar(
           controller: _tabCtrl,
-          labelColor: AppTheme.crimsonPrimary,
-          unselectedLabelColor: AppTheme.slateMuted,
-          indicatorColor: AppTheme.crimsonPrimary,
           tabs: const [
-            Tab(icon: Icon(Icons.bar_chart_rounded, size: 19), text: 'Plan'),
-            Tab(icon: Icon(Icons.speed_rounded, size: 19), text: 'Pace'),
-            Tab(
-              icon: Icon(Icons.monitor_heart_outlined, size: 19),
-              text: 'BMI & Tips',
-            ),
+            Tab(text: 'Plan'),
+            Tab(text: 'Pace'),
+            Tab(text: 'BMI & Tips'),
           ],
         ),
       ),
@@ -133,15 +120,15 @@ class _TrainingScreenState extends State<TrainingScreen>
       children: _categories.map((c) {
         final active = c.distance == _selectedDistance;
         return Material(
-          color: active ? AppTheme.crimsonPrimary : Colors.white,
-          borderRadius: BorderRadius.circular(10),
+          color: active ? AppTheme.crimsonPrimary : AppTheme.surfaceElevated,
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
             onTap: () => setState(() => _selectedDistance = c.distance),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: active
                       ? AppTheme.crimsonPrimary
@@ -153,7 +140,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                 c.distance,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: active ? Colors.white : AppTheme.obsidianHeadings,
                 ),
               ),
@@ -193,7 +180,18 @@ class _TrainingScreenState extends State<TrainingScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildDistanceSelector(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Text(
+                plan.daysToRace > 0
+                    ? '${plan.daysToRace} days to race day${plan.weeksUntilStart > 0 ? ', plan starts in ${plan.weeksUntilStart} weeks' : ''}'
+                    : 'Race day has passed',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.charcoalBody,
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -245,17 +243,17 @@ class _TrainingScreenState extends State<TrainingScreen>
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.equalizer_rounded,
                           size: 18,
                           color: AppTheme.crimsonPrimary,
                         ),
                         const SizedBox(width: 6),
-                        const Text(
+                        Text(
                           'Weekly Volume Curve',
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.obsidianHeadings,
                           ),
                         ),
@@ -281,9 +279,9 @@ class _TrainingScreenState extends State<TrainingScreen>
                           children: [
                             Text(
                               '${w.weeklyKm}',
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.slateMuted,
                               ),
                             ),
@@ -303,9 +301,9 @@ class _TrainingScreenState extends State<TrainingScreen>
                             const SizedBox(height: 4),
                             Text(
                               'W${w.week}',
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.charcoalBody,
                               ),
                             ),
@@ -331,9 +329,23 @@ class _TrainingScreenState extends State<TrainingScreen>
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             child: StatusCard(
+              border: w.week == plan.currentWeek
+                  ? Border.all(color: AppTheme.crimsonPrimary, width: 1.5)
+                  : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (w.week == plan.currentWeek) ...[
+                    Text(
+                      'This week',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.crimsonPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   Row(
                     children: [
                       Container(
@@ -341,14 +353,14 @@ class _TrainingScreenState extends State<TrainingScreen>
                         height: 36,
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Center(
                           child: Text(
                             'W${w.week}',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: color,
                             ),
                           ),
@@ -360,21 +372,19 @@ class _TrainingScreenState extends State<TrainingScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              w.focus,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              'Starts ${DateFormat('d MMM yyyy').format(w.weekStart)}',
+                              style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.obsidianHeadings,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${w.weeklyKm} km total · ${w.longRunKm} km long',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.slateMuted,
                               ),
                             ),
@@ -388,18 +398,27 @@ class _TrainingScreenState extends State<TrainingScreen>
                         ),
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
                           w.phase,
                           style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                             color: color,
                           ),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    w.focus,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.charcoalBody,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -428,9 +447,21 @@ class _TrainingScreenState extends State<TrainingScreen>
             ),
           );
         }),
+        _smallPrint(_generalAdvice),
       ],
     );
   }
+
+  static const _generalAdvice =
+      'General guidance only, not medical advice. Check with a doctor before starting a training programme.';
+
+  Widget _smallPrint(String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, color: AppTheme.slateMuted, height: 1.4),
+    ),
+  );
 
   Widget _phaseLegend() {
     return Wrap(
@@ -457,9 +488,9 @@ class _TrainingScreenState extends State<TrainingScreen>
         const SizedBox(width: 3),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
             color: AppTheme.slateMuted,
           ),
         ),
@@ -476,17 +507,17 @@ class _TrainingScreenState extends State<TrainingScreen>
           children: [
             Text(
               label,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.coolGrey,
               ),
             ),
             Text(
               val,
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
@@ -511,7 +542,7 @@ class _TrainingScreenState extends State<TrainingScreen>
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
@@ -521,15 +552,15 @@ class _TrainingScreenState extends State<TrainingScreen>
             value,
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: AppTheme.slateMuted,
             ),
           ),
@@ -556,7 +587,8 @@ class _TrainingScreenState extends State<TrainingScreen>
     if (_paceByTargetTime) {
       final h = int.tryParse(_hoursCtrl.text.trim()) ?? 0;
       final m = int.tryParse(_minsCtrl.text.trim()) ?? 0;
-      finishMin = (h * 60 + m).toDouble();
+      final s = int.tryParse(_secsCtrl.text.trim()) ?? 0;
+      finishMin = h * 60 + m + s / 60;
       paceMinPerKm = (km > 0 && finishMin > 0) ? finishMin / km : 0.0;
     } else {
       final pm = int.tryParse(_paceMinCtrl.text.trim()) ?? 0;
@@ -564,8 +596,14 @@ class _TrainingScreenState extends State<TrainingScreen>
       paceMinPerKm = pm + (ps / 60.0);
       finishMin = paceMinPerKm > 0 ? paceMinPerKm * km : 0.0;
     }
-    final paceMin = paceMinPerKm.floor();
-    final paceSec = ((paceMinPerKm - paceMin) * 60).round();
+    // Rounded to whole seconds once, so it never reads "5:60".
+    final paceText = _formatDurationMin(paceMinPerKm);
+    final splits = [
+      if (paceMinPerKm > 0) ...[
+        for (var k = 5; k < km; k += 5) ('$k km', paceMinPerKm * k),
+        ('Finish', finishMin),
+      ],
+    ];
 
     final speedKmh = paceMinPerKm > 0 ? (60 / paceMinPerKm) : 0.0;
     final zoneLabel = paceMinPerKm <= 0
@@ -629,11 +667,20 @@ class _TrainingScreenState extends State<TrainingScreen>
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: CustomTextField(
                         controller: _minsCtrl,
-                        label: 'Minutes',
+                        label: 'Min',
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _secsCtrl,
+                        label: 'Sec',
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
                       ),
@@ -671,10 +718,8 @@ class _TrainingScreenState extends State<TrainingScreen>
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1A1216), Color(0xFF31141B)],
-            ),
-            borderRadius: BorderRadius.circular(20),
+            color: AppTheme.darkPanel,
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             children: [
@@ -693,7 +738,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                         _paceByTargetTime ? 'TARGET PACE' : 'FINISH TIME',
                         style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: Color(0xFFFDE68A),
                           letterSpacing: 1,
                         ),
@@ -707,14 +752,14 @@ class _TrainingScreenState extends State<TrainingScreen>
                     ),
                     decoration: BoxDecoration(
                       color: zoneColor.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Colors.white24),
                     ),
                     child: Text(
                       zoneLabel,
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
@@ -724,13 +769,11 @@ class _TrainingScreenState extends State<TrainingScreen>
               const SizedBox(height: 12),
               Text(
                 _paceByTargetTime
-                    ? (paceMinPerKm > 0
-                          ? '$paceMin:${paceSec.toString().padLeft(2, '0')} /km'
-                          : '--:-- /km')
+                    ? (paceMinPerKm > 0 ? '$paceText /km' : '--:-- /km')
                     : (finishMin > 0 ? _formatDurationMin(finishMin) : '--:--'),
                 style: const TextStyle(
                   fontSize: 38,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
               ),
@@ -740,81 +783,49 @@ class _TrainingScreenState extends State<TrainingScreen>
                     ? '${speedKmh.toStringAsFixed(1)} km/h · ${km.toStringAsFixed(1)} km'
                     : '${km.toStringAsFixed(1)} km',
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Colors.white70,
                 ),
               ),
-              if (paceMinPerKm > 0) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _splitTile(
-                        '5 KM',
-                        _formatDurationMin(paceMinPerKm * 5),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _splitTile(
-                        '10 KM',
-                        _formatDurationMin(paceMinPerKm * 10),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _splitTile(
-                        '15 KM',
-                        _formatDurationMin(paceMinPerKm * 15),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _splitTile(
-                        'FINISH',
-                        _formatDurationMin(finishMin),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 14),
+              if (splits.isEmpty)
+                const Text(
+                  'Enter a valid time or pace.',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
                 ),
-              ],
+              for (final (label, minutes) in splits)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: Colors.white12)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatDurationMin(minutes),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _splitTile(String label, String time) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFFFDE68A),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            time,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -852,7 +863,7 @@ class _TrainingScreenState extends State<TrainingScreen>
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.monitor_weight_outlined,
                     color: AppTheme.crimsonPrimary,
                     size: 20,
@@ -860,7 +871,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                   const SizedBox(width: 8),
                   const Text(
                     'BMI Meter',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   const Spacer(),
                   if (bmi != null)
@@ -871,13 +882,13 @@ class _TrainingScreenState extends State<TrainingScreen>
                       ),
                       decoration: BoxDecoration(
                         color: bmiColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         '${bmi.toStringAsFixed(1)} · $bmiStatus',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: bmiColor,
                         ),
                       ),
@@ -962,7 +973,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                                   width: 14,
                                   height: 18,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppTheme.surfaceElevated,
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
                                       color: bmiColor,
@@ -975,41 +986,41 @@ class _TrainingScreenState extends State<TrainingScreen>
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
                             '14',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppTheme.slateMuted,
                             ),
                           ),
                           Text(
                             '18.5',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppTheme.slateMuted,
                             ),
                           ),
                           Text(
                             '25',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppTheme.slateMuted,
                             ),
                           ),
                           Text(
                             '30',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppTheme.slateMuted,
                             ),
                           ),
                           Text(
                             '36+',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppTheme.slateMuted,
                             ),
                           ),
@@ -1022,9 +1033,11 @@ class _TrainingScreenState extends State<TrainingScreen>
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        _smallPrint(
+          'BMI is a rough guide only. Consult a doctor before starting a new training programme.',
+        ),
+        const SizedBox(height: 10),
 
-        // Visual Icon-Metric Cards instead of text paragraphs
         _visualGuideCard(
           icon: Icons.water_drop_rounded,
           color: const Color(0xFF1D4ED8),
@@ -1033,6 +1046,10 @@ class _TrainingScreenState extends State<TrainingScreen>
             _GuideMetric('400–600 ml', '2h Pre-Run'),
             _GuideMetric('150–250 ml', 'Every 20m'),
             _GuideMetric('Electrolytes', '60m+ Runs'),
+          ],
+          tips: const [
+            'Rajgir mornings are humid: take water at every hydration point.',
+            'Pale-yellow urine is a good sign you are hydrated.',
           ],
         ),
         _visualGuideCard(
@@ -1044,6 +1061,11 @@ class _TrainingScreenState extends State<TrainingScreen>
             _GuideMetric('2–3 hrs', 'Pre-Race Meal'),
             _GuideMetric('< 45 min', 'Recovery'),
           ],
+          tips: const [
+            'Carb-load lightly: rice, pasta, roti, banana. Keep breakfast familiar.',
+            'For half and full marathons, take 30-60 g of carbs per hour (gels, dates, banana).',
+            'Recover with carbs plus protein.',
+          ],
         ),
         _visualGuideCard(
           icon: Icons.accessibility_new_rounded,
@@ -1054,7 +1076,13 @@ class _TrainingScreenState extends State<TrainingScreen>
             _GuideMetric('30 sec', 'Post Stretch'),
             _GuideMetric('Rest', 'If Sharp Pain'),
           ],
+          tips: const [
+            'Add leg swings to the warm-up jog.',
+            'After runs stretch calves, quads, hamstrings and hip flexors, 30 seconds each side.',
+            'Foam-roll the calves and IT band on rest days.',
+          ],
         ),
+        _smallPrint(_generalAdvice),
       ],
     );
   }
@@ -1064,6 +1092,7 @@ class _TrainingScreenState extends State<TrainingScreen>
     required Color color,
     required String title,
     required List<_GuideMetric> tiles,
+    required List<String> tips,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1087,7 +1116,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                   title,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -1105,7 +1134,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.baseCanvas,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppTheme.borderLight),
                         ),
                         child: Column(
@@ -1116,7 +1145,7 @@ class _TrainingScreenState extends State<TrainingScreen>
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w600,
                                 color: color,
                               ),
                             ),
@@ -1125,8 +1154,8 @@ class _TrainingScreenState extends State<TrainingScreen>
                               t.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
+                              style: TextStyle(
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.slateMuted,
                               ),
@@ -1138,6 +1167,18 @@ class _TrainingScreenState extends State<TrainingScreen>
                   )
                   .toList(),
             ),
+            for (final tip in tips)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tip,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.charcoalBody,
+                    height: 1.4,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

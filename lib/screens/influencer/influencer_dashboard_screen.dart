@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/modern_kit.dart';
+
 import '../../widgets/profile_photo_card.dart';
 import '../profile/profile_hub_screen.dart';
 
@@ -10,12 +12,85 @@ import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../core/storage/session_storage.dart';
+import '../../core/utils/credential_pdf.dart';
 import '../../models/registration_models.dart';
+import '../../models/support_content.dart';
 import '../../models/user_model.dart';
+import '../../models/volunteer_duty.dart' show indiaDateTime;
 import '../../providers/auth_provider.dart';
+import '../../widgets/contact.dart';
 import '../../widgets/metric_badge.dart';
+import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
 import '../support/support_tickets_screen.dart';
+import 'creator_sections.dart';
+import 'influencer_registration_screen.dart';
+
+/// Where a creator's application stands. An approved account counts even when the form does not
+/// say so yet, but a declined form always reads as declined.
+({bool approved, bool rejected}) creatorState(
+  Map<String, dynamic> profile,
+  String? registrationStatus,
+  AccountStatus? account,
+) {
+  final status = '${profile['status'] ?? registrationStatus ?? ''}'
+      .toLowerCase();
+  final rejected = status == 'rejected';
+  return (
+    approved:
+        status == 'approved' || (!rejected && account == AccountStatus.ACTIVE),
+    rejected: rejected,
+  );
+}
+
+String creatorReference(Object? id) {
+  final s = '${id ?? ''}';
+  return s.isEmpty
+      ? ''
+      : 'INF-${(s.length > 8 ? s.substring(0, 8) : s).toUpperCase()}';
+}
+
+String creatorPassNumber(Map<String, dynamic> profile, String? userId) {
+  final explicit = '${profile['mediaPassNumber'] ?? ''}'.trim();
+  if (explicit.isNotEmpty) return explicit;
+  final id = '${profile['id'] ?? userId ?? '000000'}';
+  return 'PRESS-2027-${(id.length > 6 ? id.substring(0, 6) : id).toUpperCase()}';
+}
+
+String creatorPromoCode(Map<String, dynamic> profile, String? fullName) {
+  final explicit = '${profile['promoCode'] ?? ''}'.trim();
+  if (explicit.isNotEmpty) return explicit;
+  final stage = '${profile['stageName'] ?? ''}'.trim();
+  final seed = (stage.isNotEmpty ? stage : fullName ?? '')
+      .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+      .toUpperCase();
+  return 'RAJGIR${seed.isEmpty
+      ? 'CREATOR'
+      : seed.length > 6
+      ? seed.substring(0, 6)
+      : seed}10';
+}
+
+const _declined =
+    'Your media proposal was not accepted for this edition. Contact the PR desk if you have questions.';
+
+Widget _creatorNotRegistered(BuildContext context, VoidCallback reload) =>
+    SingleChildScrollView(
+      child: EmptyState(
+        icon: Icons.assignment_outlined,
+        title: 'Finish your creator registration',
+        message: 'Your account is set up as a creator, but we have not received your registration form yet. Complete it to unlock your dashboard.',
+        actionLabel: 'Complete registration',
+        onAction: () => Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => const InfluencerRegistrationScreen(),
+              ),
+            )
+            .then((_) => reload()),
+      ),
+    );
 
 /// Creator & Media Hub for INFLUENCER accounts:
 /// Tabs: Overview, Media Pass (QR), Deliverables, Brand Kit & Promo Code.
@@ -93,41 +168,25 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
     if (p.contains('strava')) return const Color(0xFFFC4C02);
     if (p.contains('facebook')) return const Color(0xFF1877F2);
     if (p.contains('twitter') || p.contains('x')) {
-      return const Color(0xFF111827);
+      return AppTheme.obsidianHeadings;
     }
     return AppTheme.crimsonPrimary;
   }
 
-  String _promoCodeFor(Map<String, dynamic> profile) {
-    final explicit = (profile['promoCode'] ?? '').toString().trim();
-    if (explicit.isNotEmpty) return explicit;
-    final seed = (profile['stageName'] ?? _user?.fullName ?? 'CREATOR')
-        .toString()
-        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
-        .toUpperCase();
-    final short = seed.length > 6
-        ? seed.substring(0, 6)
-        : (seed.isEmpty ? 'CREATOR' : seed);
-    return 'RAJGIR${short}10';
-  }
+  String _promoCodeFor(Map<String, dynamic> profile) =>
+      creatorPromoCode(profile, _user?.fullName);
 
-  String _mediaPassNumberFor(Map<String, dynamic> profile) {
-    final explicit = (profile['mediaPassNumber'] ?? '').toString().trim();
-    if (explicit.isNotEmpty) return explicit;
-    final id = (profile['id'] ?? _user?.id ?? '000000').toString();
-    final short = id.length >= 6
-        ? id.substring(0, 6).toUpperCase()
-        : id.toUpperCase();
-    return 'PRESS-2027-$short';
-  }
+  String _mediaPassNumberFor(Map<String, dynamic> profile) =>
+      creatorPassNumber(profile, _user?.id);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(
-        title: const Text('Creator & Media Hub'),
+        title: const Text('Creator Studio'),
         actions: [
+          const NotificationsBellButton(),
           IconButton(
             tooltip: 'PR & Media Desk',
             icon: const Icon(Icons.support_agent_rounded),
@@ -139,37 +198,22 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
               );
             },
           ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _load,
-          ),
+          const SizedBox(width: 4),
         ],
         bottom: TabBar(
           controller: _tabCtrl,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: AppTheme.crimsonPrimary,
-          unselectedLabelColor: AppTheme.slateMuted,
-          indicatorColor: AppTheme.crimsonPrimary,
           tabs: const [
-            Tab(icon: Icon(Icons.timeline_rounded, size: 18), text: 'Overview'),
-            Tab(icon: Icon(Icons.badge_outlined, size: 18), text: 'Media Pass'),
-            Tab(
-              icon: Icon(Icons.inventory_2_outlined, size: 18),
-              text: 'Deliverables',
-            ),
-            Tab(
-              icon: Icon(Icons.auto_awesome_outlined, size: 18),
-              text: 'Brand Kit',
-            ),
+            Tab(text: 'Home'),
+            Tab(text: 'Media Pass'),
+            Tab(text: 'Deliverables'),
+            Tab(text: 'Brand Kit'),
           ],
         ),
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
+          ? const SkeletonList(count: 4, height: 120)
           : _error != null
           ? ListView(
               padding: const EdgeInsets.all(24),
@@ -177,7 +221,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                 StatusCard(
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         size: 40,
                         color: AppTheme.crimsonPrimary,
@@ -195,12 +239,14 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                 ),
               ],
             )
+          : _registration?.profile == null
+          ? _creatorNotRegistered(context, _load)
           : TabBarView(
               controller: _tabCtrl,
               children: [
                 _buildOverviewTab(),
                 _buildMediaPassTab(),
-                _buildDeliverablesTab(),
+                const CreatorDeliverables(),
                 _buildBrandKitTab(),
               ],
             ),
@@ -209,15 +255,11 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
 
   Widget _buildOverviewTab() {
     final profile = _registration?.profile ?? {};
-    final statusStr =
-        (profile['status'] ??
-                _registration?.status ??
-                _user?.status.name ??
-                'pending')
-            .toString();
-    final isApproved =
-        statusStr.toLowerCase() == 'approved' ||
-        _user?.status == AccountStatus.ACTIVE;
+    final (approved: isApproved, rejected: isRejected) = creatorState(
+      profile,
+      _registration?.status,
+      _user?.status,
+    );
     final platform = (profile['primaryPlatform'] ?? 'Creator').toString();
     final accent = _platformAccent(platform);
     final promo = _promoCodeFor(profile);
@@ -232,21 +274,10 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
         children: [
           // Dark Heritage Hero Card
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1A1216), Color(0xFF31141B)],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.crimsonPrimary.withValues(alpha: 0.16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              gradient: AppTheme.nightGradient,
+              borderRadius: BorderRadius.circular(AppTheme.rXl - 4),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,7 +289,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                       height: 48,
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: Colors.white24),
                       ),
                       child: const Icon(
@@ -278,7 +309,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
                           ),
@@ -289,10 +320,12 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                             children: [
                               _heroPill(
                                 isApproved
-                                    ? 'ACCREDITED'
-                                    : statusStr.toUpperCase(),
+                                    ? 'Accredited'
+                                    : isRejected
+                                    ? 'Declined'
+                                    : 'Under review',
                                 isApproved
-                                    ? const Color(0xFFDCFCE7)
+                                    ? AppTheme.successSoft
                                     : const Color(0xFFFDE68A),
                                 isApproved
                                     ? AppTheme.successGreen
@@ -315,20 +348,20 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                   children: [
                     Expanded(
                       child: _heroStat(
-                        'FOLLOWERS',
+                        'Followers',
                         (profile['followerCount'] ?? '--').toString(),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _heroStat(
-                        'ENGAGEMENT',
+                        'Engagement',
                         (profile['engagementRate'] ?? '--').toString(),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _heroStat('PASS ID', passNo.split('-').last),
+                      child: _heroStat('Pass ID', passNo.split('-').last),
                     ),
                   ],
                 ),
@@ -337,34 +370,27 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           ),
           const SizedBox(height: 14),
 
-          // Quick Jump Strip
-          Row(
-            children: [
-              Expanded(
-                child: _quickTile(
-                  Icons.qr_code_2_rounded,
-                  'Media Pass',
-                  AppTheme.crimsonPrimary,
-                  () => _tabCtrl.animateTo(1),
-                ),
+          // Shortcuts
+          ShortcutGrid(
+            padding: EdgeInsets.zero,
+            tiles: [
+              ShortcutTile(
+                icon: Icons.qr_code_2_rounded,
+                label: 'Media pass',
+                color: AppTheme.crimsonPrimary,
+                onTap: () => _tabCtrl.animateTo(1),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _quickTile(
-                  Icons.inventory_2_rounded,
-                  'Deliverables',
-                  const Color(0xFF1D4ED8),
-                  () => _tabCtrl.animateTo(2),
-                ),
+              ShortcutTile(
+                icon: Icons.inventory_2_outlined,
+                label: 'Deliverables',
+                color: const Color(0xFF1D4ED8),
+                onTap: () => _tabCtrl.animateTo(2),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _quickTile(
-                  Icons.confirmation_number_rounded,
-                  promo,
-                  AppTheme.stupaGoldDark,
-                  () => _tabCtrl.animateTo(3),
-                ),
+              ShortcutTile(
+                icon: Icons.confirmation_number_outlined,
+                label: promo,
+                color: AppTheme.stupaGold,
+                onTap: () => _tabCtrl.animateTo(3),
               ),
             ],
           ),
@@ -373,11 +399,11 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           // Accreditation Status Banner
           StatusCard(
             backgroundColor: isApproved
-                ? const Color(0xFFF0FDF4)
+                ? AppTheme.successSoft
                 : AppTheme.warmHeritage,
             border: Border.all(
               color: isApproved
-                  ? const Color(0xFFBBF7D0)
+                  ? AppTheme.borderLight
                   : AppTheme.stupaGoldBorder,
             ),
             child: Row(
@@ -386,6 +412,8 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                 Icon(
                   isApproved
                       ? Icons.verified_rounded
+                      : isRejected
+                      ? Icons.cancel_outlined
                       : Icons.hourglass_top_rounded,
                   color: isApproved
                       ? AppTheme.successGreen
@@ -398,10 +426,12 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     children: [
                       Text(
                         isApproved
-                            ? 'Media Accreditation Approved'
-                            : 'Application Under Review',
+                            ? 'Media accreditation approved'
+                            : isRejected
+                            ? 'Proposal declined'
+                            : 'Application under review',
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),
                       ),
@@ -409,9 +439,11 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                       Text(
                         isApproved
                             ? 'Collect your VIP Press Pass & armband at the Rajgir Convention Centre Expo.'
-                            : 'PR & Media team reviews creator profiles within 48–72 hours.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                            : isRejected
+                            ? _declined
+                            : 'The PR team reviews creator profiles within 48 to 72 hours.',
+                        style: TextStyle(
+                          fontSize: 13,
                           color: AppTheme.charcoalBody,
                           height: 1.4,
                         ),
@@ -423,6 +455,19 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
             ),
           ),
           const SizedBox(height: 14),
+          CreatorMilestones(
+            profile: profile,
+            approved: isApproved,
+            rejected: isRejected,
+            passNumber: passNo,
+            promoCode: promo,
+            onTab: _tabCtrl.animateTo,
+          ),
+          const SizedBox(height: 14),
+          const MediaItinerary(),
+          const SizedBox(height: 14),
+          const PressContacts(),
+          const SizedBox(height: 14),
 
           // Profile Details Card
           StatusCard(
@@ -431,7 +476,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
               children: [
                 const Text(
                   'My Application',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
                 _detailRow('Platform', profile['primaryPlatform']),
@@ -452,36 +497,31 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
 
   Widget _buildMediaPassTab() {
     final profile = _registration?.profile ?? {};
-    final statusStr =
-        (profile['status'] ??
-                _registration?.status ??
-                _user?.status.name ??
-                'pending')
-            .toString();
-    final isApproved =
-        statusStr.toLowerCase() == 'approved' ||
-        _user?.status == AccountStatus.ACTIVE;
+    final isApproved = creatorState(
+      profile,
+      _registration?.status,
+      _user?.status,
+    ).approved;
     final passNo = _mediaPassNumberFor(profile);
     final infId = (profile['id'] ?? _user?.id ?? 'creator').toString();
     final stageName = (profile['stageName'] ?? _user?.fullName ?? 'Creator')
         .toString();
     final platform = (profile['primaryPlatform'] ?? 'Media').toString();
+    final legalName = (profile['fullName'] ?? _user?.fullName ?? '').toString();
+    final reference = creatorReference(profile['id'] ?? _user?.id);
+    final qr = 'RAJGIR-PRESS-PASS:$infId:$passNo';
+    final clearance = isApproved
+        ? 'VIP ALL-ACCESS MEDIA CLEARANCE'
+        : 'PENDING COMMITTEE CLEARANCE';
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            color: AppTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -489,11 +529,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF1A1216), Color(0xFFB91C1C)],
-                  ),
-                ),
+                decoration: BoxDecoration(color: AppTheme.darkPanel),
                 child: Row(
                   children: [
                     const Icon(
@@ -507,7 +543,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                         'VIP PRESS & MEDIA PASS',
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                           letterSpacing: 1,
                         ),
@@ -534,7 +570,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                         border: Border.all(color: AppTheme.borderLight),
                       ),
                       child: QrImageView(
-                        data: 'RAJGIR-PRESS-PASS:$infId:$passNo',
+                        data: qr,
                         size: 168,
                         backgroundColor: Colors.white,
                       ),
@@ -544,21 +580,33 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                       passNo,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 1,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
+                      legalName,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
                       '$stageName · $platform',
-                      style: const TextStyle(
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppTheme.slateMuted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '$clearance\nRef: $reference · Valid: Race Weekend 2027',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const Divider(height: 24),
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
@@ -567,11 +615,13 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                           color: AppTheme.crimsonPrimary,
                         ),
                         SizedBox(width: 5),
-                        Text(
-                          'Pickup: Rajgir Convention Centre Expo',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'Pickup: Rajgir Convention Centre Expo',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -582,142 +632,34 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => runWithSnack(
+            context,
+            () => printPdf(
+              mediaPassPdf(
+                name: legalName,
+                stageName: '${profile['stageName'] ?? ''}',
+                platform: platform,
+                passNumber: passNo,
+                reference: reference,
+                clearance: clearance,
+                qr: qr,
+              ),
+              passNo,
+            ),
+          ),
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('Print / save pass'),
+        ),
         ..._mediaZonesSection(),
       ],
-    );
-  }
-
-  Widget _buildDeliverablesTab() {
-    const deliverables = [
-      (
-        title: 'Course Preview Reel',
-        platform: 'Reel / Shorts',
-        window: 'Race Week (T-7 Days)',
-        tags: ['#RajgirMarathon2027', '#RunThroughHistory'],
-        color: AppTheme.crimsonPrimary,
-      ),
-      (
-        title: 'Runner Kit & Bib Unboxing',
-        platform: 'Post / Carousel',
-        window: 'Expo Days (19–20 Nov)',
-        tags: ['#RajgirMarathon', '#MarathonKit'],
-        color: Color(0xFF1D4ED8),
-      ),
-      (
-        title: 'Race Day Morning Live',
-        platform: 'Live Stories & Video',
-        window: 'Race Day (4:30–11:30 AM)',
-        tags: ['#RajgirMarathonLive', '#FinishLine'],
-        color: Color(0xFF0F766E),
-      ),
-      (
-        title: 'Heritage Experience Recap',
-        platform: 'Longform / Reel',
-        window: 'Post-Race (+3 Days)',
-        tags: ['#ExploreBihar', '#RunRajgir'],
-        color: AppTheme.stupaGoldDark,
-      ),
-    ];
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: deliverables.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, idx) {
-        final d = deliverables[idx];
-        return StatusCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: d.color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${idx + 1}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: d.color,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          d.title,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          '${d.platform} · ${d.window}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.slateMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: d.tags
-                    .map(
-                      (t) => Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.inputFill,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppTheme.borderLight),
-                        ),
-                        child: Text(
-                          t,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: d.color,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
   Widget _buildBrandKitTab() {
     final profile = _registration?.profile ?? {};
     final promo = _promoCodeFor(profile);
-    const hashtags = [
-      '#RajgirMarathon2027',
-      '#RunThroughHistory',
-      '#ExploreBihar',
-      '#RunRajgir',
-      '#RajgirMarathonLive',
-    ];
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -725,13 +667,13 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppTheme.warmHeritage,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.stupaGoldBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(
                     Icons.auto_awesome_rounded,
@@ -739,9 +681,14 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     size: 20,
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    'Your Referral Promo Code',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  Expanded(
+                    child: Text(
+                      'Your referral promo code',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -752,8 +699,8 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppTheme.surfaceElevated,
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppTheme.stupaGoldBorder),
                 ),
                 child: Row(
@@ -761,9 +708,9 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     Expanded(
                       child: Text(
                         promo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
                           color: AppTheme.crimsonPrimary,
                         ),
@@ -791,41 +738,9 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           ),
         ),
         const SizedBox(height: 14),
-        StatusCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Official Hashtags',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: hashtags
-                    .map(
-                      (h) => ActionChip(
-                        label: Text(
-                          h,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: h));
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text('Copied $h')));
-                        },
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
+        const CampaignTags(),
+        const SizedBox(height: 14),
+        const LogoDownload(),
         ..._brandAssetsSection(promo),
       ],
     );
@@ -873,12 +788,12 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
       const SizedBox(height: 18),
       const Text(
         'Authorized Media Zones & Clearances',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 4),
-      const Text(
+      Text(
         'Your accreditation tier grants physical access to the following secured event zones on race day.',
-        style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
+        style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
       ),
       const SizedBox(height: 10),
       for (final (t, d, h) in zones)
@@ -886,14 +801,14 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            color: AppTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
                 color: AppTheme.successGreen,
                 size: 20,
@@ -906,14 +821,14 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     Text(
                       t,
                       style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       d,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.charcoalBody,
                         height: 1.4,
@@ -922,9 +837,9 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     const SizedBox(height: 4),
                     Text(
                       h,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.crimsonPrimary,
                       ),
                     ),
@@ -939,7 +854,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppTheme.stupaGoldLight,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppTheme.stupaGoldBorder),
         ),
         child: Column(
@@ -947,7 +862,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           children: [
             const Text(
               'Camera Gear & Drone Operation Protocols',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             for (final (t, d) in rules)
@@ -959,13 +874,13 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                     Text(
                       t,
                       style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       d,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.4,
                         color: AppTheme.charcoalBody,
@@ -983,28 +898,28 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
   // ---------------------------------------------------------------- website /influencer/brand-kit assets
   List<Widget> _brandAssetsSection(String promo) {
     final url = 'https://rajgirmarathon.com/register/runner?ref=$promo';
-    const palette = [
+    final palette = [
       ('Brand Red', '#E31B23', Color(0xFFE31B23)),
-      ('Charcoal Deep', '#111827', Color(0xFF111827)),
+      ('Charcoal Deep', '#111827', const Color(0xFF111827)),
       ('Historic Gold', '#D97706', Color(0xFFD97706)),
       ('Soft Surface', '#F9FAFB', Color(0xFFF9FAFB)),
     ];
     const clips = [
       (
         'Vishwa Shanti Stupa & Ratnagiri Hill Aerials',
-        '4K 60fps • ProRes / MP4 • 120MB',
+        'Panoramic sunrise drone shots over the Peace Pagoda and the course curves.\n4K 60fps • ProRes / MP4 • 120MB',
       ),
       (
         'Ancient Nalanda University Ruins Course Cutaways',
-        '4K 24fps • Color Graded • 95MB',
+        'Red brick stupas and ancient learning halls along the 42K turnaround.\n4K 24fps • Color Graded • 95MB',
       ),
       (
         'Rajgir Hot Springs (Brahmakund) & Venu Vana',
-        '1080p 60fps • High Dynamic Range • 70MB',
+        'Steam rising from the hot springs, and bamboo groves.\n1080p 60fps • High Dynamic Range • 70MB',
       ),
       (
         'Start / Finish Line Arena & Stadium Grandstands',
-        '4K 60fps • Stadium Lighting • 140MB',
+        'Convention centre arena, timing arches, and the finish chute.\n4K 60fps • Stadium Lighting • 140MB',
       ),
     ];
     void copy(String v) {
@@ -1017,8 +932,8 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: child,
@@ -1030,15 +945,12 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           children: [
             const Text(
               'Direct Registration URL',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
             SelectableText(
               url,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.crimsonPrimary,
-              ),
+              style: TextStyle(fontSize: 12, color: AppTheme.crimsonPrimary),
             ),
             const SizedBox(height: 8),
             Row(
@@ -1051,9 +963,9 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '10% follower discount · All distances · Unlimited redemptions',
-              style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
             ),
           ],
         ),
@@ -1064,7 +976,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           children: [
             const Text(
               'Official Brand Color Palette (tap to copy HEX)',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -1089,14 +1001,14 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
                         Text(
                           n,
                           style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
                           hex,
-                          style: const TextStyle(
-                            fontSize: 10,
+                          style: TextStyle(
+                            fontSize: 11,
                             color: AppTheme.slateMuted,
                           ),
                         ),
@@ -1114,27 +1026,27 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
           children: [
             const Text(
               'Official 4K B-Roll & Drone Library',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'Broadcast-cleared footage, royalty-free for media. Request download links from the PR helpdesk.',
-              style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
             ),
             const SizedBox(height: 8),
             for (final (t, m) in clips)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                leading: const Icon(
+                leading: Icon(
                   Icons.movie_outlined,
                   color: AppTheme.crimsonPrimary,
                 ),
                 title: Text(
                   t,
                   style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 subtitle: Text(m, style: const TextStyle(fontSize: 11)),
@@ -1159,15 +1071,11 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: fg,
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
@@ -1177,70 +1085,35 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
       padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white12),
       ),
       child: Column(
         children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFFDE68A),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFFDE68A),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _quickTile(
-    IconData icon,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.borderLight),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 20, color: color),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.obsidianHeadings,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1257,10 +1130,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.slateMuted,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
@@ -1332,16 +1202,11 @@ class _InfluencerApplicationScreenState
   @override
   Widget build(BuildContext context) {
     final profile = _registration?.profile ?? {};
-    final statusStr =
-        (profile['status'] ??
-                _registration?.status ??
-                _user?.status.name ??
-                'pending')
-            .toString();
-    final isApproved =
-        statusStr.toLowerCase() == 'approved' ||
-        _user?.status == AccountStatus.ACTIVE;
-    final isRejected = statusStr.toLowerCase() == 'rejected';
+    final (approved: isApproved, rejected: isRejected) = creatorState(
+      profile,
+      _registration?.status,
+      _user?.status,
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
@@ -1352,9 +1217,11 @@ class _InfluencerApplicationScreenState
         ],
       ),
       body: _loading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
             )
+          : _error == null && _registration?.profile == null
+          ? _creatorNotRegistered(context, _load)
           : _error != null
           ? Center(
               child: Padding(
@@ -1363,7 +1230,7 @@ class _InfluencerApplicationScreenState
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         size: 38,
                         color: AppTheme.crimsonPrimary,
@@ -1385,11 +1252,11 @@ class _InfluencerApplicationScreenState
                   // Status Timeline Card
                   StatusCard(
                     backgroundColor: isApproved
-                        ? const Color(0xFFF0FDF4)
+                        ? AppTheme.successSoft
                         : AppTheme.warmHeritage,
                     border: Border.all(
                       color: isApproved
-                          ? const Color(0xFFBBF7D0)
+                          ? AppTheme.borderLight
                           : AppTheme.stupaGoldBorder,
                     ),
                     child: Column(
@@ -1418,13 +1285,17 @@ class _InfluencerApplicationScreenState
                                     ? 'Application Not Accepted'
                                     : 'Under PR & Media Review',
                                 style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             MetricBadge(
-                              label: statusStr.toUpperCase(),
+                              label: isApproved
+                                  ? 'Approved'
+                                  : isRejected
+                                  ? 'Declined'
+                                  : 'In review',
                               variant: isApproved
                                   ? BadgeVariant.success
                                   : isRejected
@@ -1441,7 +1312,9 @@ class _InfluencerApplicationScreenState
                         ),
                         _stepRow(
                           '2. Channel & Reach Review',
-                          'Evaluating platform & deliverables',
+                          isApproved || isRejected
+                              ? 'Completed'
+                              : 'The PR team answers within 48 to 72 hours',
                           isApproved || isRejected,
                         ),
                         _stepRow(
@@ -1449,6 +1322,29 @@ class _InfluencerApplicationScreenState
                           'Unlocked upon approval',
                           isApproved,
                         ),
+                        if (isApproved)
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const InfluencerDashboardScreen(
+                                  initialTab: 1,
+                                ),
+                              ),
+                            ),
+                            child: const Text('View media pass'),
+                          ),
+                        if (isRejected) ...[
+                          const Text(_declined),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const InfluencerPrDeskScreen(),
+                              ),
+                            ),
+                            child: const Text('Contact the PR desk'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1461,10 +1357,18 @@ class _InfluencerApplicationScreenState
                           'Submitted Details',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 12),
+                        _appRow(
+                          'Reference',
+                          creatorReference(profile['id'] ?? _user?.id),
+                        ),
+                        _appRow(
+                          'Submitted',
+                          indiaDateTime(profile['submittedAt'] as String?),
+                        ),
                         _appRow(
                           'Full Name',
                           profile['fullName'] ?? _user?.fullName,
@@ -1477,11 +1381,32 @@ class _InfluencerApplicationScreenState
                         _appRow('Followers', profile['followerCount']),
                         _appRow('Engagement', profile['engagementRate']),
                         _appRow('City', profile['city']),
+                        _appRow('Country', profile['country']),
                         _appRow('Target Niche', profile['targetNiche']),
                         _appRow(
                           'Deliverables',
                           profile['collaborationDeliverables'],
                         ),
+                        if (isApproved) ...[
+                          _appRow(
+                            'Pass number',
+                            creatorPassNumber(profile, _user?.id),
+                          ),
+                          _appRow(
+                            'Promo code',
+                            creatorPromoCode(profile, _user?.fullName),
+                          ),
+                        ],
+                        if ('${profile['profileUrl'] ?? ''}'.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                openLink(context, '${profile['profileUrl']}'),
+                            icon: const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('Open channel'),
+                          ),
                       ],
                     ),
                   ),
@@ -1513,15 +1438,12 @@ class _InfluencerApplicationScreenState
                   title,
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   sub,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppTheme.slateMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                 ),
               ],
             ),
@@ -1543,10 +1465,7 @@ class _InfluencerApplicationScreenState
             width: 105,
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.slateMuted,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
@@ -1567,24 +1486,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const faqs = [
-      (
-        'Drone & Aerial Filming Permits',
-        'Drone flights near Ratnagiri Hills and Start/Finish corrals require prior DGCA clearance and Rajgir Marathon PR approval at least 7 days before race day.',
-      ),
-      (
-        'VIP Press Zone & Corral Access',
-        'Approved creators receive a Press Armband at the Rajgir Convention Centre Expo (19–20 Nov) granting access to the Media Risers and Finish Chute.',
-      ),
-      (
-        'Elite Athlete Interviews',
-        'Post-race mixed-zone interviews are scheduled from 08:30 AM to 10:30 AM on Race Day. Submit a request via PR Tickets to reserve a slot.',
-      ),
-      (
-        'Promo Code & Deliverable Tracking',
-        'Share your assigned promo code from the Brand Kit tab. Deliverable links can be coordinated directly with the PR liaison team.',
-      ),
-    ];
+    final faqs = kSupportDesks['INFLUENCER']!.faqs;
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
@@ -1595,10 +1497,8 @@ class InfluencerPrDeskScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1A1216), Color(0xFF31141B)],
-              ),
-              borderRadius: BorderRadius.circular(20),
+              color: AppTheme.darkPanel,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1616,7 +1516,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
                         'PR & Media Liaison',
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -1626,7 +1526,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'Press inquiries, drone permits, filming zones & interview requests.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -1648,7 +1548,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
                     ),
                     label: const Text(
                       'Submit PR Request / View Tickets',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.crimsonPrimary,
@@ -1656,7 +1556,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                   ),
@@ -1667,32 +1567,34 @@ class InfluencerPrDeskScreen extends StatelessWidget {
           const SizedBox(height: 18),
           const Text(
             'Press & Media FAQs',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           ...faqs.map(
-            (f) => Container(
+            (f) => Card(
               margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderLight),
+              color: AppTheme.surfaceElevated,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppTheme.borderLight),
               ),
               child: ExpansionTile(
                 shape: const Border(),
                 title: Text(
-                  f.$1,
+                  f.question,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                 children: [
                   Text(
-                    f.$2,
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    f.answer,
+                    style: TextStyle(
+                      fontSize: 13,
                       color: AppTheme.charcoalBody,
                       height: 1.45,
                     ),
@@ -1702,38 +1604,7 @@ class InfluencerPrDeskScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          StatusCard(
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.mail_outline_rounded,
-                  color: AppTheme.crimsonPrimary,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Press Email',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        'press@rajgirmarathon.com',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const PressContacts(),
         ],
       ),
     );

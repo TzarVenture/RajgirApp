@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/errors/api_exception.dart';
+import '../../core/utils/device_location.dart';
+import '../../models/volunteer_duty.dart';
+import '../../widgets/contact.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/ui.dart';
 
+/// Logs an incident with race control. Emergencies go through the SOS sheet instead.
 class ReportIncidentScreen extends StatefulWidget {
-  final bool sos;
-  const ReportIncidentScreen({super.key, this.sos = false});
+  /// The volunteer's own station, filled in as the location.
+  final String? station;
+  const ReportIncidentScreen({super.key, this.station});
 
   @override
   State<ReportIncidentScreen> createState() => _ReportIncidentScreenState();
@@ -17,236 +21,150 @@ class ReportIncidentScreen extends StatefulWidget {
 
 class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
   final _formKey = GlobalKey<FormState>();
-
-  String _selectedType = 'MEDICAL';
-  String _selectedSeverity = 'HIGH';
-  late bool _isSos = widget.sos;
-  final _locationController = TextEditingController(
-    text: 'Ratnagiri Base Station',
-  );
-  final _runnerBibController = TextEditingController();
-  final _descriptionController = TextEditingController();
-
-  bool _isLoading = false;
-  String? _errorMessage;
+  final _position = currentPosition();
+  late final _location = TextEditingController(text: widget.station);
+  final _bib = TextEditingController();
+  final _description = TextEditingController();
+  String _type = 'MEDICAL';
+  String _severity = 'MEDIUM';
+  bool _sending = false;
 
   @override
   void dispose() {
-    _locationController.dispose();
-    _runnerBibController.dispose();
-    _descriptionController.dispose();
+    _location.dispose();
+    _bib.dispose();
+    _description.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSubmit() async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final payload = {
-        'type': _selectedType,
-        'severity': _selectedSeverity,
-        'isSos': _isSos,
-        'location': _locationController.text.trim(),
-        if (_runnerBibController.text.trim().isNotEmpty)
-          'runnerBib': _runnerBibController.text.trim().toUpperCase(),
-        'description': _descriptionController.text.trim(),
-      };
-
-      await ApiClient().reportVolunteerIncident(payload);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Incident reported to Race Control dispatch.'),
-          backgroundColor: AppTheme.crimsonPrimary,
-        ),
-      );
-
+    setState(() => _sending = true);
+    final at = await _position;
+    if (!mounted) return;
+    final location = _location.text.trim();
+    final bib = _bib.text.trim().toUpperCase();
+    final ok = await runWithSnack(
+      context,
+      () => ApiClient().reportVolunteerIncident({
+        'type': _type,
+        'severity': _severity,
+        if (location.isNotEmpty) 'location': location,
+        if (bib.isNotEmpty) 'runnerBib': bib,
+        'description': _description.text.trim(),
+        if (at != null) 'latitude': at.latitude,
+        if (at != null) 'longitude': at.longitude,
+      }),
+      success: 'Incident logged with race control.',
+    );
+    if (!mounted) return;
+    if (ok) {
       Navigator.of(context).pop();
-    } on ApiException catch (e) {
-      setState(() => _errorMessage = e.message);
-    } catch (_) {
-      setState(() => _errorMessage = 'Failed to broadcast incident.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    } else {
+      setState(() => _sending = false);
     }
   }
 
+  Widget _choice(
+    String label,
+    Map<String, String> options,
+    String value,
+    ValueChanged<String> onChanged,
+  ) => DropdownButtonFormField<String>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final o in options.entries)
+        DropdownMenuItem(
+          value: o.key,
+          child: Text(o.value, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: (v) => onChanged(v!),
+  );
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Report Incident / SOS')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Report an incident')),
+    body: Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.crimsonSoft,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.crimsonBorder),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // SOS Urgent Broadcast Switch
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.crimsonSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.crimsonBorder),
-                  ),
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _isSos,
-                    activeColor: AppTheme.crimsonPrimary,
-                    title: const Text(
-                      'URGENT SOS (Immediate Dispatch)',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                        color: AppTheme.crimsonPrimary,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Triggers loud push notification to medical & ambulance teams.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.charcoalBody,
-                      ),
-                    ),
-                    onChanged: (val) => setState(() => _isSos = val),
-                  ),
+                Text(
+                  'Life-threatening? Close this and press SOS, then call 108.',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 20),
-
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.crimsonSoft,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.crimsonBorder),
-                    ),
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        color: AppTheme.crimsonPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                const Text(
-                  'Incident Classification',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: 54,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceElevated,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.borderLight),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _selectedType,
-                      items: AppConstants.incidentTypes
-                          .map(
-                            (t) => DropdownMenuItem(value: t, child: Text(t)),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _selectedType = val);
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                const Text(
-                  'Severity Level',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: 54,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceElevated,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.borderLight),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _selectedSeverity,
-                      items: AppConstants.incidentSeverities
-                          .map(
-                            (s) => DropdownMenuItem(value: s, child: Text(s)),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedSeverity = val);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _locationController,
-                  label: 'Course Location / Landmark',
-                  hint: 'e.g. KM 14 Water Station, Grid 4B',
-                  validator: (v) => v == null || v.isEmpty
-                      ? 'Location required for rescue team'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _runnerBibController,
-                  label: 'Runner Bib Number (If applicable)',
-                  hint: 'e.g. 21045',
-                ),
-                const SizedBox(height: 16),
-
-                CustomTextField(
-                  controller: _descriptionController,
-                  label: 'Incident Description',
-                  hint:
-                      'Detail what occurred, symptoms, assistance required...',
-                  maxLines: 4,
-                  validator: (v) =>
-                      v == null || v.isEmpty ? 'Description required' : null,
-                ),
-                const SizedBox(height: 28),
-
-                CustomButton(
-                  text: _isSos
-                      ? 'BROADCAST SOS ALERT'
-                      : 'Submit Incident Report',
-                  variant: ButtonVariant.primary,
-                  isLoading: _isLoading,
-                  width: double.infinity,
-                  onPressed: _handleSubmit,
-                ),
+                const SizedBox(height: 4),
+                const EmergencyNumbers(),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: 20),
+          _choice(
+            'Type',
+            incidentTypeLabels,
+            _type,
+            (v) => setState(() => _type = v),
+          ),
+          const SizedBox(height: 16),
+          _choice(
+            'Severity',
+            incidentSeverityLabels,
+            _severity,
+            (v) => setState(() => _severity = v),
+          ),
+          const SizedBox(height: 16),
+          CustomTextField(
+            controller: _location,
+            label: 'Location (optional)',
+            hint: 'Your station is used when this is empty',
+            validator: (v) => (v ?? '').trim().length > 128
+                ? 'Use at most 128 characters'
+                : null,
+          ),
+          const SizedBox(height: 16),
+          CustomTextField(
+            controller: _bib,
+            label: 'Runner bib (if any)',
+            hint: 'e.g. 21045',
+            validator: (v) {
+              final bib = (v ?? '').trim();
+              return bib.isEmpty || bibPattern.hasMatch(bib)
+                  ? null
+                  : 'Use up to 16 letters, digits and dashes';
+            },
+          ),
+          const SizedBox(height: 16),
+          CustomTextField(
+            controller: _description,
+            label: 'What happened?',
+            maxLines: 4,
+            validator: (v) {
+              final n = (v ?? '').trim().length;
+              return n < 3 || n > 1000 ? 'Write 3 to 1000 characters' : null;
+            },
+          ),
+          const SizedBox(height: 24),
+          CustomButton(
+            text: 'Log incident',
+            isLoading: _sending,
+            width: double.infinity,
+            onPressed: _submit,
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

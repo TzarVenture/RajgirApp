@@ -2,15 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
+import '../core/storage/session_storage.dart';
+import '../core/utils/registration_guard.dart';
+import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/unread_provider.dart';
 import 'auth/login_screen.dart';
-import 'chat/chat_hub_screen.dart';
-import 'communities/communities_screen.dart';
+import 'community/community_hub_screen.dart';
+import 'me/me_screen.dart';
 import 'media/media_screen.dart';
 import 'races/races_screen.dart';
 import 'results/results_screen.dart';
 import 'training/training_screen.dart';
 
+/// The app's tabs. Which ones show depends on the signed-in role.
+enum ShellTab { home, explore, train, community, results, me }
+
+/// Role-aware bottom navigation:
+/// - no role yet: Home (marathon) · Train · Community · Results · You
+/// - runner: My Race · Explore · Train · Community · You
+/// - other roles: role Home · Explore · Community · Results · You
+///
+/// [initialIndex] keeps the old tab codes used by notification links:
+/// 0 marathon home, 1 training, 2 chats, 3 clubs, 4 results, 5 media, 9 role home.
 class MainShellScreen extends StatefulWidget {
   final int initialIndex;
   const MainShellScreen({super.key, this.initialIndex = 0});
@@ -20,14 +34,52 @@ class MainShellScreen extends StatefulWidget {
 }
 
 class _MainShellScreenState extends State<MainShellScreen> {
-  late int _currentIndex;
+  ApiUser? _user;
+  ShellTab _tab = ShellTab.home;
   bool _redirectingToLogin = false;
+  final Set<ShellTab> _opened = {};
+  final _communityKey = GlobalKey<CommunityHubScreenState>();
+  int _communityInitial = 0;
+
+  ApiRole? get _role => _user?.role;
+
+  List<ShellTab> get _tabs => switch (_role) {
+    null => const [
+      ShellTab.home,
+      ShellTab.train,
+      ShellTab.community,
+      ShellTab.results,
+      ShellTab.me,
+    ],
+    ApiRole.RUNNER => const [
+      ShellTab.home,
+      ShellTab.explore,
+      ShellTab.train,
+      ShellTab.community,
+      ShellTab.me,
+    ],
+    _ => const [
+      ShellTab.home,
+      ShellTab.explore,
+      ShellTab.community,
+      ShellTab.results,
+      ShellTab.me,
+    ],
+  };
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _user = AuthProvider().currentUser;
     AuthProvider().addListener(_onAuthChanged);
+    if (_user == null) {
+      SessionStorage.getCachedUser().then((u) {
+        if (mounted && _user == null && u != null) setState(() => _user = u);
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _selectLegacy(widget.initialIndex, haptic: false),
+    );
   }
 
   @override
@@ -37,131 +89,184 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _onAuthChanged() {
-    if (!mounted || _redirectingToLogin) return;
-    if (!AuthProvider().isAuthenticated) {
-      _redirectingToLogin = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
+    if (!mounted) return;
+    final u = AuthProvider().currentUser;
+    if (u != null &&
+        (u.role != _role ||
+            u.id != _user?.id ||
+            u.avatarUrl != _user?.avatarUrl)) {
+      setState(() {
+        final roleChanged = u.role != _role;
+        _user = u;
+        if (roleChanged) {
+          _opened.clear();
+          _tab = ShellTab.home;
+        }
       });
+    }
+    if (_redirectingToLogin || AuthProvider().isAuthenticated) return;
+    _redirectingToLogin = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    });
+  }
+
+  void _go(ShellTab tab, {bool haptic = true}) {
+    if (!_tabs.contains(tab)) tab = ShellTab.home;
+    if (tab == _tab) return;
+    if (haptic) HapticFeedback.selectionClick();
+    setState(() => _tab = tab);
+    UnreadCounts().refresh();
+  }
+
+  /// Old tab codes → new tabs (screens still call onSelectTab with these).
+  void _selectLegacy(int code, {bool haptic = true}) {
+    switch (code) {
+      case 0:
+        _go(_role == null ? ShellTab.home : ShellTab.explore, haptic: haptic);
+      case 1:
+        if (_tabs.contains(ShellTab.train)) {
+          _go(ShellTab.train, haptic: haptic);
+        } else {
+          _push(TrainingScreen(onSelectTab: _selectLegacy));
+        }
+      case 2 || 3:
+        _communityInitial = code == 2 ? 0 : 1;
+        _communityKey.currentState?.show(_communityInitial);
+        _go(ShellTab.community, haptic: haptic);
+      case 4:
+        if (_tabs.contains(ShellTab.results)) {
+          _go(ShellTab.results, haptic: haptic);
+        } else {
+          _push(ResultsScreen(onSelectTab: _selectLegacy));
+        }
+      case 5:
+        _push(const MediaScreen());
+      case 9:
+        _go(ShellTab.home, haptic: haptic);
     }
   }
 
-  void _switchTab(int index) {
-    if (index == _currentIndex) return;
-    HapticFeedback.selectionClick();
-    setState(() => _currentIndex = index);
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  Widget _page(ShellTab t) {
+    final races = RacesScreen(onSelectTab: _selectLegacy);
+    return switch (t) {
+      ShellTab.home =>
+        _role == null
+            ? races
+            : (RegistrationGuard.dashboardForRole(_role) ?? races),
+      ShellTab.explore => races,
+      ShellTab.train => TrainingScreen(onSelectTab: _selectLegacy),
+      ShellTab.community => CommunityHubScreen(
+        key: _communityKey,
+        onSelectTab: _selectLegacy,
+        initial: _communityInitial,
+      ),
+      ShellTab.results => ResultsScreen(onSelectTab: _selectLegacy),
+      ShellTab.me => MeScreen(onSelectTab: _selectLegacy),
+    };
   }
+
+  (String, IconData, IconData) _meta(ShellTab t) => switch (t) {
+    ShellTab.home => switch (_role) {
+      null => ('Home', Icons.home_outlined, Icons.home_rounded),
+      ApiRole.RUNNER => (
+        'My Race',
+        Icons.directions_run_outlined,
+        Icons.directions_run_rounded,
+      ),
+      ApiRole.VOLUNTEER => (
+        'My Shift',
+        Icons.badge_outlined,
+        Icons.badge_rounded,
+      ),
+      ApiRole.INFLUENCER => (
+        'Studio',
+        Icons.videocam_outlined,
+        Icons.videocam_rounded,
+      ),
+      ApiRole.SUPER_ADMIN => (
+        'Admin',
+        Icons.space_dashboard_outlined,
+        Icons.space_dashboard_rounded,
+      ),
+      _ => (
+        'Portal',
+        Icons.space_dashboard_outlined,
+        Icons.space_dashboard_rounded,
+      ),
+    },
+    ShellTab.explore => (
+      'Explore',
+      Icons.explore_outlined,
+      Icons.explore_rounded,
+    ),
+    ShellTab.train => (
+      'Train',
+      Icons.fitness_center_outlined,
+      Icons.fitness_center_rounded,
+    ),
+    ShellTab.community => (
+      'Community',
+      Icons.forum_outlined,
+      Icons.forum_rounded,
+    ),
+    ShellTab.results => (
+      'Results',
+      Icons.emoji_events_outlined,
+      Icons.emoji_events_rounded,
+    ),
+    ShellTab.me => ('You', Icons.person_outline_rounded, Icons.person_rounded),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      RacesScreen(onSelectTab: _switchTab),
-      TrainingScreen(onSelectTab: _switchTab),
-      ChatHubScreen(onSelectTab: _switchTab),
-      const CommunitiesScreen(),
-      ResultsScreen(onSelectTab: _switchTab),
-      const MediaScreen(),
-    ];
+    final tabs = _tabs;
+    if (!tabs.contains(_tab)) _tab = ShellTab.home;
+    _opened.add(_tab);
+    final index = tabs.indexOf(_tab);
 
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      extendBody: false,
-      body: IndexedStack(index: _currentIndex, children: pages),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-          child: Container(
-            height: 62,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppTheme.borderLight),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
+    return PopScope(
+      canPop: _tab == ShellTab.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _go(ShellTab.home);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: index,
+          children: [
+            for (final t in tabs)
+              _opened.contains(t)
+                  ? KeyedSubtree(
+                      key: ValueKey('${t.name}-${_role?.name}'),
+                      child: _page(t),
+                    )
+                  : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: AppTheme.borderLight)),
+          ),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => _go(tabs[i]),
+              destinations: [
+                for (final t in tabs)
+                  NavigationDestination(
+                    icon: _icon(t, false),
+                    selectedIcon: _icon(t, true),
+                    label: _meta(t).$1,
+                  ),
               ],
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const count = 6;
-                final slotWidth = constraints.maxWidth / count;
-                return Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      left: _currentIndex * slotWidth,
-                      top: 0,
-                      bottom: 0,
-                      width: slotWidth,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [AppTheme.crimsonSoft, Color(0xFFFFE4E6)],
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: AppTheme.crimsonPrimary.withValues(
-                              alpha: 0.18,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        _buildNavItem(
-                          0,
-                          'Home',
-                          Icons.home_outlined,
-                          Icons.home_rounded,
-                        ),
-                        _buildNavItem(
-                          1,
-                          'Training',
-                          Icons.directions_run_outlined,
-                          Icons.directions_run_rounded,
-                        ),
-                        _buildNavItem(
-                          2,
-                          'Chat',
-                          Icons.chat_bubble_outline_rounded,
-                          Icons.chat_bubble_rounded,
-                        ),
-                        _buildNavItem(
-                          3,
-                          'Clubs',
-                          Icons.volunteer_activism_outlined,
-                          Icons.volunteer_activism_rounded,
-                        ),
-                        _buildNavItem(
-                          4,
-                          'Results',
-                          Icons.emoji_events_outlined,
-                          Icons.emoji_events_rounded,
-                        ),
-                        _buildNavItem(
-                          5,
-                          'Media',
-                          Icons.photo_camera_outlined,
-                          Icons.photo_camera_rounded,
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
             ),
           ),
         ),
@@ -169,42 +274,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  Widget _buildNavItem(
-    int index,
-    String label,
-    IconData icon,
-    IconData activeIcon,
-  ) {
-    final selected = _currentIndex == index;
-    final color = selected ? AppTheme.crimsonPrimary : AppTheme.slateMuted;
-
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _switchTab(index),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedScale(
-              scale: selected ? 1.12 : 1.0,
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              child: Icon(selected ? activeIcon : icon, size: 21, color: color),
-            ),
-            const SizedBox(height: 2),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
-                letterSpacing: 0.1,
-              ),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-      ),
+  Widget _icon(ShellTab t, bool selected) {
+    final m = _meta(t);
+    final icon = Icon(selected ? m.$3 : m.$2);
+    if (t != ShellTab.community) return icon;
+    return ListenableBuilder(
+      listenable: UnreadCounts(),
+      builder: (_, child) =>
+          CountBadge(count: UnreadCounts().chat, child: child!),
+      child: icon,
     );
   }
 }

@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
-import '../../core/storage/session_storage.dart';
-import '../../widgets/custom_button.dart';
-import '../../widgets/custom_text_field.dart';
+import '../../core/utils/registration_guard.dart';
+import '../../core/utils/tourism.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
+import 'tourism_package_screen.dart';
+import 'trip_voucher_screen.dart';
+import 'visitor_guide.dart';
 
+/// Stays, packages, transport and tours from local partners, the guest's own bookings and the
+/// visitor guide (tabs 0, 1 and 2).
 class TourismMarketplaceScreen extends StatefulWidget {
   final int initialTab;
   const TourismMarketplaceScreen({super.key, this.initialTab = 0});
@@ -24,23 +31,30 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
   late final TabController _tabCtrl;
   late final Razorpay _razorpay;
 
-  bool _loading = true;
-  String? _selectedKind;
-  List<Map<String, dynamic>> _packages = [];
-  List<Map<String, dynamic>> _bookings = [];
+  List<Json>? _packages;
+  List<Json>? _bookings;
+  String? _packagesError;
+  String? _bookingsError;
+  Object? _startLine;
+  TourismFilters _filters = const TourismFilters();
+  bool _runnerDiscount = false;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(
-      length: 2,
+      length: 3,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 1),
+      initialIndex: widget.initialTab.clamp(0, 2),
     );
     _razorpay = Razorpay();
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaySuccess);
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _onPayError);
-    _load();
+    _loadPackages();
+    _loadBookings();
+    _loadDiscount();
+    _loadStartLine();
   }
 
   @override
@@ -50,617 +64,804 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _loadPackages() async {
     try {
-      final pkgs = await _api.getTourismPackages(kind: _selectedKind);
-      final bookings = await _api.getMyTourismBookings();
+      final rows = await _api.getTourismPackages();
       if (mounted) {
         setState(() {
-          _packages = pkgs;
-          _bookings = bookings;
+          _packages = rows;
+          _packagesError = null;
         });
       }
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
-  }
-
-  Future<void> _onPaySuccess(PaymentSuccessResponse res) async {
-    try {
-      await _api.verifyTourismPayment(
-        orderId: res.orderId ?? '',
-        paymentId: res.paymentId ?? '',
-        signature: res.signature ?? '',
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Booking payment confirmed!'),
-            backgroundColor: AppTheme.successGreen,
-          ),
-        );
-        _load();
-      }
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+    } catch (e) {
+      if (mounted) setState(() => _packagesError = errorText(e));
     }
   }
 
-  void _onPayError(PaymentFailureResponse res) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.message ?? 'Payment cancelled or failed.')),
-      );
+  Future<void> _loadBookings() async {
+    try {
+      final rows = await _api.getMyTourismBookings();
+      if (mounted) {
+        setState(() {
+          _bookings = rows;
+          _bookingsError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _bookingsError = errorText(e));
     }
   }
 
-  Future<void> _payBooking(String bookingId, String title) async {
+  /// Runners with a paid registration get the runner price. Only for the preview: the server decides.
+  Future<void> _loadDiscount() async {
     try {
-      final order = await _api.createTourismOrder(bookingId);
-      final key = (order['keyId'] ?? order['key'] ?? '').toString();
-      final orderId = (order['orderId'] ?? order['id'] ?? '').toString();
-      final amount = (order['amountPaise'] ?? order['amount'] ?? 0);
+      final me = await _api.getRunnerMeOverview();
+      final paid = me.registrations.any((r) => r.paymentStatus == 'CONFIRMED');
+      if (mounted) setState(() => _runnerDiscount = paid);
+    } catch (_) {
+      // Not a runner: no discount to show.
+    }
+  }
+
+  Future<void> _loadStartLine() async {
+    try {
+      final meta = await _api.getTourismMeta();
+      if (mounted) setState(() => _startLine = meta['startLine']);
+    } catch (_) {
+      // Only a map link: the page works without it.
+    }
+  }
+
+  Future<void> _tell(String title, String message) => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+
+  // ------------------------------------------------------------------ payment
+
+  Future<void> _pay(Json booking) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final order = await _api.createTourismOrder('${booking['id']}');
+      final key = '${order['keyId'] ?? order['key'] ?? ''}';
+      final orderId = '${order['orderId'] ?? order['id'] ?? ''}';
       if (key.isEmpty || orderId.isEmpty) {
-        throw ApiException(message: 'Could not start payment order.');
+        throw ApiException(message: 'Could not start the payment.');
       }
-      final prefill = (order['prefill'] as Map?)?.cast<String, dynamic>() ?? {};
+      final prefill = (order['prefill'] as Map?) ?? const {};
       _razorpay.open({
         'key': key,
-        'amount': amount,
+        'amount': order['amountPaise'] ?? order['amount'] ?? 0,
         'currency': order['currency'] ?? 'INR',
         'name': 'Rajgir Marathon Tourism',
-        'description': title,
+        'description': '${booking['packageTitle'] ?? 'Booking'}',
         'order_id': orderId,
         'prefill': {
           'name': prefill['name'] ?? '',
           'email': prefill['email'] ?? '',
           'contact': prefill['contact'] ?? '',
         },
-        'theme': {'color': '#E51922'},
+        'theme': {'color': '#E31B23'},
       });
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        showSnack(
+          context,
+          errorText(e, 'Could not start the payment.'),
+          error: true,
+        );
       }
-    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _onPaySuccess(PaymentSuccessResponse res) async {
+    if (!mounted) return;
+    ({String title, String text})? refund;
+    try {
+      final result = await _api.verifyTourismPayment(
+        orderId: res.orderId ?? '',
+        paymentId: res.paymentId ?? '',
+        signature: res.signature ?? '',
+      );
+      if (result['status'] == 'CONFIRMED') {
+        if (mounted) showSnack(context, 'Payment received. You are booked.');
+      } else {
+        refund = (
+          title: 'Payment will be refunded',
+          text: result['message'] as String? ?? 'This booking could not be confirmed; you will be refunded in full.',
+        );
+      }
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not start payment.')),
+        // The money may have been taken, so never tell the guest to simply pay again.
+        showSnack(
+          context,
+          '${errorText(e, 'We could not confirm the payment yet.')} If money was deducted, wait a few minutes and refresh before paying again.',
+          error: true,
         );
       }
     }
+    if (refund != null && mounted) await _tell(refund.title, refund.text);
+    if (mounted) await _loadBookings();
   }
 
-  Future<void> _cancelBooking(String id) async {
-    try {
-      await _api.cancelMyTourismBooking(id);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Booking cancelled.')));
-        _load();
-      }
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+  void _onPayError(PaymentFailureResponse res) {
+    if (!mounted) return;
+    showSnack(
+      context,
+      res.code == Razorpay.PAYMENT_CANCELLED
+          ? 'Payment cancelled. Your booking is still held until the deadline.'
+          : 'The payment did not go through. You can try again.',
+      error: true,
+    );
+  }
+
+  // ------------------------------------------------------------------ booking actions
+
+  Future<void> _cancel(Json b) async {
+    final paid = b['status'] == 'CONFIRMED';
+    final policy = '${b['cancellationPolicy'] ?? ''}';
+    final reason = await askText(
+      context,
+      title: paid ? 'Cancel this booking?' : 'Cancel this request?',
+      message: paid
+          ? 'This booking is paid. The refund follows the partner\'s cancellation policy and is sent by the organisers.${policy.isEmpty ? '' : '\n\n$policy'}'
+          : 'Nothing has been charged.',
+      label: 'Reason (optional)',
+      submit: paid ? 'Cancel booking' : 'Cancel request',
+    );
+    if (reason == null || !mounted) return;
+    var refundDue = false;
+    if (await runWithSnack(context, () async {
+      refundDue = await _api.cancelMyTourismBooking('${b['id']}', note: reason);
+    })) {
+      if (!mounted) return;
+      showSnack(
+        context,
+        refundDue
+            ? 'Your booking is cancelled. The organisers will refund you as per the cancellation policy.'
+            : 'Cancelled. Nothing was charged.',
+      );
+      await _loadBookings();
     }
   }
 
-  Future<void> _openBookingSheet(Map<String, dynamic> pkg) async {
-    final user = await SessionStorage.getCachedUser();
-    final kind = (pkg['kind'] ?? 'STAY').toString().toUpperCase();
-    final isStay = kind == 'STAY';
-    final startCtrl = TextEditingController(
-      text: (pkg['availableFrom'] ?? '2027-11-20').toString(),
-    );
-    final endCtrl = TextEditingController(
-      text: (pkg['availableTo'] ?? '2027-11-22').toString(),
-    );
-    final unitsCtrl = TextEditingController(text: '1');
-    final guestsCtrl = TextEditingController(text: '2');
-    final nameCtrl = TextEditingController(text: user?.fullName ?? '');
-    final phoneCtrl = TextEditingController(text: user?.phone ?? '');
-    final notesCtrl = TextEditingController();
-    bool submitting = false;
-
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  Future<void> _review(Json b) async {
+    final old = b['review'] as Map?;
+    final result = await showAppSheet<({int rating, String comment})>(
+      context,
+      title: old == null ? 'How was it?' : 'Edit your review',
+      builder: (_) => _ReviewForm(
+        rating: (old?['rating'] as num?)?.toInt() ?? 0,
+        comment: '${old?['comment'] ?? ''}',
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheet) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              16,
-              18,
-              MediaQuery.of(context).viewInsets.bottom + 20,
+    );
+    if (result == null || !mounted) return;
+    if (await runWithSnack(
+      context,
+      () => _api.reviewTourismBooking(
+        '${b['id']}',
+        rating: result.rating,
+        comment: result.comment,
+      ),
+      success: 'Thank you for your review.',
+    )) {
+      await _loadBookings();
+    }
+  }
+
+  void _voucher(Json b) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => TripVoucherScreen(booking: b)),
+  );
+
+  Future<void> _open(Json p) async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            TourismPackageScreen(package: p, runnerDiscount: _runnerDiscount),
+      ),
+    );
+    if (sent == true && mounted) {
+      showSnack(context, 'Request sent. You pay once the partner accepts.');
+      _tabCtrl.animateTo(1);
+      await _loadBookings();
+    }
+  }
+
+  Future<void> _openFilters() async {
+    final result = await showAppSheet<TourismFilters>(
+      context,
+      title: 'Filter and sort',
+      builder: (_) => _FilterForm(initial: _filters),
+    );
+    if (result != null && mounted) setState(() => _filters = result);
+  }
+
+  // ------------------------------------------------------------------ view
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _bookings?.length ?? 0;
+    return Scaffold(
+      backgroundColor: AppTheme.baseCanvas,
+      appBar: AppBar(
+        title: const Text('Stays and tours'),
+        bottom: TabBar(
+          controller: _tabCtrl,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [
+            const Tab(text: 'Explore'),
+            Tab(text: count == 0 ? 'My bookings' : 'My bookings ($count)'),
+            const Tab(text: 'Visitor guide'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [_exploreTab(), _bookingsTab(), const VisitorGuide()],
+      ),
+    );
+  }
+
+  Widget _page({
+    required Future<void> Function() onRefresh,
+    required List<Widget> children,
+  }) => RefreshIndicator(
+    onRefresh: onRefresh,
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: children,
+    ),
+  );
+
+  Widget _exploreTab() {
+    final all = _packages;
+    if (all == null) {
+      return _packagesError == null
+          ? const SkeletonList(height: 160)
+          : _page(
+              onRefresh: _loadPackages,
+              children: [
+                ErrorState(message: _packagesError!, onRetry: _loadPackages),
+              ],
+            );
+    }
+    final rows = filterPackages(all, _filters);
+    final kinds = tourismKinds.entries.where(
+      (k) => all.any((p) => p['kind'] == k.key),
+    );
+    return _page(
+      onRefresh: _loadPackages,
+      children: [
+        Container(
+          height: 150,
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(18),
+          alignment: Alignment.bottomLeft,
+          decoration: BoxDecoration(
+            color: const Color(0xFF15151B),
+            borderRadius: BorderRadius.circular(AppTheme.rXl - 4),
+            image: const DecorationImage(
+              image: AssetImage('assets/images/tile-valley.jpg'),
+              fit: BoxFit.cover,
+              colorFilter: ColorFilter.mode(Color(0x99100A0C), BlendMode.darken),
             ),
-            child: SingleChildScrollView(
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Stay in Rajgir',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: Colors.white),
+              ),
+              Text(
+                '${all.length} stays, tours and transfers for race weekend',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Color(0xD9FFFFFF)),
+              ),
+            ],
+          ),
+        ),
+        if (all.isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.tune_rounded, size: 16),
+                  label: Text(
+                    _filters.activeCount == 0
+                        ? 'Filters'
+                        : 'Filters (${_filters.activeCount})',
+                  ),
+                  onPressed: _openFilters,
+                ),
+                for (final k in [
+                  const MapEntry<String?, String>(null, 'All'),
+                  ...kinds,
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ChoiceChip(
+                      label: Text(k.value),
+                      selected: _filters.kind == k.key,
+                      onSelected: (_) =>
+                          setState(() => _filters = _filters.withKind(k.key)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (all.isEmpty)
+          const EmptyState(
+            icon: Icons.hotel_outlined,
+            title: 'No stays or tours yet',
+            message: 'Local partners are adding their offers. Check back soon.',
+          )
+        else if (rows.isEmpty)
+          EmptyState(
+            icon: Icons.search_off_rounded,
+            title: 'Nothing matches these filters',
+            actionLabel: 'Clear filters',
+            onAction: () => setState(() => _filters = const TourismFilters()),
+          ),
+        for (final p in rows)
+          TourismPackageCard(package: p, onTap: () => _open(p)),
+        StartLineLink(startLine: _startLine),
+        if (AuthProvider().currentUser?.role == null)
+          TextButton(
+            onPressed: () => RegistrationGuard.openGroupPartnerRegistration(
+              context,
+              initialTrack: 'tourism',
+            ),
+            child: const Text('Own a hotel or run tours? Become a partner'),
+          ),
+      ],
+    );
+  }
+
+  Widget _bookingsTab() {
+    final rows = _bookings;
+    if (rows == null && _bookingsError == null) return const SkeletonList();
+    return _page(
+      onRefresh: _loadBookings,
+      children: [
+        if (_bookingsError != null)
+          ErrorState(message: _bookingsError!, onRetry: _loadBookings)
+        else if (rows!.isEmpty)
+          EmptyState(
+            icon: Icons.luggage_outlined,
+            title: 'No bookings yet',
+            message: 'Find a place to stay for race weekend.',
+            actionLabel: 'Explore stays',
+            onAction: () => _tabCtrl.animateTo(0),
+          )
+        else
+          for (final b in rows) _bookingCard(b),
+      ],
+    );
+  }
+
+  Widget _bookingCard(Json b) {
+    final text = Theme.of(context).textTheme;
+    final status = '${b['status']}';
+    final payBy = formatInstant(b['payBy']);
+    final respondBy = formatInstant(b['respondBy']);
+    final note = '${b['partnerNote'] ?? ''}';
+    final reason = '${b['cancelReason'] ?? ''}';
+    final image = '${b['imageUrl'] ?? ''}';
+    final policy = '${b['cancellationPolicy'] ?? ''}';
+    final discount = (b['discountPct'] as num?)?.toInt() ?? 0;
+    final guests = (b['guests'] as num?)?.toInt() ?? 0;
+    final contact = b['partnerContact'];
+    final payment = b['payment'] as Map?;
+    final reference = payment?['refundReference'];
+    final refund = switch (b['refundStatus']) {
+      'DUE' => 'A refund is being processed by the organisers. Banks take 5 to 7 working days once it is sent.',
+      'REFUNDED' => 'Refunded${reference == null ? '' : ' (ref $reference)'}.',
+      _ => '',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: StatusCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (image.isNotEmpty) TourismPhoto(url: image),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    pkg['title'] as String? ?? 'Book Package',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                    bookingStatusLabels[status] ?? status,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: switch (status) {
+                        'CONFIRMED' || 'CHECKED_IN' => AppTheme.successGreen,
+                        'REQUESTED' ||
+                        'AWAITING_PAYMENT' => AppTheme.warningOrange,
+                        _ => AppTheme.slateMuted,
+                      },
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '₹${pkg['priceInr'] ?? 0} ${isStay ? "/ night" : "/ person"}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.crimsonPrimary,
+                    '${b['packageTitle'] ?? 'Booking'}',
+                    style: text.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      '${b['partnerName'] ?? ''}',
+                      '${b['location'] ?? ''}',
+                      if (b['reference'] != null) 'Ref ${b['reference']}',
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    style: text.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(bookingDates(b)),
+                  Text(
+                    [
+                      bookedUnits(b),
+                      if (b['kind'] == 'STAY' && guests > 0)
+                        '$guests guest${guests == 1 ? '' : 's'}',
+                      '${formatInr((b['totalInr'] as num?) ?? 0)}${discount > 0 ? ' ($discount% runner discount included)' : ''}',
+                    ].join(' · '),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    guestNextStep(status),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  if (status == 'REQUESTED' && respondBy.isNotEmpty)
+                    Text(
+                      'Partner answers by $respondBy.',
+                      style: text.bodySmall,
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CustomTextField(
-                          controller: startCtrl,
-                          label: 'Start (YYYY-MM-DD)',
-                        ),
+                  if (status == 'AWAITING_PAYMENT' && payBy.isNotEmpty)
+                    Text(
+                      'Pay by $payBy.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.obsidianHeadings,
                       ),
-                      if (isStay) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: CustomTextField(
-                            controller: endCtrl,
-                            label: 'End (YYYY-MM-DD)',
+                    ),
+                  if (note.isNotEmpty) Text('Note from the partner: $note'),
+                  if (reason.isNotEmpty && status == 'CANCELLED')
+                    Text('Reason: $reason'),
+                  if (refund.isNotEmpty) Text(refund),
+                  if (status == 'CONFIRMED' && policy.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Cancellation: $policy', style: text.bodySmall),
+                  ],
+                  if (contact is Map)
+                    Wrap(
+                      children: [
+                        for (final (scheme, value, icon) in [
+                          ('tel', contact['phone'], Icons.call_outlined),
+                          (
+                            'mailto',
+                            contact['email'],
+                            Icons.mail_outline_rounded,
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CustomTextField(
-                          controller: unitsCtrl,
-                          label: isStay ? 'Rooms' : 'Places',
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      if (isStay) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: CustomTextField(
-                            controller: guestsCtrl,
-                            label: 'Guests',
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(controller: nameCtrl, label: 'Guest Name'),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: phoneCtrl,
-                    label: 'Phone',
-                    keyboardType: TextInputType.phone,
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: notesCtrl,
-                    label: 'Special Requests (optional)',
-                  ),
-                  const SizedBox(height: 16),
-                  CustomButton(
-                    text: 'Send Booking Request',
-                    isLoading: submitting,
-                    width: double.infinity,
-                    onPressed: () async {
-                      setSheet(() => submitting = true);
-                      try {
-                        await _api.createTourismBooking({
-                          'packageId': pkg['id'],
-                          'startDate': startCtrl.text.trim(),
-                          if (isStay) 'endDate': endCtrl.text.trim(),
-                          'units': int.tryParse(unitsCtrl.text.trim()) ?? 1,
-                          if (isStay)
-                            'guests': int.tryParse(guestsCtrl.text.trim()) ?? 1,
-                          'guestName': nameCtrl.text.trim(),
-                          'guestPhone': phoneCtrl.text.trim(),
-                          if (notesCtrl.text.trim().isNotEmpty)
-                            'specialRequests': notesCtrl.text.trim(),
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Booking requested! Pay once the partner accepts.',
+                        ])
+                          if ('${value ?? ''}'.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () => launchUrl(
+                                Uri(scheme: scheme, path: '$value'),
                               ),
-                              backgroundColor: AppTheme.successGreen,
+                              icon: Icon(icon, size: 18),
+                              label: Text('$value'),
                             ),
-                          );
-                          _tabCtrl.animateTo(1);
-                          _load();
-                        }
-                      } on ApiException catch (e) {
-                        setSheet(() => submitting = false);
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx)
-                              .showSnackBar(SnackBar(content: Text(e.message)));
-                        }
-                      } catch (_) {
-                        setSheet(() => submitting = false);
-                      }
-                    },
+                      ],
+                    ),
+                  if (b['review'] is Map) _ownReview(b),
+                  if (status == 'AWAITING_PAYMENT') ...[
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _busy ? null : () => _pay(b),
+                      child: Text(
+                        'Pay ${formatInr((b['totalInr'] as num?) ?? 0)}',
+                      ),
+                    ),
+                  ],
+                  Wrap(
+                    children: [
+                      if (b['hasVoucher'] == true || payment != null)
+                        TextButton(
+                          onPressed: () => _voucher(b),
+                          child: Text(
+                            b['hasVoucher'] == true
+                                ? 'Voucher and receipt'
+                                : 'Payment receipt',
+                          ),
+                        ),
+                      if (b['packageId'] != null)
+                        TextButton(
+                          onPressed: () => _open({
+                            'id': b['packageId'],
+                            'kind': b['kind'],
+                            'title': b['packageTitle'],
+                          }),
+                          child: const Text('See the offer'),
+                        ),
+                      if (b['canReview'] == true &&
+                          (b['review'] as Map?)?['hidden'] != true)
+                        TextButton(
+                          onPressed: () => _review(b),
+                          child: Text(
+                            b['review'] == null
+                                ? 'Write a review'
+                                : 'Edit review',
+                          ),
+                        ),
+                      if (canGuestCancel(b))
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.slateMuted,
+                          ),
+                          onPressed: () => _cancel(b),
+                          child: Text(
+                            status == 'CONFIRMED'
+                                ? 'Cancel booking'
+                                : 'Cancel request',
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: const Text('Stays & Tourism'),
-        bottom: TabBar(
-          controller: _tabCtrl,
-          labelColor: AppTheme.crimsonPrimary,
-          unselectedLabelColor: AppTheme.slateMuted,
-          indicatorColor: AppTheme.crimsonPrimary,
-          tabs: [
-            const Tab(
-              icon: Icon(Icons.hotel_rounded, size: 18),
-              text: 'Explore',
-            ),
-            Tab(
-              icon: const Icon(Icons.receipt_long_rounded, size: 18),
-              text: 'My Bookings (${_bookings.length})',
             ),
           ],
         ),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
-          : TabBarView(
-              controller: _tabCtrl,
-              children: [_buildExploreTab(), _buildBookingsTab()],
-            ),
     );
   }
 
-  Widget _buildExploreTab() {
-    const kinds = [
-      (null, 'All'),
-      ('STAY', 'Stays'),
-      ('PACKAGE', 'Packages'),
-      ('TRANSPORT', 'Transport'),
-      ('TOUR', 'Tours'),
-    ];
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: kinds.map((k) {
-                final active = _selectedKind == k.$1;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(k.$2),
-                    selected: active,
-                    selectedColor: AppTheme.crimsonSoft,
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: active
-                          ? AppTheme.crimsonPrimary
-                          : AppTheme.obsidianHeadings,
-                    ),
-                    onSelected: (_) {
-                      setState(() => _selectedKind = k.$1);
-                      _load();
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (_packages.isEmpty)
-            const StatusCard(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: Text(
-                    'No approved tourism packages yet. Check back soon!',
-                    style: TextStyle(color: AppTheme.slateMuted),
-                  ),
-                ),
-              ),
-            )
-          else
-            ..._packages.map(_buildPackageCard),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPackageCard(Map<String, dynamic> p) {
-    final photoUrl = (p['photoUrl'] as String?)?.trim();
-    final includes = ((p['includes'] as List?) ?? const [])
-        .map((e) => e.toString())
-        .toList();
-    final discount = (p['runnerDiscountPct'] as num?)?.toInt() ?? 0;
+  Widget _ownReview(Json b) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final review = b['review'] as Map;
+    final comment = '${review['comment'] ?? ''}';
+    final hiddenReason = '${review['hiddenReason'] ?? ''}';
+    final reply = '${review['partnerReply'] ?? ''}';
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderLight),
+        color: AppTheme.inputFill,
+        borderRadius: BorderRadius.circular(8),
       ),
-      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (photoUrl != null && photoUrl.isNotEmpty)
-            Image.network(
-              photoUrl,
-              height: 150,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          Text('Your review', style: small),
+          StarRow(rating: (review['rating'] as num?)?.round() ?? 0),
+          if (comment.isNotEmpty) Text(comment),
+          if (review['hidden'] == true)
+            Text(
+              'Removed by the organisers.${hiddenReason.isEmpty ? '' : ' Reason: $hiddenReason'}',
+              style: small,
             ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.stupaGoldLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        (p['kind'] ?? 'STAY').toString(),
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.stupaGoldDark,
-                        ),
-                      ),
-                    ),
-                    if (discount > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.crimsonSoft,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$discount% Runner Off',
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.crimsonPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    Text(
-                      '₹${p['priceInr'] ?? 0}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.crimsonPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  p['title'] as String? ?? '',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  p['summary'] as String? ?? '',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-                if (includes.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: includes
-                        .take(4)
-                        .map(
-                          (item) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.inputFill,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppTheme.borderLight),
-                            ),
-                            child: Text(
-                              item,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                CustomButton(
-                  text: 'Book Now',
-                  width: double.infinity,
-                  onPressed: () => _openBookingSheet(p),
-                ),
-              ],
+          if (reply.isNotEmpty)
+            Text(
+              '${b['partnerName'] ?? 'Partner'} replied: $reply',
+              style: small,
             ),
-          ),
         ],
       ),
     );
+  }
+}
+
+class _FilterForm extends StatefulWidget {
+  final TourismFilters initial;
+  const _FilterForm({required this.initial});
+
+  @override
+  State<_FilterForm> createState() => _FilterFormState();
+}
+
+class _FilterFormState extends State<_FilterForm> {
+  late String _sort = widget.initial.sort;
+  late int? _price = widget.initial.maxPrice;
+  late int? _km = widget.initial.maxDistanceKm;
+  late String? _date = widget.initial.date;
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final old = parseDay(_date);
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: old != null && old.isBefore(today) ? old : today,
+      lastDate: DateTime(now.year + 2, 12, 31),
+      initialDate: old == null ? null : DateTime(old.year, old.month, old.day),
+      helpText: 'Available on',
+    );
+    if (picked != null && mounted) setState(() => _date = dayKey(picked));
   }
 
-  Widget _buildBookingsTab() {
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+  late final _amenities = {...widget.initial.amenities};
+
+  Widget _choices<T>(
+    String title,
+    Map<T, String> options,
+    T value,
+    ValueChanged<T> onChanged,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      Wrap(
+        spacing: 8,
         children: [
-          if (_bookings.isEmpty)
-            const StatusCard(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: Text(
-                    'No tourism bookings yet.',
-                    style: TextStyle(color: AppTheme.slateMuted),
-                  ),
-                ),
-              ),
-            )
-          else
-            ..._bookings.map((b) {
-              final status = (b['status'] ?? 'REQUESTED')
-                  .toString()
-                  .toUpperCase();
-              final pkgTitle =
-                  (b['package'] as Map?)?['title'] as String? ??
-                  b['packageTitle'] as String? ??
-                  'Booking';
-              final canPay = status == 'AWAITING_PAYMENT';
-              final canCancel =
-                  status == 'REQUESTED' ||
-                  status == 'AWAITING_PAYMENT' ||
-                  status == 'CONFIRMED';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: StatusCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              pkgTitle,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.crimsonSoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              status,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.crimsonPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${b['startDate'] ?? ''} · ${b['units'] ?? 1} unit(s) · ₹${b['totalInr'] ?? b['amountInr'] ?? 0}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      if (canPay || canCancel) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            if (canPay)
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () =>
-                                      _payBooking(b['id'].toString(), pkgTitle),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppTheme.crimsonPrimary,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  child: const Text('Pay Now'),
-                                ),
-                              ),
-                            if (canPay && canCancel) const SizedBox(width: 8),
-                            if (canCancel)
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () =>
-                                      _cancelBooking(b['id'].toString()),
-                                  child: const Text('Cancel'),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            }),
+          for (final o in options.entries)
+            ChoiceChip(
+              label: Text(o.value),
+              selected: value == o.key,
+              onSelected: (_) => setState(() => onChanged(o.key)),
+            ),
         ],
       ),
-    );
+      const SizedBox(height: 16),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _choices('Sort by', tourismSorts, _sort, (v) => _sort = v),
+      _choices<int?>(
+        'Price up to',
+        const {
+          null: 'Any',
+          1000: '₹1,000',
+          2500: '₹2,500',
+          5000: '₹5,000',
+          10000: '₹10,000',
+        },
+        _price,
+        (v) => _price = v,
+      ),
+      _choices<int?>(
+        'Distance from the start line',
+        const {null: 'Any', 2: '2 km', 5: '5 km', 10: '10 km', 25: '25 km'},
+        _km,
+        (v) => _km = v,
+      ),
+      Text('Available on', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.calendar_today_outlined, size: 18),
+              label: Text(_date == null ? 'Any date' : formatDay(_date)),
+            ),
+          ),
+          if (_date != null)
+            IconButton(
+              tooltip: 'Any date',
+              onPressed: () => setState(() => _date = null),
+              icon: const Icon(Icons.close_rounded, size: 20),
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Text('Facilities', style: Theme.of(context).textTheme.titleMedium),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final a in tourismAmenities.entries)
+            FilterChip(
+              label: Text(a.value),
+              selected: _amenities.contains(a.key),
+              onSelected: (on) => setState(
+                () => on ? _amenities.add(a.key) : _amenities.remove(a.key),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      ElevatedButton(
+        onPressed: () => Navigator.pop(
+          context,
+          TourismFilters(
+            kind: widget.initial.kind,
+            date: _date,
+            maxPrice: _price,
+            maxDistanceKm: _km,
+            amenities: _amenities,
+            sort: _sort,
+          ),
+        ),
+        child: const Text('Show results'),
+      ),
+      TextButton(
+        onPressed: () =>
+            Navigator.pop(context, TourismFilters(kind: widget.initial.kind)),
+        child: const Text('Clear filters'),
+      ),
+    ],
+  );
+}
+
+class _ReviewForm extends StatefulWidget {
+  final int rating;
+  final String comment;
+  const _ReviewForm({required this.rating, required this.comment});
+
+  @override
+  State<_ReviewForm> createState() => _ReviewFormState();
+}
+
+class _ReviewFormState extends State<_ReviewForm> {
+  late int _rating = widget.rating;
+  late final _comment = TextEditingController(text: widget.comment);
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: StarRow(
+          rating: _rating,
+          onChanged: (v) => setState(() => _rating = v),
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _comment,
+        minLines: 3,
+        maxLines: 6,
+        maxLength: 1000,
+        decoration: const InputDecoration(
+          labelText: 'What should other runners know? (optional)',
+          helperText: 'Shown publicly with your first name.',
+          alignLabelWithHint: true,
+        ),
+      ),
+      const SizedBox(height: 12),
+      ElevatedButton(
+        onPressed: _rating == 0
+            ? null
+            : () => Navigator.pop(context, (
+                rating: _rating,
+                comment: _comment.text.trim(),
+              )),
+        child: const Text('Save review'),
+      ),
+    ],
+  );
 }

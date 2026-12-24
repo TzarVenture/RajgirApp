@@ -76,6 +76,22 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
     try {
       final status = await ApiClient().getRunnerMeStatus();
       if (!mounted) return;
+      // The saved details can be edited before a race is chosen.
+      if (status.raceNotChosen &&
+          (widget.module == RunnerModule.medical ||
+              widget.module == RunnerModule.profile)) {
+        final mine = await ApiClient().getMyRegistration();
+        if (!mounted) return;
+        if (mine.profile != null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) =>
+                  _screenFor(RunnerRegistration.fromJson(mine.profile!)),
+            ),
+          );
+          return;
+        }
+      }
       if (status.raceNotChosen || status.registration == null) {
         setState(() => _raceNotChosen = true);
         return;
@@ -110,7 +126,7 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.flag_outlined,
                       size: 46,
                       color: AppTheme.crimsonPrimary,
@@ -120,11 +136,11 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
                       'Choose your race first',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Pick a race category to unlock your bib pass, splits, training plan, and invoice.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -153,7 +169,7 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
                       size: 42,
                       color: AppTheme.crimsonPrimary,
@@ -167,7 +183,7 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
                     ),
                   ],
                 )
-              : const CircularProgressIndicator(color: AppTheme.crimsonPrimary),
+              : CircularProgressIndicator(color: AppTheme.crimsonPrimary),
         ),
       ),
     );

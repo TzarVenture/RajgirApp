@@ -5,20 +5,25 @@ import 'package:flutter/services.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/errors/api_exception.dart';
+import '../../core/utils/tourism.dart' show Json;
+import '../../core/utils/vendors.dart';
 import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/labeled_dropdown.dart';
-import '../../widgets/metric_badge.dart';
+import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/status_card.dart';
-import '../support/support_tickets_screen.dart';
-import 'partner_role_modules.dart';
-import 'bulk_runner_upload_sheet.dart';
-import '../../widgets/profile_photo_card.dart';
-import '../../widgets/vendor_compliance_card.dart';
+import '../../widgets/ui.dart';
 import '../profile/profile_hub_screen.dart';
+import '../support/support_tickets_screen.dart';
+import 'bulk_runner_upload_sheet.dart';
+import 'partner_role_modules.dart';
+import 'portal_parts.dart';
+import 'portal_profile_screen.dart';
+import '../../widgets/portal_overview_widgets.dart';
+import '../../widgets/modern_kit.dart';
+import '../communities/communities_screen.dart';
 
 const _groupRoles = {
   ApiRole.TEAM_CAPTAIN,
@@ -31,13 +36,50 @@ const _partnerRoles = {
   ApiRole.TOURISM_PARTNER,
 };
 
+/// The pages of each portal: the website's path and the tab's label.
+const _sections = {
+  ApiRole.TEAM_CAPTAIN: {'overview': 'Overview', 'roster': 'Roster'},
+  ApiRole.CORPORATE_MANAGER: {
+    'overview': 'Overview',
+    'roster': 'Roster',
+    'billing': 'GST and billing',
+  },
+  ApiRole.SCHOOL_COORDINATOR: {
+    'overview': 'Overview',
+    'roster': 'Roster',
+    'compliance': 'Consent',
+  },
+  ApiRole.SPONSOR: {
+    'overview': 'Overview',
+    'deliverables': 'Offers and giveaways',
+  },
+  ApiRole.VENDOR: {
+    'overview': 'Overview',
+    'stall': 'Stall',
+    'payments': 'Payments',
+    'compliance': 'Food safety',
+  },
+  ApiRole.TOURISM_PARTNER: {
+    'overview': 'Overview',
+    'packages': 'Packages',
+    'bookings': 'Bookings',
+    'reviews': 'Reviews',
+  },
+};
+
 bool isGroupOrPartnerRole(ApiRole? role) =>
     _groupRoles.contains(role) || _partnerRoles.contains(role);
 
 /// Dashboard for group managers (GET groups/dashboard) and partners (GET partners/dashboard).
 /// Includes single and bulk (CSV / Excel) runner registration.
 class GroupPartnerDashboardScreen extends StatefulWidget {
-  const GroupPartnerDashboardScreen({super.key});
+  /// The page to open, named as in the website's address (`/dashboard/vendor/payments` is
+  /// `payments`). Unknown names open the overview.
+  final String initialSection;
+  const GroupPartnerDashboardScreen({
+    super.key,
+    this.initialSection = 'overview',
+  });
 
   @override
   State<GroupPartnerDashboardScreen> createState() =>
@@ -45,13 +87,58 @@ class GroupPartnerDashboardScreen extends StatefulWidget {
 }
 
 class _GroupPartnerDashboardScreenState
-    extends State<GroupPartnerDashboardScreen> {
+    extends State<GroupPartnerDashboardScreen>
+    with TickerProviderStateMixin {
   final _api = ApiClient();
+  final _scroll = ScrollController();
   bool _loading = true;
   String? _error;
-  bool _isGroup = false;
   ApiUser? _user;
-  Map<String, dynamic>? _data;
+  Json? _data;
+  int _version = 0;
+  String _query = '';
+  TabController? _tabs;
+  Map<String, String> _pages = const {'overview': 'Overview'};
+
+  ApiRole? get _role => _user?.role;
+  bool get _isGroup => _groupRoles.contains(_role);
+  String get _section => _pages.keys.elementAt(_tabs?.index ?? 0);
+  Json get _profile =>
+      (_data?['profile'] as Map?)?.cast<String, dynamic>() ?? const {};
+  Json get _quota =>
+      (_data?['quota'] as Map?)?.cast<String, dynamic>() ?? const {};
+  Json get _identity =>
+      (_data?['identity'] as Map?)?.cast<String, dynamic>() ?? const {};
+  List<Json> get _runners => rowsOf(_data?['runners']);
+  int get _used => intOf(_quota['used']);
+  int get _max => intOf(_quota['maxRunnerQuota'], 50);
+  int get _left => intOf(_quota['remaining'], math.max(0, _max - _used));
+  String get _appeal => '${_quota['appealStatus'] ?? 'NONE'}';
+
+  /// Companies and schools can add runners only after approval; teams start straight away.
+  bool get _canAdd =>
+      _user?.status == AccountStatus.ACTIVE || _role == ApiRole.TEAM_CAPTAIN;
+
+  String get _orgName => filled(
+    _profile['teamName'] ??
+        _profile['companyName'] ??
+        _profile['schoolName'] ??
+        _profile['brandName'] ??
+        _profile['businessName'],
+    'Your organisation',
+  );
+
+  String get _memberLabel => switch (_role) {
+    ApiRole.CORPORATE_MANAGER => 'Employee',
+    ApiRole.SCHOOL_COORDINATOR => 'Student',
+    _ => 'Club runner',
+  };
+
+  String get _defaultRelation => switch (_role) {
+    ApiRole.CORPORATE_MANAGER => 'Colleague / Family',
+    ApiRole.SCHOOL_COORDINATOR => 'Parent / Guardian',
+    _ => 'Teammate / Family',
+  };
 
   @override
   void initState() {
@@ -59,928 +146,1148 @@ class _GroupPartnerDashboardScreenState
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final user = await _api.getMe();
-      _user = user;
-      if (_groupRoles.contains(user.role)) {
-        _isGroup = true;
-        _data = await _api.getGroupDashboard();
-      } else if (_partnerRoles.contains(user.role)) {
-        _isGroup = false;
-        _data = await _api.getPartnerDashboard();
-      } else {
-        _error =
-            'This dashboard is for teams, companies, schools and partners.';
-      }
-    } on ApiException catch (e) {
-      _error = e.message;
-    } catch (_) {
-      _error = 'Could not load your dashboard. Please try again.';
-    }
-    if (mounted) setState(() => _loading = false);
+  @override
+  void dispose() {
+    _tabs?.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
-  Map<String, dynamic> get _profile =>
-      (_data?['profile'] as Map?)?.cast<String, dynamic>() ?? {};
-  Map<String, dynamic> get _quota =>
-      (_data?['quota'] as Map?)?.cast<String, dynamic>() ?? {};
-  List<Map<String, dynamic>> get _runners =>
-      ((_data?['runners'] as List?) ?? [])
-          .map((e) => (e as Map).cast<String, dynamic>())
-          .toList();
-
-  String get _orgName =>
-      (_profile['teamName'] ??
-              _profile['companyName'] ??
-              _profile['schoolName'] ??
-              _profile['brandName'] ??
-              _profile['businessName'] ??
-              'Your Organization')
-          .toString();
-
-  String _roleLabel(String? r) => (r ?? '').replaceAll('_', ' ');
-
-  BadgeVariant _statusVariant(String s) {
-    switch (s.toLowerCase()) {
-      case 'approved':
-      case 'active':
-      case 'active_listing':
-      case 'stall_allocated':
-        return BadgeVariant.success;
-      case 'rejected':
-        return BadgeVariant.primary;
-      default:
-        return BadgeVariant.warning;
+  Future<void> _load() async {
+    try {
+      final user = await _api.getMe();
+      final pages = _sections[user.role];
+      final data = _groupRoles.contains(user.role)
+          ? await _api.getGroupDashboard()
+          : _partnerRoles.contains(user.role)
+          ? await _api.getPartnerDashboard()
+          : null;
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _error = data == null
+            ? 'This dashboard is for teams, companies, schools and partners.'
+            : null;
+        _data = data;
+        _version++;
+        if (pages != null && pages != _pages) _setPages(pages);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      if (_data != null) {
+        showSnack(context, errorText(e), error: true);
+      } else {
+        setState(
+          () => _error = errorText(
+            e,
+            'Could not load your dashboard. Please try again.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _setPages(Map<String, String> pages) {
+    // The website has the marketplace and the vendor's own stall on two pages.
+    final wanted = widget.initialSection == 'stalls'
+        ? 'stall'
+        : widget.initialSection;
+    final first = pages.keys.toList().indexOf(wanted);
+    _pages = pages;
+    _tabs?.dispose();
+    _tabs =
+        TabController(
+          length: pages.length,
+          initialIndex: first < 0 ? 0 : first,
+          vsync: this,
+        )..addListener(() {
+          if (!mounted) return;
+          setState(() {});
+          if (_scroll.hasClients) _scroll.jumpTo(0);
+        });
+  }
+
+  void _open(String section) {
+    final i = _pages.keys.toList().indexOf(section);
+    if (i >= 0) _tabs?.animateTo(i);
+  }
+
+  void _support() => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => SupportTicketsScreen(userRole: _role)),
+  );
+
+  Future<void> _editProfile() async {
+    final role = _role;
+    if (role == null) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PortalProfileScreen(
+          role: role.name,
+          identity: _identity,
+          profile: _profile,
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    showSnack(context, 'Profile saved.');
+    await _load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final remaining = (_quota['remaining'] as num?)?.toInt() ?? 0;
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(
-        title: Text(_isGroup ? 'Group Dashboard' : 'Partner Dashboard'),
-        actions: [
-          IconButton(
-            tooltip: 'Help & Support',
-            icon: const Icon(Icons.support_agent_rounded),
-            onPressed: () {
-              final roleStr = _data?['role'] as String?;
-              ApiRole? parsedRole;
-              if (roleStr != null) {
-                try {
-                  parsedRole = ApiRole.values.firstWhere(
-                    (e) => e.name == roleStr,
-                  );
-                } catch (_) {}
-              }
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => SupportTicketsScreen(userRole: parsedRole),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      floatingActionButton:
-          !_loading &&
-              _isGroup &&
-              _error == null &&
-              remaining > 0 &&
-              (_user?.status == AccountStatus.ACTIVE ||
-                  _user?.role == ApiRole.TEAM_CAPTAIN)
-          ? FloatingActionButton.extended(
-              backgroundColor: AppTheme.crimsonPrimary,
-              foregroundColor: Colors.white,
-              onPressed: _openAddOptions,
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: Text('Add $_memberLabel'),
-            )
-          : null,
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppTheme.baseCanvas,
+    appBar: AppBar(
+      title: Text(switch (_role) {
+        ApiRole.TEAM_CAPTAIN => 'My Club',
+        ApiRole.CORPORATE_MANAGER => 'Company Portal',
+        ApiRole.SCHOOL_COORDINATOR => 'School Portal',
+        ApiRole.SPONSOR => 'Sponsor Portal',
+        ApiRole.VENDOR => 'My Stall',
+        ApiRole.TOURISM_PARTNER => 'My Property',
+        _ => 'Portal',
+      }),
+      actions: [
+        const NotificationsBellButton(),
+        IconButton(
+          tooltip: 'Help and support',
+          icon: const Icon(Icons.support_agent_rounded),
+          onPressed: _support,
+        ),
+      ],
+      bottom: _tabs == null || _error != null
+          ? null
+          : TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [for (final label in _pages.values) Tab(text: label)],
+            ),
+    ),
+    floatingActionButton:
+        _isGroup &&
+            _error == null &&
+            _left > 0 &&
+            _canAdd &&
+            const {'overview', 'roster'}.contains(_section)
+        ? FloatingActionButton.extended(
+            onPressed: _openAddOptions,
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            label: Text('Add ${_memberLabel.toLowerCase()}'),
+          )
+        : null,
+    body: _loading
+        ? const SkeletonList()
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: _error != null
-                    ? [
-                        StatusCard(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: AppTheme.crimsonPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        CustomButton(
-                          text: 'Retry',
-                          onPressed: _load,
-                          width: double.infinity,
-                        ),
-                      ]
+                    ? [ErrorState(message: _error!, onRetry: _load)]
                     : [
-                        _headerCard(),
-                        const SizedBox(height: 16),
-                        ...(_isGroup ? _groupSection() : _partnerSection()),
-                        const SizedBox(height: 18),
-                        ProfilePhotoCard(user: _user),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const ProfileHubScreen(),
-                            ),
+                        if (_section == 'overview') ...[
+                          _headerCard(),
+                          const SizedBox(height: 16),
+                        ],
+                        if (_section == 'overview' &&
+                            !_isGroup &&
+                            _role != null)
+                          PartnerOverview(
+                            key: ValueKey('po$_version'),
+                            role: _role!,
+                            profile: _profile,
+                            accountStatus: '${_identity['status'] ?? ''}',
                           ),
-                          icon: const Icon(
-                            Icons.manage_accounts_outlined,
-                            size: 18,
+                        if (_isGroup) ..._groupSection() else _partnerSection(),
+                        if (_section == 'overview') ...[
+                          const GroupLabel('Shortcuts'),
+                          ShortcutGrid(
+                            padding: EdgeInsets.zero,
+                            tiles: [
+                              for (final (i, (icon, title, _, onTap))
+                                  in _quickActions().indexed)
+                                ShortcutTile(
+                                  icon: icon,
+                                  label: title,
+                                  color: [
+                                    AppTheme.crimsonPrimary,
+                                    const Color(0xFF1D4ED8),
+                                    AppTheme.stupaGold,
+                                    AppTheme.successGreen,
+                                    const Color(0xFF7C3AED),
+                                    const Color(0xFF0F766E),
+                                  ][i % 6],
+                                  onTap: onTap,
+                                ),
+                            ],
                           ),
-                          label: const Text(
-                            'Password, security & delete account',
+                          const GroupLabel('Account'),
+                          GroupCard(
+                            margin: EdgeInsets.zero,
+                            children: [
+                              NavRow(
+                                icon: Icons.business_outlined,
+                                color: AppTheme.crimsonPrimary,
+                                title: 'Organisation profile',
+                                subtitle: 'Name, contact and details',
+                                onTap: _editProfile,
+                              ),
+                              NavRow(
+                                icon: Icons.manage_accounts_outlined,
+                                color: const Color(0xFF1D4ED8),
+                                title: 'Photo, password & account',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const ProfileHubScreen(),
+                                  ),
+                                ),
+                              ),
+                              NavRow(
+                                icon: Icons.support_agent_rounded,
+                                color: AppTheme.successGreen,
+                                title: 'Help & support',
+                                onTap: _support,
+                              ),
+                            ],
                           ),
-                        ),
+                        ],
                       ],
               ),
             ),
-    );
+          ),
+  );
+
+  List<(IconData, String, String, VoidCallback)> _quickActions() {
+    void communities() =>
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const CommunitiesScreen()));
+    final has = _pages.containsKey;
+    return switch (_role) {
+      ApiRole.TEAM_CAPTAIN ||
+      ApiRole.CORPORATE_MANAGER ||
+      ApiRole.SCHOOL_COORDINATOR => [
+        (
+          Icons.groups_rounded,
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Manage Squad Roster'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Employees'
+              : 'Students',
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Add or track runners in your club'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Add employees manually or via Excel'
+              : 'Add students manually or via Excel',
+          () => _open('roster'),
+        ),
+        (
+          Icons.forum_outlined,
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Communities'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Company Communities'
+              : 'School Communities',
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Coordinate runs & chats'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Engage participating employees'
+              : 'Manage student run groups',
+          communities,
+        ),
+        if (has('billing'))
+          (
+            Icons.receipt_long_outlined,
+            'GST & Billing',
+            'Manage invoices & billing status',
+            () => _open('billing'),
+          ),
+        if (has('compliance'))
+          (
+            Icons.verified_user_outlined,
+            'Consent',
+            'Review minor runner consents',
+            () => _open('compliance'),
+          ),
+        (
+          Icons.badge_outlined,
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Club Profile'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Corporate Profile'
+              : 'School Profile',
+          _role == ApiRole.TEAM_CAPTAIN
+              ? 'Update club details & photo'
+              : _role == ApiRole.CORPORATE_MANAGER
+              ? 'Update GSTIN & contact info'
+              : 'Update institution details',
+          _editProfile,
+        ),
+        (
+          Icons.support_agent_rounded,
+          'Support',
+          'View alerts & broadcasts',
+          _support,
+        ),
+      ],
+      ApiRole.SPONSOR => [
+        (
+          Icons.card_giftcard_rounded,
+          'Offers & Giveaways',
+          'Submit or track items for admin approval',
+          () => _open('deliverables'),
+        ),
+        (
+          Icons.badge_outlined,
+          'Brand Profile',
+          'Update brand details, website & photo',
+          _editProfile,
+        ),
+        (
+          Icons.support_agent_rounded,
+          'Sponsor Support',
+          'Reach the partnerships desk',
+          _support,
+        ),
+      ],
+      ApiRole.VENDOR => [
+        (
+          Icons.storefront_outlined,
+          'My Stall & Move-In',
+          'Browse released stalls & pay online',
+          () => _open('stall'),
+        ),
+        (
+          Icons.payments_outlined,
+          'Payments & Receipts',
+          'Track stall payments & refunds',
+          () => _open('payments'),
+        ),
+        (
+          Icons.verified_outlined,
+          'Food Safety',
+          'Manage FSSAI details & document',
+          () => _open('compliance'),
+        ),
+        (
+          Icons.support_agent_rounded,
+          'Support',
+          'Check approval alerts & updates',
+          _support,
+        ),
+      ],
+      _ => [
+        for (final e in _pages.entries.skip(1))
+          (
+            Icons.inventory_2_outlined,
+            e.value,
+            e.key == 'packages'
+                ? 'Create or update stays, tours & transfers'
+                : 'Open ${e.value.toLowerCase()}',
+            () => _open(e.key),
+          ),
+        (
+          Icons.badge_outlined,
+          'Property Profile',
+          'Update property details & photo',
+          _editProfile,
+        ),
+        (
+          Icons.support_agent_rounded,
+          'Support',
+          'Reach the hospitality desk',
+          _support,
+        ),
+      ],
+    };
   }
 
+  Widget _partnerSection() => switch (_role) {
+    ApiRole.SPONSOR => SponsorPortalSection(
+      section: _section,
+      profile: _profile,
+      version: _version,
+      onEdit: _editProfile,
+      onSupport: _support,
+      onOpen: _open,
+    ),
+    ApiRole.VENDOR => VendorPortalSection(
+      section: _section,
+      profile: _profile,
+      version: _version,
+      onChanged: _load,
+      onEdit: _editProfile,
+      onSupport: _support,
+      onOpen: _open,
+    ),
+    _ => TourismPartnerPortalSection(
+      section: _section,
+      profile: _profile,
+      version: _version,
+      onEdit: _editProfile,
+      onOpen: _open,
+    ),
+  };
+
   Widget _headerCard() {
-    final status = (_profile['status'] ?? _data?['accountStatus'] ?? 'pending')
-        .toString();
-    final identity =
-        (_data?['identity'] as Map?)?.cast<String, dynamic>() ?? {};
-    return StatusCard(
-      backgroundColor: AppTheme.warmHeritage,
-      border: Border.all(color: AppTheme.stupaGoldBorder),
+    final status = filled(
+      _profile['status'] ?? _data?['accountStatus'] ?? _user?.status.name,
+      'pending',
+    ).toLowerCase();
+    final label = _role == ApiRole.VENDOR && vendorStatusLabels[status] != null
+        ? vendorStatusLabels[status]!
+        : switch (status) {
+            'approved' || 'active_listing' => 'Approved',
+            'active' => 'Active',
+            'rejected' => 'Not approved',
+            'suspended' => 'Suspended',
+            _ => 'Waiting for approval',
+          };
+    final code = '${_profile['teamJoinCode'] ?? ''}';
+    final ok = const {
+      'approved',
+      'active',
+      'active_listing',
+      'stall_allocated',
+    }.contains(status);
+    final bad = const {'rejected', 'suspended'}.contains(status);
+    final kind = switch (_role) {
+      ApiRole.TEAM_CAPTAIN => 'Running club',
+      ApiRole.CORPORATE_MANAGER => 'Company',
+      ApiRole.SCHOOL_COORDINATOR => 'School or college',
+      ApiRole.SPONSOR => 'Sponsor',
+      ApiRole.VENDOR => 'Expo vendor',
+      _ => 'Tourism partner',
+    };
+    return HeroCard(
+      gradient: _isGroup ? AppTheme.heroGradient : AppTheme.nightGradient,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  _orgName,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.obsidianHeadings,
-                  ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: StatusPill(
+                label,
+                color: ok
+                    ? const Color(0xFF4ADE80)
+                    : (bad ? const Color(0xFFFCA5A5) : const Color(0xFFFBBF24)),
+                icon: ok
+                    ? Icons.verified_rounded
+                    : (bad ? Icons.block_rounded : Icons.schedule_rounded),
+              ),
                 ),
               ),
+              const SizedBox(width: 8),
               IconButton(
-                tooltip: 'Edit Profile',
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: AppTheme.obsidianHeadings,
+                tooltip: 'Edit profile',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  foregroundColor: Colors.white,
                 ),
-                onPressed: _openEditProfile,
+                icon: const Icon(Icons.edit_outlined, size: 19),
+                onPressed: _editProfile,
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            kind.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 12,
+              letterSpacing: 1.3,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFF2C46A),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Contact: ${identity['fullName'] ?? ''}',
-            style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              MetricBadge(
-                label: _roleLabel(_data?['role'] as String?),
-                variant: BadgeVariant.gold,
-              ),
-              MetricBadge(
-                label: status.toUpperCase(),
-                variant: _statusVariant(status),
-              ),
-              if (_profile['teamJoinCode'] != null)
-                MetricBadge(
-                  label: 'JOIN CODE ${_profile['teamJoinCode']}',
-                  variant: BadgeVariant.neutral,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _groupSection() {
-    final used = (_quota['used'] as num?)?.toInt() ?? 0;
-    final max = (_quota['maxRunnerQuota'] as num?)?.toInt() ?? 50;
-    final appeal = (_quota['appealStatus'] ?? 'NONE').toString();
-    final isPendingOrg =
-        _user?.status != AccountStatus.ACTIVE &&
-        _user?.role != ApiRole.TEAM_CAPTAIN;
-    final p = _profile;
-    final planned =
-        p['estimatedMembers'] ?? p['estimatedPasses'] ?? p['estimatedStudents'];
-    Widget kpi(String label, String value, String sub, {VoidCallback? onTap}) =>
-        Expanded(
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderLight),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.slateMuted,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
-              ),
+            _orgName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 25,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+              color: Colors.white,
             ),
           ),
-        );
-    final code = p['teamJoinCode']?.toString();
-    return [
-      Row(
-        children: [
-          if (code != null)
-            kpi(
-              'TEAM JOIN CODE',
-              code,
-              'Tap to copy',
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: code));
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('Copied $code')));
-              },
-            )
-          else
-            kpi('PLANNED', '${planned ?? '-'}', 'Requested at onboarding'),
-          const SizedBox(width: 10),
-          kpi(
-            '${_memberLabel.toUpperCase()}S',
-            '$used',
-            '${(max - used).clamp(0, max)} slots left',
+          const SizedBox(height: 4),
+          Text(
+            'Contact: ${_identity['fullName'] ?? ''}',
+            style: const TextStyle(fontSize: 12.5, color: Color(0xB3FFFFFF)),
           ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          kpi(
-            'CITY',
-            '${p['city'] ?? 'Rajgir'}',
-            code != null ? 'Home club base' : 'Location',
-          ),
-          const SizedBox(width: 10),
-          kpi(
-            'QUOTA APPEAL',
-            appeal == 'NONE' ? 'Standard ($max)' : appeal,
-            '50+ runner requests',
-          ),
-        ],
-      ),
-      const SizedBox(height: 14),
-      if (isPendingOrg) ...[
-        StatusCard(
-          backgroundColor: const Color(0xFFFFFBEB),
-          border: Border.all(color: const Color(0xFFFDE68A)),
-          child: const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.hourglass_top_rounded, color: AppTheme.stupaGoldDark),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Your organization is pending admin approval. You can add runners once your account is approved.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.charcoalBody,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-      ],
-      StatusCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Runner Quota',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-            const SizedBox(height: 10),
-            LinearProgressIndicator(
-              value: max == 0 ? 0.0 : (used / max).clamp(0.0, 1.0).toDouble(),
-              minHeight: 8,
-              color: AppTheme.crimsonPrimary,
-              backgroundColor: AppTheme.borderLight,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '$used of $max runners registered',
-              style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
-            ),
-            if (appeal != 'NONE') ...[
-              const SizedBox(height: 8),
-              MetricBadge(
-                label:
-                    'APPEAL $appeal${_quota['appealRequestedQuota'] != null ? ' (${_quota['appealRequestedQuota']})' : ''}',
-                variant: appeal == 'APPROVED'
-                    ? BadgeVariant.success
-                    : BadgeVariant.warning,
-              ),
-            ],
-            if (appeal != 'PENDING') ...[
-              const SizedBox(height: 12),
-              CustomButton(
-                text: 'Request Higher Quota',
-                variant: ButtonVariant.outline,
-                width: double.infinity,
-                onPressed: () => _openAppeal(max),
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      Text(
-        'Registered Runners (${_runners.length})',
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          color: AppTheme.obsidianHeadings,
-        ),
-      ),
-      const SizedBox(height: 10),
-      if (_runners.isEmpty)
-        const StatusCard(
-          child: Text(
-            'No runners yet. Tap "Add" to register one runner or upload a CSV / Excel file.',
-            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
-          ),
-        ),
-      for (final r in _runners)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
+          if (_isGroup) ...[
+            const SizedBox(height: 16),
+            Container(height: 1, color: Colors.white.withValues(alpha: 0.16)),
+            const SizedBox(height: 14),
+            Row(
               children: [
-                const Icon(
-                  Icons.directions_run_rounded,
-                  color: AppTheme.crimsonPrimary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${r['fullName'] ?? ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        '${r['distance'] ?? ''} · ${r['registrationNumber'] ?? ''}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      if ((r['email'] ?? '').toString().isNotEmpty)
+                for (final (v, l) in [
+                  ('$_used', '${_memberLabel}s'),
+                  ('$_left', 'Slots left'),
+                  ('$_max', 'Quota'),
+                ])
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          '${r['email']}',
+                          v,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          l,
                           style: const TextStyle(
                             fontSize: 11.5,
-                            color: AppTheme.slateMuted,
+                            color: Color(0xB3FFFFFF),
                           ),
                         ),
-                      if (r['initialTempPassword'] != null)
-                        InkWell(
-                          onTap: () {
-                            Clipboard.setData(
-                              ClipboardData(
-                                text: '${r['initialTempPassword']}',
-                              ),
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Initial password copied. Share it privately with the runner.',
-                                ),
-                              ),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.key_rounded,
-                                  size: 13,
-                                  color: AppTheme.stupaGoldDark,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Initial password: ${r['initialTempPassword']}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.stupaGoldDark,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.copy_rounded,
-                                  size: 12,
-                                  color: AppTheme.stupaGoldDark,
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else if (r['passwordChangedAt'] != null)
-                        const Text(
-                          'Runner has set their own password',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.successGreen,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (r['bibNumber'] != null) ...[
-                  MetricBadge(
-                    label: 'BIB ${r['bibNumber']}',
-                    variant: BadgeVariant.success,
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                PopupMenuButton<String>(
-                  icon: const Icon(
-                    Icons.more_vert_rounded,
-                    size: 20,
-                    color: AppTheme.slateMuted,
-                  ),
-                  onSelected: (action) {
-                    if (action == 'edit') _openEditRunner(r);
-                    if (action == 'delete') _confirmDeleteRunner(r);
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit Runner')),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        'Remove Runner',
-                        style: TextStyle(color: AppTheme.errorRed),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
               ],
             ),
-          ),
-        ),
-    ];
-  }
-
-  List<Widget> _partnerSection() {
-    const hidden = {'id', 'userId', 'status'};
-    final entries = _profile.entries.where(
-      (e) =>
-          !hidden.contains(e.key) && e.value != null && '${e.value}'.isNotEmpty,
-    );
-    String pretty(String k) => k
-        .replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}')
-        .replaceFirstMapped(RegExp(r'^.'), (m) => m[0]!.toUpperCase());
-    String val(dynamic v) {
-      if (v is bool) return v ? 'Yes' : 'No';
-      final s = '$v';
-      return RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(s)
-          ? s.substring(0, 10)
-          : s;
-    }
-
-    return [
-      StatusCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Application Details',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-            const SizedBox(height: 10),
-            for (final e in entries)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        pretty(e.key),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.slateMuted,
-                        ),
+          ],
+          if (code.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Material(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(40),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(40),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: code));
+                  showSnack(context, 'Copied $code');
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.copy_rounded,
+                        size: 16,
+                        color: Colors.white,
                       ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        val(e.value),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Join code $code',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
+                          color: Colors.white,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ groups
+
+  List<Widget> _groupSection() => switch (_section) {
+    'roster' => _roster(),
+    'billing' => _billing(),
+    'compliance' => _consent(),
+    _ => _groupOverview(),
+  };
+
+  Widget? _pendingNotice() => _canAdd
+      ? null
+      : const NoticeCard(
+          title: 'Your organisation is waiting for approval',
+          message:
+              'You can add runners once the organisers approve your account.',
+        );
+
+  String get _appealLabel => switch (_appeal) {
+    'NONE' => 'Standard ($_max)',
+    'PENDING' => 'In review',
+    'APPROVED' => 'Approved',
+    'REJECTED' => 'Not approved',
+    _ => _appeal,
+  };
+
+  List<Widget> _groupOverview() {
+    final p = _profile;
+    final text = Theme.of(context).textTheme;
+    final asked = _quota['appealRequestedQuota'];
+    final planned =
+        p['estimatedMembers'] ?? p['estimatedPasses'] ?? p['estimatedStudents'];
+    final pending = _pendingNotice();
+    return [
+      if (pending != null) pending,
+      if (_role == ApiRole.CORPORATE_MANAGER && '${p['gstin'] ?? ''}'.isEmpty)
+        NoticeCard(
+          title: 'GSTIN not added yet',
+          message:
+              'Add your company GSTIN if you need GST-compliant tax invoices.',
+          actionLabel: 'Add GSTIN',
+          onAction: _editProfile,
+        ),
+      if (_role == ApiRole.SCHOOL_COORDINATOR &&
+          p['parentalConsentAgreed'] != true)
+        _consentPending(),
+      QuotaUtilizationCard(
+        used: _used,
+        max: _max,
+        memberLabel: switch (_role) {
+          ApiRole.CORPORATE_MANAGER => 'Employee',
+          ApiRole.SCHOOL_COORDINATOR => 'Student',
+          _ => 'Club Runner',
+        },
+        planned: planned,
+      ),
+      CountGrid([
+        (
+          label: '${_memberLabel}s',
+          value: '$_used',
+          hint: '$_left slots left',
+          onTap: () => _open('roster'),
+        ),
+        (
+          label: 'Planned',
+          value: '${planned ?? '-'}',
+          hint: 'Given when you registered',
+          onTap: null,
+        ),
+        if (_role == ApiRole.CORPORATE_MANAGER)
+          (
+            label: 'GSTIN',
+            value: filled(p['gstin'], 'Not provided'),
+            hint: 'For tax invoices',
+            onTap: () => _open('billing'),
+          )
+        else
+          (
+            label: 'City',
+            value: filled(p['city'], 'Rajgir'),
+            hint: _role == ApiRole.TEAM_CAPTAIN
+                ? 'Home club base'
+                : 'Institution location',
+            onTap: null,
+          ),
+        (
+          label: 'Higher limit',
+          value: _appealLabel,
+          hint: asked == null ? 'For 50+ runners' : 'Asked for $asked',
+          onTap: null,
+        ),
+      ]),
+      const SizedBox(height: 2),
+      StatusCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Runner limit', style: text.titleMedium),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: _max == 0 ? 0 : (_used / _max).clamp(0.0, 1.0),
+              minHeight: 8,
+              color: AppTheme.crimsonPrimary,
+              backgroundColor: AppTheme.borderLight,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            const SizedBox(height: 8),
+            Text('$_used of $_max runners registered', style: text.bodySmall),
+            const SizedBox(height: 12),
+            if (_appeal == 'PENDING')
+              const Text('The organisers are looking at your request.')
+            else
+              OutlinedButton(
+                onPressed: _openAppeal,
+                child: const Text('Ask for a higher limit'),
               ),
           ],
         ),
       ),
-      const SizedBox(height: 16),
-      if (_user?.role == ApiRole.SPONSOR) const SponsorPortalSection(),
-      if (_user?.role == ApiRole.VENDOR) const VendorPortalSection(),
-      if (_user?.role == ApiRole.VENDOR)
-        VendorComplianceCard(profile: _profile, onChanged: _load),
-      if (_user?.role == ApiRole.TOURISM_PARTNER)
-        const TourismPartnerPortalSection(),
+      const SizedBox(height: 12),
+      FactsCard(
+        title: switch (_role) {
+          ApiRole.CORPORATE_MANAGER => 'Company details',
+          ApiRole.SCHOOL_COORDINATOR => 'Institution details',
+          _ => 'Club details',
+        },
+        rows: switch (_role) {
+          ApiRole.CORPORATE_MANAGER => [
+            ('Company', p['companyName']),
+            ('Email domain', p['officialEmailDomain']),
+            ('Your designation', p['designation']),
+            ('CSR focus', filled(p['csrFocus'], 'Employee wellness')),
+          ],
+          ApiRole.SCHOOL_COORDINATOR => [
+            ('Institution', p['schoolName']),
+            ('Board or university', p['boardAffiliation']),
+            ('Teacher in charge', p['teacherInCharge']),
+            ('Designation', p['teacherDesignation']),
+          ],
+          _ => [
+            ('Club', p['teamName']),
+            ('Affiliation', filled(p['clubAffiliation'], 'Independent')),
+            ('Estimated members', p['estimatedMembers']),
+            ('Notes', p['notes']),
+          ],
+        },
+        actionLabel: 'Edit profile',
+        onAction: _editProfile,
+      ),
     ];
   }
 
-  Future<void> _openAppeal(int currentMax) async {
-    final qtyCtrl = TextEditingController(
-      text: '${currentMax < 51 ? 100 : currentMax + 50}',
-    );
-    final reasonCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Request Higher Quota'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CustomTextField(
-                controller: qtyCtrl,
-                label: 'Requested total runners',
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  final n = int.tryParse(v ?? '');
-                  if (n == null || n < 51 || n > 5000 || n <= currentMax) {
-                    return 'Enter ${currentMax < 51 ? 51 : currentMax + 1}-5000';
-                  }
-                  return null;
-                },
+  List<Widget> _billing() => [
+    const TabIntro('GST & billing', subtitle: 'Used on your company tax invoices.'),
+    FactsCard(
+      title: 'Registered billing information',
+      subtitle: 'Used for corporate tax invoices.',
+      rows: [
+        ('Legal company name', _profile['companyName']),
+        ('GSTIN', filled(_profile['gstin'], 'Not provided yet')),
+        (
+          'Billing address',
+          filled(_profile['billingAddress'], 'Not provided yet'),
+        ),
+        ('Registered employees', '$_used runners'),
+        ('Approved limit', '$_max runners'),
+      ],
+      actionLabel: 'Update GST and billing',
+      onAction: _editProfile,
+    ),
+  ];
+
+  Widget _consentPending() => const NoticeCard(
+    title: 'Parental consent pending',
+    message: 'The consent declaration for student runners is not confirmed yet. Contact support before race day.',
+  );
+
+  List<Widget> _consent() {
+    final p = _profile;
+    final agreed = p['parentalConsentAgreed'] == true;
+    return [
+      const TabIntro('Consent', subtitle: 'Guardian consent for student runners.'),
+      if (agreed)
+        NoticeCard(
+          tone: NoticeTone.success,
+          title: 'Consent declaration on file',
+          message:
+              'Guardian and institutional consent is declared for ${filled(p['schoolName'], 'your school')}.',
+        )
+      else
+        _consentPending(),
+      FactsCard(
+        title: 'Compliance record',
+        rows: [
+          ('Institution', p['schoolName']),
+          ('Teacher in charge', p['teacherInCharge']),
+          ('Designation', p['teacherDesignation']),
+          ('Parental consent', agreed ? 'Yes, confirmed' : 'Pending'),
+          ('Student runners', '$_used of $_max'),
+        ],
+        actionLabel: 'Edit teacher details',
+        onAction: _editProfile,
+      ),
+    ];
+  }
+
+  List<Widget> _roster() {
+    final pending = _pendingNotice();
+    final member = _memberLabel.toLowerCase();
+    return [
+      if (pending != null) pending,
+      if (_left <= 0)
+        NoticeCard(
+          title: 'You have reached your limit of $_max runners',
+          message: _appeal == 'PENDING'
+              ? 'Your request for a higher limit is in review.'
+              : 'Ask the organisers for a higher limit to add more.',
+          actionLabel: _appeal == 'PENDING' ? null : 'Ask for a higher limit',
+          onAction: _openAppeal,
+        ),
+      TabIntro(
+        '${_memberLabel}s',
+        subtitle: '$_used of $_max registered · $_left slots left',
+      ),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: LinearProgressIndicator(
+          value: _max == 0 ? 0 : (_used / _max).clamp(0, 1).toDouble(),
+          minHeight: 6,
+        ),
+      ),
+      const SizedBox(height: 14),
+      if (_runners.length > 4)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            decoration: InputDecoration(
+              hintText: 'Search name, email, phone or bib',
+              prefixIcon: const Icon(Icons.search_rounded),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(40)),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(40),
+                borderSide: BorderSide(color: AppTheme.borderLight),
               ),
-              const SizedBox(height: 12),
-              CustomTextField(
-                controller: reasonCtrl,
-                label: 'Reason',
-                maxLines: 3,
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
-              ),
-            ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+      if (_runners.isEmpty)
+        EmptyState(
+          icon: Icons.directions_run_rounded,
+          title: 'No ${member}s yet',
+          message: 'Add one $member at a time, or upload a CSV or Excel file.',
+        ),
+      for (final r in _runners.where(
+        (r) =>
+            _query.isEmpty ||
+            [r['fullName'], r['email'], r['phone'], r['bibNumber'], r['bibName']]
+                .any((v) => '${v ?? ''}'.toLowerCase().contains(_query)),
+      ))
+        _RunnerCard(
+          key: ValueKey(r['userId']),
+          runner: r,
+          onEdit: () => _openRunner(r),
+          onDelete: () => _deleteRunner(r),
+        ),
+    ];
+  }
+
+  Future<void> _run(Future<void> Function() action, String success) async {
+    if (await runWithSnack(context, action, success: success) && mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _openAppeal() async {
+    final least = math.max(51, _max + 1);
+    final appeal = await showAppSheet<({int quota, String reason})>(
+      context,
+      title: 'Ask for a higher limit',
+      builder: (_) => _AppealForm(least: least),
+    );
+    if (appeal == null || !mounted) return;
+    await _run(
+      () => _api.submitQuotaAppeal(
+        requestedQuota: appeal.quota,
+        reason: appeal.reason,
+      ),
+      'Sent to the organisers.',
+    );
+  }
+
+  Future<void> _openAddOptions() async {
+    final bulk = await showAppSheet<bool>(
+      context,
+      title: 'Add ${_memberLabel.toLowerCase()}s',
+      builder: (ctx) => Column(
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.person_add_alt_1_rounded),
+            title: const Text('One at a time'),
+            subtitle: const Text('Fill in a form'),
+            onTap: () => Navigator.pop(ctx, false),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Submit'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.upload_file_rounded),
+            title: const Text('Upload CSV or Excel'),
+            subtitle: const Text('Many at once from a .csv or .xlsx file'),
+            onTap: () => Navigator.pop(ctx, true),
           ),
         ],
       ),
     );
-    if (ok != true) return;
-    await _run(
-      () => _api.submitQuotaAppeal(
-        requestedQuota: int.parse(qtyCtrl.text.trim()),
-        reason: reasonCtrl.text.trim(),
+    if (bulk == null || !mounted) return;
+    if (!bulk) return _openRunner();
+    final added = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => BulkRunnerUploadSheet(
+        memberLabel: _memberLabel,
+        defaultRelation: _defaultRelation,
+        defaultCity: filled(_profile['city'], 'Rajgir'),
       ),
-      'Appeal submitted to the organizers.',
     );
+    if (added == null || !mounted) return;
+    showSnack(
+      context,
+      '$added runner${added == 1 ? '' : 's'} registered with their own login.',
+    );
+    await _load();
   }
 
-  String get _memberLabel => switch (_data?['role']) {
-    'CORPORATE_MANAGER' => 'Employee',
-    'SCHOOL_COORDINATOR' => 'Student',
-    _ => 'Club Runner',
-  };
-  String get _defaultRelation => switch (_data?['role']) {
-    'CORPORATE_MANAGER' => 'Colleague / Family',
-    'SCHOOL_COORDINATOR' => 'Parent / Guardian',
-    _ => 'Teammate / Family',
-  };
-
-  void _openAddOptions() {
-    showModalBottomSheet<void>(
+  Future<void> _openRunner([Json? runner]) async {
+    final id = '${runner?['userId'] ?? ''}';
+    final payload = await showModalBottomSheet<Json>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      builder: (_) => _AddRunnerSheet(
+        existingRunner: runner,
+        defaultCity: filled(_profile['city'], 'Rajgir'),
+        defaultRelation: _defaultRelation,
+        memberLabel: _memberLabel,
+      ),
+    );
+    if (payload == null || !mounted) return;
+    runner == null
+        ? await _run(() => _api.addManagedRunner(payload), 'Runner added.')
+        : await _run(
+            () => _api.updateManagedRunner(id, payload),
+            'Runner updated.',
+          );
+  }
+
+  Future<void> _deleteRunner(Json runner) async {
+    if (!await confirmDialog(
+      context,
+      title: 'Remove ${runner['fullName'] ?? 'this runner'}?',
+      message:
+          'Their login and entry ${runner['registrationNumber'] ?? ''} are deleted. Entries with a payment on record can only be removed by the organisers.',
+      confirm: 'Remove',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await _run(
+      () => _api.deleteManagedRunner('${runner['userId']}'),
+      'Runner removed.',
+    );
+  }
+}
+
+/// One roster entry. The first password stays hidden until it is asked for.
+class _RunnerCard extends StatefulWidget {
+  final Json runner;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  const _RunnerCard({
+    super.key,
+    required this.runner,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  State<_RunnerCard> createState() => _RunnerCardState();
+}
+
+class _RunnerCardState extends State<_RunnerCard> {
+  bool _show = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.runner;
+    final text = Theme.of(context).textTheme;
+    final password = r['passwordChangedAt'] == null
+        ? '${r['initialTempPassword'] ?? ''}'
+        : '';
+    final bib = '${r['bibNumber'] ?? ''}';
+    // The server refuses to delete an entry once the bib or kit is out.
+    final locked = bib.isNotEmpty || r['kitCollectedAt'] != null;
+    final paid = '${r['paymentStatus'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: StatusCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ListTile(
-              leading: const Icon(
-                Icons.person_add_alt_1_rounded,
-                color: AppTheme.crimsonPrimary,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 4),
+                  Text('${r['fullName'] ?? ''}', style: text.titleMedium),
+                  Text(
+                    [
+                      '${r['distance'] ?? ''}',
+                      '${r['registrationNumber'] ?? ''}',
+                      if (r['ageOnRaceDay'] is num)
+                        '${r['ageOnRaceDay']} years on race day',
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    style: text.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  FactRows([
+                    ('Email', r['email']),
+                    ('Mobile', r['phone']),
+                    ('Bib', bib.isEmpty ? 'Not allotted yet' : bib),
+                    ('Name on bib', r['bibName']),
+                    ('T-shirt', r['tshirtSize']),
+                    (
+                      'Entry',
+                      switch (paid) {
+                        '' => '',
+                        'CONFIRMED' => 'Confirmed',
+                        _ =>
+                          '${paid[0]}${paid.substring(1).toLowerCase().replaceAll('_', ' ')}',
+                      },
+                    ),
+                    (
+                      'Added by',
+                      switch (r['registrationSource']) {
+                        'SELF_REGISTERED' => 'The runner',
+                        'SCHOOL_REGISTERED' => 'School',
+                        'CORPORATE_REGISTERED' => 'Company',
+                        'TEAM_REGISTERED' => 'Team',
+                        _ => '',
+                      },
+                    ),
+                  ]),
+                  if (password.isEmpty)
+                    Text(
+                      'The runner has set their own password.',
+                      style: text.bodySmall,
+                    )
+                  else ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'First password: ${_show ? password : '••••••••'}',
+                      style: text.titleSmall,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () => setState(() => _show = !_show),
+                          child: Text(_show ? 'Hide' : 'Show'),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: password));
+                            showSnack(
+                              context,
+                              'Password copied. Share it privately with the runner.',
+                            );
+                          },
+                          child: const Text('Copy'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
-              title: Text('Add $_memberLabel'),
-              subtitle: const Text('Fill in one runner at a time'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openAddRunner();
-              },
             ),
-            ListTile(
-              leading: const Icon(
-                Icons.upload_file_rounded,
-                color: AppTheme.crimsonPrimary,
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Edit or remove',
+              icon: Icon(
+                Icons.more_vert_rounded,
+                size: 20,
+                color: AppTheme.slateMuted,
               ),
-              title: const Text('Upload CSV / Excel'),
-              subtitle: const Text(
-                'Register many runners from a .csv or .xlsx file',
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openBulkUpload();
-              },
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: widget.onEdit, child: const Text('Edit')),
+                PopupMenuItem(
+                  value: widget.onDelete,
+                  enabled: !locked,
+                  child: Text(
+                    locked ? 'Cannot remove: bib or kit issued' : 'Remove',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
+}
 
-  Future<void> _openBulkUpload() async {
-    final added = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => BulkRunnerUploadSheet(
-        memberLabel: _memberLabel,
-        defaultRelation: _defaultRelation,
-        defaultCity: (_profile['city'] ?? 'Rajgir').toString(),
-      ),
-    );
-    if (added == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Successfully registered $added ${_memberLabel.toLowerCase()}(s) with login accounts!',
+class _AppealForm extends StatefulWidget {
+  final int least;
+  const _AppealForm({required this.least});
+
+  @override
+  State<_AppealForm> createState() => _AppealFormState();
+}
+
+class _AppealFormState extends State<_AppealForm> {
+  final _form = GlobalKey<FormState>();
+  late final _quota = TextEditingController(
+    text: '${math.min(5000, math.max(100, widget.least + 49))}',
+  );
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _quota.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _quota,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Total runners you need',
+          ),
+          validator: (v) {
+            final n = int.tryParse((v ?? '').trim());
+            return n == null || n < widget.least || n > 5000
+                ? 'Enter ${widget.least} to 5000'
+                : null;
+          },
         ),
-      ),
-    );
-    _load();
-  }
-
-  Future<void> _openAddRunner() async {
-    final payload = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _AddRunnerSheet(
-        defaultCity: (_profile['city'] ?? 'Rajgir').toString(),
-        defaultRelation: _defaultRelation,
-        memberLabel: _memberLabel,
-      ),
-    );
-    if (payload == null) return;
-    await _run(() => _api.addManagedRunner(payload), 'Runner added.');
-  }
-
-  Future<void> _openEditRunner(Map<String, dynamic> runner) async {
-    final runnerUserId = runner['userId'] as String? ?? '';
-    if (runnerUserId.isEmpty) return;
-    final payload = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _AddRunnerSheet(
-        existingRunner: runner,
-        defaultRelation: _defaultRelation,
-        memberLabel: _memberLabel,
-      ),
-    );
-    if (payload == null) return;
-    await _run(
-      () => _api.updateManagedRunner(runnerUserId, payload),
-      'Runner updated.',
-    );
-  }
-
-  Future<void> _confirmDeleteRunner(Map<String, dynamic> runner) async {
-    final runnerUserId = runner['userId'] as String? ?? '';
-    if (runnerUserId.isEmpty) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove Runner?'),
-        content: Text(
-          'Remove ${runner['fullName'] ?? 'this runner'} (${runner['registrationNumber'] ?? ''}) from your roster? This is blocked if a bib or kit has already been issued.',
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _reason,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            labelText: 'Why do you need more places?',
+            alignLabelWithHint: true,
+          ),
+          validator: (v) => (v ?? '').trim().isEmpty ? 'Fill this in' : null,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.errorRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await _run(
-      () => _api.deleteManagedRunner(runnerUserId),
-      'Runner removed from roster.',
-    );
-  }
-
-  Future<void> _openEditProfile() async {
-    final identity =
-        (_data?['identity'] as Map?)?.cast<String, dynamic>() ?? {};
-    final firstCtrl = TextEditingController(
-      text: (identity['firstName'] ?? '').toString(),
-    );
-    final lastCtrl = TextEditingController(
-      text: (identity['lastName'] ?? '').toString(),
-    );
-    final phoneCtrl = TextEditingController(
-      text: (identity['phone'] ?? '').toString(),
-    );
-    final orgCtrl = TextEditingController(
-      text: _orgName == 'Your Organization' ? '' : _orgName,
-    );
-    final formKey = GlobalKey<FormState>();
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_isGroup ? 'Edit Group Profile' : 'Edit Partner Profile'),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CustomTextField(
-                  controller: firstCtrl,
-                  label: 'Coordinator First Name',
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                CustomTextField(
-                  controller: lastCtrl,
-                  label: 'Coordinator Last Name',
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                CustomTextField(
-                  controller: phoneCtrl,
-                  label: 'Contact Mobile',
-                  keyboardType: TextInputType.phone,
-                ),
-                const SizedBox(height: 10),
-                CustomTextField(
-                  controller: orgCtrl,
-                  label: _isGroup
-                      ? 'Organization / Team Name'
-                      : 'Business / Brand Name',
-                ),
-              ],
-            ),
-          ),
+        const SizedBox(height: 8),
+        ElevatedButton(
+          onPressed: () {
+            if (!_form.currentState!.validate()) return;
+            Navigator.pop(context, (
+              quota: int.parse(_quota.text.trim()),
+              reason: _reason.text.trim(),
+            ));
+          },
+          child: const Text('Send request'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-
-    if (ok != true) return;
-    if (_isGroup) {
-      await _run(
-        () => _api.updateGroupProfile({
-          'firstName': firstCtrl.text.trim(),
-          'lastName': lastCtrl.text.trim(),
-          if (phoneCtrl.text.trim().isNotEmpty) 'phone': phoneCtrl.text.trim(),
-          if (orgCtrl.text.trim().isNotEmpty)
-            'organizationName': orgCtrl.text.trim(),
-        }),
-        'Group profile updated.',
-      );
-    } else {
-      await _run(
-        () => _api.updatePartnerProfile({
-          'firstName': firstCtrl.text.trim(),
-          'lastName': lastCtrl.text.trim(),
-          if (phoneCtrl.text.trim().isNotEmpty) 'phone': phoneCtrl.text.trim(),
-          if (orgCtrl.text.trim().isNotEmpty)
-            'businessName': orgCtrl.text.trim(),
-        }),
-        'Partner profile updated.',
-      );
-    }
-  }
-
-  Future<void> _run(Future<dynamic> Function() action, String success) async {
-    try {
-      await action();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(success)));
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Request failed. Please try again.')),
-        );
-      }
-    }
-  }
+      ],
+    ),
+  );
 }
 
 /// Single managed-runner form (POST groups/runners or PATCH groups/runners/:runnerUserId).
@@ -1028,11 +1335,34 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
       ? RaceCategoryCatalog.current.first.distance
       : _categories.first.distance;
   String _gender = 'Male';
-  String _blood = 'O+';
+
+  /// Empty until someone chooses: a guessed blood group is dangerous.
+  String _blood = '';
+  bool _bloodMissing = false;
   String _tshirt = 'M';
   bool _showPwd = true;
+  String _suggested = '';
 
   bool get _isEditing => widget.existingRunner != null;
+
+  /// The race can no longer change once the bib or kit is out (server rule).
+  bool get _raceLocked =>
+      '${widget.existingRunner?['bibNumber'] ?? ''}'.isNotEmpty ||
+      widget.existingRunner?['kitCollectedAt'] != null;
+
+  RaceCategory? get _race => [
+    ..._categories,
+    ...RaceCategoryCatalog.current,
+  ].where((c) => c.distance == _distance).firstOrNull;
+  bool get _timed => _race?.isTimed ?? true;
+
+  /// The bib shows the first name until another name is typed.
+  void _suggestBib(String first) {
+    final now = first.trim().toUpperCase();
+    final next = now.substring(0, math.min(20, now.length));
+    if (_bib.text.isEmpty || _bib.text == _suggested) _bib.text = next;
+    _suggested = next;
+  }
 
   @override
   void initState() {
@@ -1066,7 +1396,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
       if (const ['Male', 'Female', 'Other'].contains(g('gender'))) {
         _gender = g('gender');
       }
-      if (_bloods.contains(g('bloodGroup'))) _blood = g('bloodGroup');
+      _blood = g('bloodGroup');
       if (_sizes.contains(g('tshirtSize'))) _tshirt = g('tshirtSize');
     } else {
       _password.text = _generatePassword();
@@ -1103,7 +1433,8 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
       if (mounted && live.isNotEmpty) {
         setState(() {
           _categories = live;
-          if (!_categories.any((c) => c.distance == _distance)) {
+          // A runner being edited keeps their race, even when it is closed now.
+          if (!_isEditing && !_categories.any((c) => c.distance == _distance)) {
             _distance = _categories.first.distance;
           }
         });
@@ -1151,6 +1482,16 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
     onChanged: (v) => setState(() => onChanged(v)),
   );
 
+  String _raceLabel(String distance) {
+    final race = [
+      ..._categories,
+      ...RaceCategoryCatalog.current,
+    ].where((c) => c.distance == distance).firstOrNull;
+    return race == null || race.title.isEmpty
+        ? distance
+        : '$distance, ${race.title}';
+  }
+
   Widget _two(Widget a, Widget b) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -1186,13 +1527,13 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                     : 'Add ${widget.memberLabel}',
                 style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 _isEditing ? 'Update the runner\'s race and contact details.' : 'They get an individual runner login, bib number and QR pass. Share the email and initial password with them.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppTheme.slateMuted,
                   height: 1.4,
@@ -1203,11 +1544,14 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                 CustomTextField(
                   controller: _first,
                   label: 'First Name *',
+                  maxLength: 64,
                   validator: _req,
+                  onChanged: _isEditing ? null : _suggestBib,
                 ),
                 CustomTextField(
                   controller: _last,
                   label: 'Last Name *',
+                  maxLength: 64,
                   validator: _req,
                 ),
               ),
@@ -1266,12 +1610,21 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                 ),
                 gap,
               ],
-              _drop(
-                'Race Category *',
-                _distance,
-                distances,
-                (v) => _distance = v,
-              ),
+              if (_raceLocked)
+                Text(
+                  'Race: $_distance. It cannot change after the bib or kit is issued.',
+                )
+              else
+                LabeledDropdown(
+                  label: 'Race Category *',
+                  value: _raceLabel(_distance),
+                  items: [for (final d in distances) _raceLabel(d)],
+                  onChanged: (v) => setState(
+                    () => _distance = distances.firstWhere(
+                      (d) => _raceLabel(d) == v,
+                    ),
+                  ),
+                ),
               gap,
               CustomTextField(
                 controller: _dob,
@@ -1307,24 +1660,39 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
               ),
               gap,
               _two(
-                _drop('Blood Group *', _blood, _bloods, (v) => _blood = v),
+                LabeledDropdown(
+                  label: 'Blood Group *',
+                  value: _blood,
+                  hint: 'Choose',
+                  items: [
+                    ..._bloods,
+                    if (_blood.isNotEmpty && !_bloods.contains(_blood)) _blood,
+                  ],
+                  onChanged: (v) => setState(() {
+                    _blood = v;
+                    _bloodMissing = false;
+                  }),
+                ),
                 _drop('T-Shirt Size *', _tshirt, _sizes, (v) => _tshirt = v),
               ),
               gap,
-              CustomTextField(
-                controller: _est,
-                label: 'Expected Finish (H:MM, optional)',
-                hint: 'e.g. 2:05',
-                validator: (v) {
-                  final t = (v ?? '').trim();
-                  return t.isEmpty || RegExp(r'^\d{1,2}:[0-5]\d$').hasMatch(t)
-                      ? null
-                      : 'Use H:MM';
-                },
-              ),
-              gap,
+              if (_timed) ...[
+                CustomTextField(
+                  controller: _est,
+                  label: 'Expected Finish (H:MM, optional)',
+                  hint: 'e.g. 2:05',
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    return t.isEmpty || RegExp(r'^\d{1,2}:[0-5]\d$').hasMatch(t)
+                        ? null
+                        : 'Use H:MM';
+                  },
+                ),
+                gap,
+              ],
               CustomTextField(
                 controller: _emName,
+                maxLength: 64,
                 label: 'Emergency Contact Name *',
                 validator: _req,
               ),
@@ -1332,6 +1700,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
               _two(
                 CustomTextField(
                   controller: _emRel,
+                  maxLength: 32,
                   label: 'Emergency Relation *',
                   validator: _req,
                 ),
@@ -1352,6 +1721,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
               gap,
               CustomTextField(
                 controller: _city,
+                maxLength: 64,
                 label: 'City *',
                 validator: _req,
               ),
@@ -1359,6 +1729,7 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
               _two(
                 CustomTextField(
                   controller: _state,
+                  maxLength: 64,
                   label: 'State *',
                   validator: _req,
                 ),
@@ -1374,11 +1745,25 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                 ),
               ),
               const SizedBox(height: 18),
+              if (_bloodMissing) ...[
+                Text(
+                  'Choose the blood group.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.errorRed,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               CustomButton(
                 text: _isEditing ? 'Save Changes' : 'Add ${widget.memberLabel}',
                 width: double.infinity,
                 onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
+                  setState(() => _bloodMissing = _blood.isEmpty);
+                  if (!_formKey.currentState!.validate() || _bloodMissing) {
+                    return;
+                  }
                   String t(TextEditingController c) => c.text.trim();
                   Navigator.pop(context, {
                     'firstName': t(_first),
@@ -1386,17 +1771,20 @@ class _AddRunnerSheetState extends State<_AddRunnerSheet> {
                     if (!_isEditing) 'email': t(_email).toLowerCase(),
                     'phone': t(_phone),
                     if (!_isEditing) 'password': t(_password),
-                    'categoryDistance': _distance,
+                    if (!_raceLocked) 'categoryDistance': _distance,
                     'dateOfBirth': t(_dob),
                     'gender': _gender,
                     'bloodGroup': _blood,
                     'tshirtSize': _tshirt,
                     'bibName': t(_bib).toUpperCase(),
-                    if (t(_est).isNotEmpty) 'estimatedFinishTime': t(_est),
+                    // Sent empty on an edit, so that a value can be cleared.
+                    if (_timed && (_isEditing || t(_est).isNotEmpty))
+                      'estimatedFinishTime': t(_est),
                     'emergencyName': t(_emName),
                     'emergencyRelation': t(_emRel),
                     'emergencyPhone': t(_emPhone),
-                    if (t(_medical).isNotEmpty) 'medicalNotes': t(_medical),
+                    if (_isEditing || t(_medical).isNotEmpty)
+                      'medicalNotes': t(_medical),
                     'city': t(_city),
                     'state': t(_state),
                     'pincode': t(_pin),

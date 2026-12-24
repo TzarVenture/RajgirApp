@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
-import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
 import '../providers/auth_provider.dart';
 import 'auth/login_screen.dart';
 import 'main_shell.dart';
+import 'onboarding/onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -45,23 +45,21 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _bootstrap() async {
     await Future.delayed(const Duration(milliseconds: 500));
 
-    try {
-      await ApiClient().checkHealth();
-    } catch (_) {}
-
     await AuthProvider().restoreSession();
     final token = await SessionStorage.getAccessToken();
     final hasSession =
         AuthProvider().isAuthenticated && token != null && token.isNotEmpty;
     await Future.delayed(const Duration(milliseconds: 450));
 
+    final onboarded = await SessionStorage.isOnboarded();
     if (!mounted) return;
+    final Widget next = hasSession ? const MainShellScreen() : const LoginScreen();
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 380),
         pageBuilder: (_, __, ___) =>
-            hasSession ? const MainShellScreen() : const LoginScreen(),
+            onboarded ? next : OnboardingScreen(next: next),
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -74,11 +72,11 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment.center,
             radius: 0.95,
-            colors: [Colors.white, Color(0xFFFAF7F2)],
+            colors: [AppTheme.surfaceElevated, AppTheme.baseCanvas],
           ),
         ),
         child: SafeArea(
@@ -96,7 +94,7 @@ class _SplashScreenState extends State<SplashScreen>
                     errorBuilder: (_, __, ___) => Container(
                       width: 110,
                       height: 110,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppTheme.crimsonPrimary,
                         shape: BoxShape.circle,
                       ),

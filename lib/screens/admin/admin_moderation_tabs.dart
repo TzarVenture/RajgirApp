@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/errors/api_exception.dart';
-import '../../widgets/metric_badge.dart';
-import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
+import 'admin_widgets.dart';
 
-/// Appeals & Partner Applications tab for [AdminDashboardScreen].
+bool _pending(Json r) => '${r['status'] ?? ''}'.toUpperCase() == 'PENDING';
+
+/// Everything waiting for a decision: applications and requests for more places.
 class AdminAppealsTab extends StatefulWidget {
   const AdminAppealsTab({super.key});
 
@@ -15,438 +15,438 @@ class AdminAppealsTab extends StatefulWidget {
 }
 
 class _AdminAppealsTabState extends State<AdminAppealsTab> {
-  int _sub = 0; // 0 = Runner Late, 1 = Quota Appeals, 2 = Partner Apps
-  bool _loading = true;
-  List<Map<String, dynamic>> _runnerAppeals = const [];
-  List<Map<String, dynamic>> _quotaAppeals = const [];
-  List<Map<String, dynamic>> _applications = const [];
+  final _api = ApiClient();
+  final _list = GlobalKey<AdminSectionsState>();
+
+  void _run(Future<void> Function() action, String success) =>
+      _list.currentState?.run(action, success);
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  Widget build(BuildContext context) => AdminSections(
+    key: _list,
+    sections: [
+      AdminSection(
+        label: 'Applications',
+        load: () => _openApplications(_api),
+        waiting: (r) => r['type'] != 'team' && _pending(r),
+        card: _application,
+        empty: 'No applications are waiting',
+        note: 'Earlier decisions are under Teams and partners. Creators and volunteers have their own sections.',
+      ),
+      AdminSection(
+        label: 'Late entry',
+        load: _api.getAdminRunnerAppeals,
+        waiting: _pending,
+        card: _late,
+        empty: 'No late entry requests',
+      ),
+      AdminSection(
+        label: 'Runner limits',
+        load: _api.getAdminQuotaAppeals,
+        waiting: _pending,
+        card: _runnerLimit,
+        empty: 'No requests for more runners',
+      ),
+      AdminSection(
+        label: 'Community limits',
+        load: () => _api.getAdminCommunityQuotaAppeals(status: 'all'),
+        waiting: (r) => _pending((r['appeal'] as Map).cast<String, dynamic>()),
+        card: _communityLimit,
+        empty: 'No requests for more communities',
+      ),
+      AdminSection(
+        label: 'Member limits',
+        load: () => _api.getAdminCommunities(filter: 'appeals'),
+        waiting: (_) => true,
+        card: _memberLimit,
+        empty: 'No requests for more members',
+      ),
+      AdminSection(
+        label: 'Volunteers',
+        load: _api.getAdminVolunteerAppeals,
+        waiting: _pending,
+        card: _volunteer,
+        empty: 'No volunteers have asked again',
+      ),
+    ],
+  );
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await Future.wait([
-        ApiClient().getAdminRunnerAppeals(),
-        ApiClient().getAdminQuotaAppeals(),
-        ApiClient().getAdminApplications(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _runnerAppeals = res[0];
-        _quotaAppeals = res[1];
-        _applications = res[2];
-      });
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  Widget _application(Json r) =>
+      _applicationCard(context, r, (action, success) => _run(action, success));
 
-  Future<void> _reviewRunnerAppeal(String id, String decision) async {
-    try {
-      await ApiClient().reviewAdminRunnerAppeal(
-        id,
-        decision: decision,
-        hoursValid: decision == 'APPROVE' ? 24 : null,
-      );
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  Future<void> _reviewQuota(
-    String type,
-    String id,
-    String decision,
-    int? requested,
-  ) async {
-    try {
-      await ApiClient().reviewAdminQuotaAppeal(
-        type,
-        id,
-        decision: decision,
-        approvedQuota: decision == 'APPROVE' ? (requested ?? 100) : null,
-      );
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  Future<void> _reviewApp(String type, String id, String decision) async {
-    try {
-      await ApiClient().reviewAdminApplication(type, id, decision: decision);
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: Row(
-            children: [
-              _subChip(0, 'Late (${_runnerAppeals.length})'),
-              const SizedBox(width: 8),
-              _subChip(1, 'Quota (${_quotaAppeals.length})'),
-              const SizedBox(width: 8),
-              _subChip(2, 'Apps (${_applications.length})'),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.crimsonPrimary,
+  Widget _late(Json r) {
+    final id = '${r['id']}';
+    final expires = formatInstant(r['expiresAt']);
+    return AdminCard(
+      title: '${r['fullName'] ?? r['email'] ?? 'Runner'}',
+      status: '${r['status']}',
+      facts: adminFacts([
+        r['categoryDistance'],
+        r['email'],
+        r['phone'],
+        if (r['status'] == 'APPROVED' && expires.isNotEmpty)
+          'Can register until $expires',
+      ]),
+      body: '${r['reason'] ?? ''}',
+      actions: !_pending(r)
+          ? const []
+          : [
+              adminAction('Reject', () async {
+                final note = await askText(
+                  context,
+                  title: 'Reject this request?',
+                  label: 'Note for the runner (optional)',
+                  submit: 'Reject',
+                  max: 300,
+                );
+                if (note == null) return;
+                _run(
+                  () => _api.reviewAdminRunnerAppeal(
+                    id,
+                    decision: 'reject',
+                    note: note,
                   ),
-                )
-              : RefreshIndicator(
-                  color: AppTheme.crimsonPrimary,
-                  onRefresh: _load,
-                  child: _buildList(),
-                ),
-        ),
-      ],
+                  'Request rejected.',
+                );
+              }),
+              adminAction('Approve', () async {
+                final hours = await askNumber(
+                  context,
+                  title: 'Approve late entry',
+                  label: 'Hours they have to register',
+                  submit: 'Approve',
+                  min: 1,
+                  max: 720,
+                  initial: 48,
+                );
+                if (hours == null) return;
+                _run(
+                  () => _api.reviewAdminRunnerAppeal(
+                    id,
+                    decision: 'approve',
+                    hoursValid: hours,
+                  ),
+                  'Late entry approved.',
+                );
+              }, primary: true),
+            ],
     );
   }
 
-  Widget _subChip(int idx, String label) {
-    final active = _sub == idx;
-    return Expanded(
-      child: ChoiceChip(
-        label: Text(label, overflow: TextOverflow.ellipsis),
-        selected: active,
-        selectedColor: AppTheme.crimsonSoft,
-        labelStyle: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: active ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+  Widget _runnerLimit(Json r) {
+    final type = '${r['type']}';
+    final id = '${r['id']}';
+    final contact = (r['contact'] as Map?) ?? const {};
+    return AdminCard(
+      title: '${r['organizationName'] ?? 'Group'}',
+      status: '${r['status']}',
+      facts: adminFacts([
+        adminLabel(type),
+        'Has ${r['currentQuota'] ?? 50}, asked for ${r['requestedQuota'] ?? '?'} runners',
+        contact['email'],
+      ]),
+      body: '${r['reason'] ?? ''}',
+      actions: !_pending(r)
+          ? const []
+          : _limitActions(
+              what: 'Runner limit',
+              min: 51,
+              max: 100000,
+              asked: r['requestedQuota'],
+              withNote: false,
+              decide: (decision, limit, _) => _api.reviewAdminQuotaAppeal(
+                type,
+                id,
+                decision: decision,
+                approvedQuota: limit,
+              ),
+            ),
+    );
+  }
+
+  Widget _communityLimit(Json r) {
+    final appeal = ((r['appeal'] as Map?) ?? const {}).cast<String, dynamic>();
+    final owner = (r['owner'] as Map?) ?? const {};
+    final has = (r['max'] as num?)?.toInt() ?? 5;
+    return AdminCard(
+      title: '${r['organisation'] ?? 'Organiser'}',
+      status: '${appeal['status']}',
+      facts: adminFacts([
+        'Uses ${r['used'] ?? 0} of $has, asked for ${appeal['requested'] ?? '?'} communities',
+        owner['email'],
+      ]),
+      body: '${appeal['reason'] ?? ''}',
+      actions: !_pending(appeal)
+          ? const []
+          : _limitActions(
+              what: 'Community limit',
+              min: has + 1,
+              max: 1000,
+              asked: appeal['requested'],
+              decide: (decision, limit, note) =>
+                  _api.reviewAdminCommunityQuotaAppeal(
+                    '${r['userId']}',
+                    decision: decision,
+                    approvedLimit: limit,
+                    note: note,
+                  ),
+            ),
+    );
+  }
+
+  Widget _memberLimit(Json r) {
+    final appeal = ((r['limitAppeal'] as Map?) ?? const {})
+        .cast<String, dynamic>();
+    final has = (r['maxMembers'] as num?)?.toInt() ?? 1;
+    return AdminCard(
+      title: '${r['name'] ?? 'Community'}',
+      status: '${appeal['status']}',
+      facts: adminFacts([
+        '${r['memberCount'] ?? 0} of $has members, asked for ${appeal['requested'] ?? '?'}',
+        (r['owner'] as Map?)?['email'],
+      ]),
+      body: '${appeal['reason'] ?? ''}',
+      actions: _limitActions(
+        what: 'Member limit',
+        min: has + 1,
+        max: 100000,
+        asked: appeal['requested'],
+        decide: (decision, limit, note) => _api.reviewAdminCommunityLimitAppeal(
+          '${r['id']}',
+          decision: decision,
+          approvedLimit: limit,
+          note: note,
         ),
-        onSelected: (_) => setState(() => _sub = idx),
       ),
     );
   }
 
-  Widget _buildList() {
-    if (_sub == 0) {
-      if (_runnerAppeals.isEmpty) {
-        return ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No runner late appeals.')),
-            ),
-          ],
+  List<AdminAction> _limitActions({
+    required String what,
+    required int min,
+    required int max,
+    required Object? asked,
+    required Future<void> Function(String decision, int? limit, String? note)
+    decide,
+    bool withNote = true,
+  }) => [
+    adminAction('Reject', () async {
+      String? note;
+      if (withNote) {
+        note = await askText(
+          context,
+          title: 'Reject this request?',
+          label: 'Note for the organiser (optional)',
+          submit: 'Reject',
+          max: 300,
         );
+        if (note == null) return;
+      } else if (!await confirmDialog(
+        context,
+        title: 'Reject this request?',
+        message: 'The limit stays as it is.',
+        confirm: 'Reject',
+      )) {
+        return;
       }
-      return ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _runnerAppeals.length,
-        itemBuilder: (_, i) {
-          final a = _runnerAppeals[i];
-          final status = a['status'] as String? ?? 'PENDING';
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: StatusCard(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          a['applicantName'] as String? ??
-                              a['email'] as String? ??
-                              'Runner',
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      MetricBadge(
-                        label: status,
-                        variant: status == 'PENDING'
-                            ? BadgeVariant.warning
-                            : BadgeVariant.neutral,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Category: ${a['distance'] ?? a['categoryDistance'] ?? '--'}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.crimsonPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (a['reason'] != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      a['reason'] as String,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                  ],
-                  if (status == 'PENDING') ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _reviewRunnerAppeal(
-                              a['id'] as String,
-                              'REJECT',
-                            ),
-                            child: const Text('Reject'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => _reviewRunnerAppeal(
-                              a['id'] as String,
-                              'APPROVE',
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.successGreen,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Approve (24h)'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
+      _run(() => decide('reject', null, note), 'Request rejected.');
+    }),
+    adminAction('Approve', () async {
+      final limit = await askNumber(
+        context,
+        title: 'Approve a higher limit',
+        label: what,
+        submit: 'Approve',
+        min: min,
+        max: max,
+        initial: (asked as num?)?.toInt(),
+      );
+      if (limit == null) return;
+      _run(() => decide('approve', limit, null), '$what set to $limit.');
+    }, primary: true),
+  ];
+
+  Widget _volunteer(Json r) {
+    final id = '${r['id']}';
+    void decide(String decision) async {
+      final note = await askText(
+        context,
+        title: decision == 'approve'
+            ? 'Approve this volunteer?'
+            : 'Reject this volunteer?',
+        label: 'Note for the volunteer (optional)',
+        submit: decision == 'approve' ? 'Approve' : 'Reject',
+        max: 300,
+      );
+      if (note == null) return;
+      _run(
+        () => _api.reviewAdminVolunteerAppeal(id, decision, note: note),
+        decision == 'approve' ? 'Volunteer approved.' : 'Volunteer rejected.',
       );
     }
 
-    if (_sub == 1) {
-      if (_quotaAppeals.isEmpty) {
-        return ListView(
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No 50+ quota appeals.')),
-            ),
-          ],
-        );
-      }
-      return ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _quotaAppeals.length,
-        itemBuilder: (_, i) {
-          final q = _quotaAppeals[i];
-          final status = q['status'] as String? ?? 'PENDING';
-          final type = q['type'] as String? ?? 'team';
-          final req = (q['requestedQuota'] as num?)?.toInt();
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: StatusCard(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          q['orgName'] as String? ??
-                              q['name'] as String? ??
-                              'Group',
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      MetricBadge(
-                        label: status,
-                        variant: status == 'PENDING'
-                            ? BadgeVariant.warning
-                            : BadgeVariant.neutral,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${type.toUpperCase()} • Requested: ${req ?? '--'} runners',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                  ),
-                  if (q['reason'] != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      q['reason'] as String,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                  ],
-                  if (status == 'PENDING') ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _reviewQuota(
-                              type,
-                              q['id'] as String,
-                              'REJECT',
-                              req,
-                            ),
-                            child: const Text('Reject'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => _reviewQuota(
-                              type,
-                              q['id'] as String,
-                              'APPROVE',
-                              req,
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.successGreen,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Approve'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      );
-    }
-
-    if (_applications.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No group/partner applications.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _applications.length,
-      itemBuilder: (_, i) {
-        final app = _applications[i];
-        final status = app['status'] as String? ?? 'PENDING';
-        final type = app['type'] as String? ?? 'team';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        app['name'] as String? ??
-                            app['orgName'] as String? ??
-                            'Applicant',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    MetricBadge(
-                      label: status,
-                      variant: status == 'PENDING'
-                          ? BadgeVariant.warning
-                          : BadgeVariant.neutral,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${type.toUpperCase()} • ${app['email'] ?? ''}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-                if (status == 'PENDING' || status == 'PENDING_APPROVAL') ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () =>
-                              _reviewApp(type, app['id'] as String, 'REJECT'),
-                          child: const Text('Reject'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () =>
-                              _reviewApp(type, app['id'] as String, 'APPROVE'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.successGreen,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Approve'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+    return AdminCard(
+      title: '${r['fullName'] ?? 'Volunteer'}',
+      status: '${r['status']}',
+      facts: adminFacts([r['rolePreference'], r['email'], r['phone']]),
+      body: '${r['reappealReason'] ?? ''}',
+      actions: !_pending(r)
+          ? const []
+          : [
+              adminAction('Reject', () => decide('reject')),
+              adminAction('Approve', () => decide('approve'), primary: true),
+            ],
     );
   }
 }
 
-/// Communities Oversight & Chat Reports Moderation tab for [AdminDashboardScreen].
+Future<List<Json>> _openApplications(ApiClient api) async => [
+  for (final r in await api.getAdminApplications())
+    if (r['type'] != 'team' && _pending(r)) r,
+];
+
+const _kinds = {
+  'team': 'Teams',
+  'corporate': 'Companies',
+  'school': 'Schools',
+  'sponsor': 'Sponsors',
+  'vendor': 'Vendors',
+  'tourism': 'Tourism',
+};
+
+String _applicant(Json r) =>
+    '${r['companyName'] ?? r['schoolName'] ?? r['brandName'] ?? r['businessName'] ?? r['teamName'] ?? 'Applicant'}';
+
+/// One group or partner: what they told us, and approving or rejecting them.
+Widget _applicationCard(
+  BuildContext context,
+  Json r,
+  void Function(Future<void> Function() action, String success) run,
+) {
+  final type = '${r['type']}';
+  final id = '${r['id']}';
+  final name = _applicant(r);
+  final contact = contactOf(r);
+  final status = '${r['status'] ?? 'pending'}'.toLowerCase();
+  Future<void> review(String decision) =>
+      ApiClient().reviewAdminApplication(type, id, decision: decision);
+  return AdminCard(
+    title: name,
+    status: status,
+    facts: adminFacts([
+      _kinds[type]?.replaceFirst('Companies', 'Company'),
+      contact['fullName'],
+      contact['email'],
+      contact['phone'],
+      if (r['maxRunnerQuota'] != null) 'Up to ${r['maxRunnerQuota']} runners',
+    ]),
+    actions: [
+      adminAction(
+        'Details',
+        () => showAdminDetails(context, name, {
+          'Applied': formatInstant(r['submittedAt'] ?? r['createdAt']),
+          'City': r['city'],
+          'Join code': r['teamJoinCode'],
+          'Club': r['clubAffiliation'],
+          'Members': r['estimatedMembers'],
+          'Runners expected': r['estimatedPasses'],
+          'GSTIN': r['gstin'],
+          'Students expected': r['estimatedStudents'],
+          'Board': r['boardAffiliation'],
+          'Tier': r['tierInterest'],
+          'Budget': r['budgetBand'],
+          'Industry': r['industry'],
+          'Website': r['brandWebsite'],
+          'Proposal': r['proposalDeliverables'],
+          'Stall': r['stallNumber'],
+          'Stall category': r['stallCategory'],
+          'Stall size': r['stallSize'],
+          'FSSAI number': r['fssaiNumber'],
+          'Service': r['serviceType'],
+          'Location': r['location'],
+          'Rooms or vehicles': r['inventoryCapacity'],
+          'Runner discount': r['discountOffering'],
+          if (type == 'tourism')
+            'Verified': r['verified'] == true
+                ? 'Yes'
+                : 'No, ${asInt(r['documentCount'])} documents uploaded',
+          'Notes': r['notes'],
+        }),
+      ),
+      // Teams join without a review.
+      if (type != 'team') ...[
+        if (status != 'rejected')
+          adminAction('Reject', () async {
+            if (await confirmDialog(
+              context,
+              title: 'Reject $name?',
+              message:
+                  'Their account is suspended and they are told.'
+                  '${'${r['stallNumber'] ?? ''}'.isEmpty ? '' : ' Stall ${r['stallNumber']} goes back on sale.'}',
+              confirm: 'Reject',
+            )) {
+              run(() => review('reject'), 'Application rejected.');
+            }
+          }),
+        if (status == 'pending' || status == 'rejected')
+          adminAction(
+            status == 'pending' ? 'Approve' : 'Approve again',
+            () => run(() => review('approve'), 'Application approved.'),
+            primary: status == 'pending',
+          ),
+      ],
+    ],
+  );
+}
+
+/// Every team, company, school and partner, whatever their status.
+class AdminDirectoryTab extends StatefulWidget {
+  const AdminDirectoryTab({super.key});
+
+  @override
+  State<AdminDirectoryTab> createState() => _AdminDirectoryTabState();
+}
+
+class _AdminDirectoryTabState extends AdminState<AdminDirectoryTab> {
+  @override
+  Widget build(BuildContext context) => AdminSections(
+    key: list,
+    sections: [
+      AdminSection(
+        label: 'Teams and partners',
+        load: api.getAdminApplications,
+        empty: 'No teams or partners yet',
+        searchHint: 'Name, contact, email or phone',
+        search: (r) => [
+          _applicant(r),
+          contactOf(r)['fullName'],
+          contactOf(r)['email'],
+          contactOf(r)['phone'],
+          r['teamJoinCode'],
+        ],
+        filters: {
+          'All': (_) => true,
+          for (final k in _kinds.entries) k.value: (r) => r['type'] == k.key,
+        },
+        export: (
+          name: 'teams-and-partners',
+          header: const ['Name', 'Type', 'Status', 'Contact', 'Email', 'Phone'],
+          row: (r) => [
+            _applicant(r),
+            r['type'],
+            r['status'],
+            contactOf(r)['fullName'],
+            contactOf(r)['email'],
+            contactOf(r)['phone'],
+          ],
+        ),
+        card: (r) => _applicationCard(context, r, run),
+      ),
+    ],
+  );
+}
+
+/// Communities and reported chats.
 class AdminModerationTab extends StatefulWidget {
   const AdminModerationTab({super.key});
 
@@ -455,303 +455,188 @@ class AdminModerationTab extends StatefulWidget {
 }
 
 class _AdminModerationTabState extends State<AdminModerationTab> {
-  int _sub = 0; // 0 = Communities, 1 = Chat Reports
-  bool _loading = true;
-  List<Map<String, dynamic>> _communities = const [];
-  List<Map<String, dynamic>> _reports = const [];
+  final _api = ApiClient();
+  final _list = GlobalKey<AdminSectionsState>();
+
+  void _run(Future<void> Function() action, String success) =>
+      _list.currentState?.run(action, success);
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  Widget build(BuildContext context) => AdminSections(
+    key: _list,
+    sections: [
+      AdminSection(
+        label: 'Chat reports',
+        load: _api.getAdminChatReports,
+        waiting: _open,
+        card: _report,
+        empty: 'No reported chats',
+      ),
+      AdminSection(
+        label: 'Communities',
+        load: _api.getAdminCommunities,
+        card: _community,
+        empty: 'No communities yet',
+        searchHint: 'Community, city or owner',
+        search: (r) => [
+          r['name'],
+          r['city'],
+          (r['owner'] as Map?)?['name'],
+          (r['owner'] as Map?)?['email'],
+        ],
+        filters: {
+          'All': (_) => true,
+          'Active': (r) => r['frozenAt'] == null && r['deletedAt'] == null,
+          'Frozen': (r) => r['frozenAt'] != null && r['deletedAt'] == null,
+          'Deleted': (r) => r['deletedAt'] != null,
+        },
+      ),
+    ],
+  );
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await Future.wait([
-        ApiClient().getAdminCommunities(),
-        ApiClient().getAdminChatReports(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _communities = res[0];
-        _reports = res[1];
-      });
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  bool _open(Json r) =>
+      const {'PENDING', 'UNDER_REVIEW'}.contains('${r['status']}');
 
-  Future<void> _toggleFreeze(Map<String, dynamic> comm) async {
-    final id = comm['id'] as String? ?? '';
-    final frozen = comm['isFrozen'] as bool? ?? false;
-    try {
-      await ApiClient().setAdminCommunityFrozen(id, !frozen);
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  Future<void> _deleteComm(Map<String, dynamic> comm) async {
-    final id = comm['id'] as String? ?? '';
-    try {
-      await ApiClient().deleteAdminCommunity(id);
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  Future<void> _resolveReport(
-    Map<String, dynamic> rep,
-    String status, {
-    String? actionTaken,
-  }) async {
-    try {
-      await ApiClient().resolveAdminChatReport(
-        rep['id'] as String,
-        status: status,
-        actionTaken: actionTaken,
-      );
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: ChoiceChip(
-                  label: Text('Communities (${_communities.length})'),
-                  selected: _sub == 0,
-                  selectedColor: AppTheme.crimsonSoft,
-                  onSelected: (_) => setState(() => _sub = 0),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ChoiceChip(
-                  label: Text('Chat Reports (${_reports.length})'),
-                  selected: _sub == 1,
-                  selectedColor: AppTheme.crimsonSoft,
-                  onSelected: (_) => setState(() => _sub = 1),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.crimsonPrimary,
+  Widget _community(Json r) {
+    final id = '${r['id']}';
+    final name = '${r['name'] ?? 'Community'}';
+    final frozen = r['frozenAt'] != null;
+    final deleted = r['deletedAt'] != null;
+    Future<String?> reason(String title, String submit) => askText(
+      context,
+      title: title,
+      label: 'Reason, shown to the owner',
+      submit: submit,
+      min: 3,
+      max: 300,
+    );
+    return AdminCard(
+      title: name,
+      status: deleted
+          ? 'DELETED'
+          : frozen
+          ? 'FROZEN'
+          : 'ACTIVE',
+      facts: adminFacts([
+        '${r['memberCount'] ?? 0} of ${r['maxMembers'] ?? '?'} members',
+        adminLabel(r['visibility']),
+        r['city'],
+        (r['owner'] as Map?)?['name'],
+      ]),
+      body: frozen ? '${r['frozenReason'] ?? ''}' : '',
+      actions: deleted
+          ? const []
+          : [
+              if (frozen)
+                adminAction(
+                  'Unfreeze',
+                  () => _run(
+                    () => _api.setAdminCommunityFrozen(id, false),
+                    'Community unfrozen.',
                   ),
                 )
-              : RefreshIndicator(
-                  color: AppTheme.crimsonPrimary,
-                  onRefresh: _load,
-                  child: _sub == 0 ? _buildCommunities() : _buildReports(),
-                ),
-        ),
-      ],
+              else
+                adminAction('Freeze', () async {
+                  final why = await reason('Freeze $name?', 'Freeze');
+                  if (why == null) return;
+                  _run(
+                    () => _api.setAdminCommunityFrozen(id, true, reason: why),
+                    'Community frozen.',
+                  );
+                }),
+              adminAction('Delete', () async {
+                final why = await reason('Delete $name?', 'Delete');
+                if (why == null) return;
+                _run(
+                  () => _api.deleteAdminCommunity(id, reason: why),
+                  'Community deleted.',
+                );
+              }),
+            ],
     );
   }
 
-  Widget _buildCommunities() {
-    if (_communities.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No communities found.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _communities.length,
-      itemBuilder: (_, i) {
-        final c = _communities[i];
-        final frozen = c['isFrozen'] as bool? ?? false;
-        final deleted = c['deletedAt'] != null;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c['name'] as String? ?? 'Community',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    MetricBadge(
-                      label: deleted
-                          ? 'DELETED'
-                          : (frozen ? 'FROZEN' : 'ACTIVE'),
-                      variant: deleted || frozen
-                          ? BadgeVariant.warning
-                          : BadgeVariant.success,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${c['memberCount'] ?? 0} / ${c['memberLimit'] ?? '--'} members • ${c['visibility'] ?? 'PUBLIC'}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-                if (!deleted) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _toggleFreeze(c),
-                          child: Text(frozen ? 'Unfreeze' : 'Freeze'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _deleteComm(c),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.crimsonPrimary,
-                          ),
-                          child: const Text('Delete'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+  Widget _report(Json r) {
+    final id = '${r['id']}';
+    final person = '${(r['reportedUser'] as Map?)?['name'] ?? 'this person'}';
+    final evidence = [
+      for (final e in (r['evidence'] as List?) ?? const [])
+        if (e is Map && '${e['body'] ?? e['text'] ?? ''}'.isNotEmpty)
+          '${e['senderName'] ?? 'Member'}: ${e['body'] ?? e['text']}',
+    ];
+    Future<void> resolve(
+      String status,
+      String success, {
+      String? action,
+      String? notes,
+    }) async => _run(
+      () => _api.resolveAdminChatReport(
+        id,
+        status: status,
+        actionTaken: action,
+        adminNotes: notes,
+      ),
+      success,
     );
-  }
-
-  Widget _buildReports() {
-    if (_reports.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No chat reports.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _reports.length,
-      itemBuilder: (_, i) {
-        final r = _reports[i];
-        final status = r['status'] as String? ?? 'PENDING';
-        final reason = r['reason'] as String? ?? 'Report';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        reason,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    MetricBadge(
-                      label: status,
-                      variant: status == 'PENDING'
-                          ? BadgeVariant.warning
-                          : BadgeVariant.neutral,
-                    ),
-                  ],
+    return AdminCard(
+      title: '${r['reason'] ?? 'Report'}',
+      status: '${r['status']}',
+      facts: adminFacts([
+        'About $person',
+        'From ${(r['reporter'] as Map?)?['name'] ?? 'a member'}',
+        formatInstant(r['createdAt']),
+        if ('${r['actionTaken'] ?? 'NONE'}' != 'NONE')
+          adminLabel(r['actionTaken']),
+      ]),
+      body: [
+        '${r['description'] ?? ''}',
+        // The latest messages say the most.
+        ...evidence.skip(evidence.length > 5 ? evidence.length - 5 : 0),
+      ].where((t) => t.isNotEmpty).join('\n'),
+      actions: !_open(r)
+          ? const []
+          : [
+              adminAction(
+                'Dismiss',
+                () => resolve('DISMISSED', 'Report dismissed.'),
+              ),
+              if (r['status'] == 'PENDING')
+                adminAction(
+                  'Look into it',
+                  () => resolve('UNDER_REVIEW', 'Marked as under review.'),
                 ),
-                if (r['description'] != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    r['description'] as String,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
-                if (status == 'PENDING' || status == 'UNDER_REVIEW') ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _resolveReport(
-                            r,
-                            'DISMISSED',
-                            actionTaken: 'NONE',
-                          ),
-                          child: const Text('Dismiss'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => _resolveReport(
-                            r,
-                            'RESOLVED',
-                            actionTaken: 'WARN',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.crimsonPrimary,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Resolve'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+              adminAction('Suspend', () async {
+                if (await confirmDialog(
+                  context,
+                  title: 'Suspend $person?',
+                  message: 'They lose access to their account straight away.',
+                  confirm: 'Suspend',
+                )) {
+                  await resolve(
+                    'RESOLVED',
+                    'Account suspended.',
+                    action: 'USER_SUSPENDED',
+                  );
+                }
+              }),
+              adminAction('Warn', () async {
+                final note = await askText(
+                  context,
+                  title: 'Warn $person?',
+                  message: 'Leave it empty to send the standard warning.',
+                  label: 'Warning, sent to them',
+                  submit: 'Send warning',
+                  max: 1000,
+                );
+                if (note == null) return;
+                await resolve(
+                  'RESOLVED',
+                  'Warning sent.',
+                  action: 'WARNING',
+                  notes: note,
+                );
+              }, primary: true),
+            ],
     );
   }
 }

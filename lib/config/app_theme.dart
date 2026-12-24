@@ -1,354 +1,556 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// Rajgir Marathon Official Design System (Version 2.0 - Light / White Canvas Mode)
-/// Extracted from design.md:
-/// - Marathon Crimson: #E51922
-/// - Stupa Ochre Gold: #D9822B / #C47D18
-/// - Deep Obsidian: #111827
-/// - Pure Canvas White: #FFFFFF
-/// - Base Canvas: #F8F9FA
-/// - Warm Section: #FAF7F2
-/// - Subtle Surface: #F1F5F9
-/// - Divider / Border: #E2E8F0
+/// Rajgir Marathon design system: brand crimson + stupa gold on calm neutral surfaces,
+/// light and dark palettes that follow the phone, rounded 16–24 px cards and a sporty
+/// type scale. Colour tokens are getters, so every screen switches with the phone theme.
+class _Palette {
+  final Color crimsonPrimary, crimsonHover, crimsonSoft, crimsonBorder;
+  final Color stupaGold, stupaGoldDark, stupaGoldLight, stupaGoldBorder;
+  final Color obsidianHeadings, charcoalBody, slateMuted, coolGrey, borderLight;
+  final Color inputFill, baseCanvas, warmHeritage, surfaceElevated, darkPanel;
+  final Color successGreen,
+      warningOrange,
+      errorRed,
+      successSoft,
+      warningSoft,
+      errorSoft,
+      infoSoft;
+  const _Palette({
+    required this.crimsonPrimary,
+    required this.crimsonHover,
+    required this.crimsonSoft,
+    required this.crimsonBorder,
+    required this.stupaGold,
+    required this.stupaGoldDark,
+    required this.stupaGoldLight,
+    required this.stupaGoldBorder,
+    required this.obsidianHeadings,
+    required this.charcoalBody,
+    required this.slateMuted,
+    required this.coolGrey,
+    required this.borderLight,
+    required this.inputFill,
+    required this.baseCanvas,
+    required this.warmHeritage,
+    required this.surfaceElevated,
+    required this.darkPanel,
+    required this.successGreen,
+    required this.warningOrange,
+    required this.errorRed,
+    required this.successSoft,
+    required this.warningSoft,
+    required this.errorSoft,
+    required this.infoSoft,
+  });
+}
+
+const _light = _Palette(
+  crimsonPrimary: Color(0xFFE31B23),
+  crimsonHover: Color(0xFFC4141B),
+  crimsonSoft: Color(0xFFFDECEC),
+  crimsonBorder: Color(0xFFF9D0D2),
+  stupaGold: Color(0xFFC78A12),
+  stupaGoldDark: Color(0xFF8A5A00),
+  stupaGoldLight: Color(0xFFFDF6E7),
+  stupaGoldBorder: Color(0xFFF3E2BD),
+  obsidianHeadings: Color(0xFF111114),
+  charcoalBody: Color(0xFF45454F),
+  slateMuted: Color(0xFF6B6B78),
+  coolGrey: Color(0xFF9A9AA6),
+  borderLight: Color(0xFFEAEAEE),
+  inputFill: Color(0xFFF4F4F6),
+  baseCanvas: Color(0xFFF5F5F7),
+  warmHeritage: Color(0xFFF4F4F6),
+  surfaceElevated: Color(0xFFFFFFFF),
+  darkPanel: Color(0xFF15151B),
+  successGreen: Color(0xFF15803D),
+  warningOrange: Color(0xFFB45309),
+  errorRed: Color(0xFFC81E1E),
+  successSoft: Color(0xFFE8F6EC),
+  warningSoft: Color(0xFFFDF1E3),
+  errorSoft: Color(0xFFFDECEC),
+  infoSoft: Color(0xFFEFF6FF),
+);
+
+const _dark = _Palette(
+  crimsonPrimary: Color(0xFFFF4047),
+  crimsonHover: Color(0xFFFF5C62),
+  crimsonSoft: Color(0xFF3A1517),
+  crimsonBorder: Color(0xFF5C2226),
+  stupaGold: Color(0xFFE5AA3D),
+  stupaGoldDark: Color(0xFFF2C46A),
+  stupaGoldLight: Color(0xFF2C2312),
+  stupaGoldBorder: Color(0xFF4A3B1B),
+  obsidianHeadings: Color(0xFFF5F5F7),
+  charcoalBody: Color(0xFFCFCFD6),
+  slateMuted: Color(0xFF9E9EAA),
+  coolGrey: Color(0xFF72727E),
+  borderLight: Color(0xFF2A2A33),
+  inputFill: Color(0xFF1E1E25),
+  baseCanvas: Color(0xFF0C0C10),
+  warmHeritage: Color(0xFF1A1A20),
+  surfaceElevated: Color(0xFF17171D),
+  darkPanel: Color(0xFF22222B),
+  successGreen: Color(0xFF4ADE80),
+  warningOrange: Color(0xFFFBBF24),
+  errorRed: Color(0xFFF87171),
+  successSoft: Color(0xFF12291B),
+  warningSoft: Color(0xFF2E2310),
+  errorSoft: Color(0xFF341517),
+  infoSoft: Color(0xFF13203A),
+);
+
 class AppTheme {
-  // Brand Palette Constants
-  static const Color crimsonPrimary = Color(0xFFE51922);
-  static const Color crimsonHover = Color(0xFFC8141C);
-  static const Color crimsonSoft = Color(0xFFFEF2F2);
-  static const Color crimsonBorder = Color(0xFFFEE2E2);
+  static const String fontFamily = 'Inter';
 
-  static const Color stupaGold = Color(0xFFD9822B);
-  static const Color stupaGoldDark = Color(0xFFC47D18);
-  static const Color stupaGoldLight = Color(0xFFFFFBEB);
-  static const Color stupaGoldBorder = Color(0xFFFEF3C7);
+  /// Set from the phone's brightness in the app builder; every colour token reads it.
+  static bool isDark = false;
+  static _Palette get _p => isDark ? _dark : _light;
 
-  static const Color obsidianHeadings = Color(0xFF111827);
-  static const Color charcoalBody = Color(0xFF1F2937);
-  static const Color slateMuted = Color(0xFF4B5563);
-  static const Color coolGrey = Color(0xFF9CA3AF);
-  static const Color borderLight = Color(0xFFE2E8F0);
-  static const Color inputFill = Color(0xFFF8F9FA);
-  static const Color baseCanvas = Color(0xFFF8F9FA);
-  static const Color warmHeritage = Color(0xFFFAF7F2);
-  static const Color surfaceElevated = Color(0xFFFFFFFF);
+  // Shape scale.
+  static const double rSm = 10, rMd = 14, rLg = 20, rXl = 28;
 
-  // Status colors
-  static const Color successGreen = Color(0xFF16A34A);
-  static const Color warningOrange = Color(0xFFF59E0B);
-  static const Color errorRed = Color(0xFFDC2626);
+  // Accent.
+  static Color get crimsonPrimary => _p.crimsonPrimary;
+  static Color get crimsonHover => _p.crimsonHover;
+  static Color get crimsonSoft => _p.crimsonSoft;
+  static Color get crimsonBorder => _p.crimsonBorder;
 
-  static ThemeData get lightTheme {
-    final fontFamily = GoogleFonts.plusJakartaSans().fontFamily;
+  // Gold highlights.
+  static Color get stupaGold => _p.stupaGold;
+  static Color get stupaGoldDark => _p.stupaGoldDark;
+  static Color get stupaGoldLight => _p.stupaGoldLight;
+  static Color get stupaGoldBorder => _p.stupaGoldBorder;
 
+  // Ink and surfaces.
+  static Color get obsidianHeadings => _p.obsidianHeadings;
+  static Color get charcoalBody => _p.charcoalBody;
+  static Color get slateMuted => _p.slateMuted;
+  static Color get coolGrey => _p.coolGrey;
+  static Color get borderLight => _p.borderLight;
+  static Color get inputFill => _p.inputFill;
+  static Color get baseCanvas => _p.baseCanvas;
+  static Color get warmHeritage => _p.warmHeritage;
+  static Color get surfaceElevated => _p.surfaceElevated;
+  static Color get darkPanel => _p.darkPanel;
+
+  /// Always-dark surface for white text (chips, dark buttons, own chat bubbles).
+  static Color get inkSurface =>
+      isDark ? const Color(0xFF2C2C36) : const Color(0xFF16161B);
+
+  // Status.
+  static Color get successGreen => _p.successGreen;
+  static Color get warningOrange => _p.warningOrange;
+  static Color get errorRed => _p.errorRed;
+  static Color get successSoft => _p.successSoft;
+  static Color get warningSoft => _p.warningSoft;
+  static Color get errorSoft => _p.errorSoft;
+  static Color get infoSoft => _p.infoSoft;
+
+  /// Brand hero gradient (race cards, headers).
+  static const LinearGradient heroGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE31B23), Color(0xFF9E0F15), Color(0xFF3A0A0C)],
+    stops: [0, 0.55, 1],
+  );
+
+  /// Night gradient (passes, badges).
+  static const LinearGradient nightGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF23232D), Color(0xFF0E0E13)],
+  );
+
+  static BoxDecoration get cardDecoration => BoxDecoration(
+    color: surfaceElevated,
+    borderRadius: BorderRadius.circular(rLg),
+    border: Border.all(color: borderLight),
+  );
+
+  static ThemeData get lightTheme => _build(_light, Brightness.light);
+  static ThemeData get darkTheme => _build(_dark, Brightness.dark);
+
+  static TextStyle _t(
+    double size,
+    FontWeight w,
+    Color c, {
+    double? height,
+    double ls = 0,
+  }) => TextStyle(
+    fontFamily: fontFamily,
+    fontSize: size,
+    fontWeight: w,
+    color: c,
+    height: height,
+    letterSpacing: ls,
+  );
+
+  static ThemeData _build(_Palette p, Brightness b) {
+    final dark = b == Brightness.dark;
+    final roundedMd = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(rMd),
+    );
+    OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(rMd),
+      borderSide: BorderSide(color: c, width: w),
+    );
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: b,
       fontFamily: fontFamily,
-      primaryColor: crimsonPrimary,
-      scaffoldBackgroundColor: baseCanvas,
-      canvasColor: baseCanvas,
-      pageTransitionsTheme: const PageTransitionsTheme(
+      primaryColor: p.crimsonPrimary,
+      scaffoldBackgroundColor: p.baseCanvas,
+      canvasColor: p.baseCanvas,
+      splashFactory: InkSparkle.splashFactory,
+      visualDensity: VisualDensity.standard,
+      pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
         },
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaceElevated,
-        indicatorColor: crimsonSoft,
-        elevation: 0,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? crimsonPrimary : slateMuted,
-          );
-        }),
-      ),
-      colorScheme: const ColorScheme.light(
-        primary: crimsonPrimary,
+      colorScheme: ColorScheme(
+        brightness: b,
+        primary: p.crimsonPrimary,
         onPrimary: Colors.white,
-        secondary: stupaGold,
+        primaryContainer: p.crimsonSoft,
+        onPrimaryContainer: p.crimsonPrimary,
+        secondary: p.stupaGold,
         onSecondary: Colors.white,
-        surface: surfaceElevated,
-        onSurface: obsidianHeadings,
-        error: errorRed,
+        secondaryContainer: p.stupaGoldLight,
+        onSecondaryContainer: p.stupaGoldDark,
+        surface: p.surfaceElevated,
+        onSurface: p.obsidianHeadings,
+        onSurfaceVariant: p.slateMuted,
+        surfaceContainerLowest: p.surfaceElevated,
+        surfaceContainerLow: p.surfaceElevated,
+        surfaceContainer: p.surfaceElevated,
+        surfaceContainerHigh: p.inputFill,
+        surfaceContainerHighest: p.inputFill,
+        outline: p.borderLight,
+        outlineVariant: p.borderLight,
+        error: p.errorRed,
         onError: Colors.white,
+        surfaceTint: Colors.transparent,
       ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: surfaceElevated,
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: p.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: p.crimsonSoft,
         elevation: 0,
-        scrolledUnderElevation: 1,
-        shadowColor: Colors.black.withValues(alpha: 0.05),
-        centerTitle: false,
-        iconTheme: const IconThemeData(color: obsidianHeadings),
-        titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: obsidianHeadings,
+        height: 68,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            size: 24,
+            color: s.contains(WidgetState.selected)
+                ? p.crimsonPrimary
+                : p.slateMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => _t(
+            11.5,
+            FontWeight.w600,
+            s.contains(WidgetState.selected)
+                ? p.obsidianHeadings
+                : p.slateMuted,
+          ),
         ),
       ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.baseCanvas,
+        foregroundColor: p.obsidianHeadings,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        iconTheme: IconThemeData(color: p.obsidianHeadings),
+        titleTextStyle: _t(20, FontWeight.w600, p.obsidianHeadings, ls: -0.3),
+      ),
       cardTheme: CardThemeData(
-        color: surfaceElevated,
+        color: p.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: borderLight, width: 1),
+          borderRadius: BorderRadius.circular(rLg),
+          side: BorderSide(color: p.borderLight),
         ),
         margin: EdgeInsets.zero,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceElevated,
+        fillColor: p.surfaceElevated,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 16,
+          vertical: 15,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight, width: 1),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: crimsonPrimary, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: errorRed, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: errorRed, width: 1.5),
-        ),
-        hintStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          color: coolGrey,
-        ),
-        labelStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: slateMuted,
-        ),
+        border: field(p.borderLight),
+        enabledBorder: field(p.borderLight),
+        focusedBorder: field(p.crimsonPrimary, 1.6),
+        errorBorder: field(p.errorRed),
+        focusedErrorBorder: field(p.errorRed, 1.6),
+        hintStyle: _t(14, FontWeight.w400, p.coolGrey),
+        labelStyle: _t(14, FontWeight.w500, p.slateMuted),
+        floatingLabelStyle: _t(14, FontWeight.w600, p.crimsonPrimary),
+        prefixIconColor: p.slateMuted,
+        suffixIconColor: p.slateMuted,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: crimsonPrimary,
+          backgroundColor: p.crimsonPrimary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: p.borderLight,
+          disabledForegroundColor: p.coolGrey,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          textStyle: TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
+          minimumSize: const Size(48, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          shape: roundedMd,
+          textStyle: _t(15, FontWeight.w600, Colors.white),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: p.crimsonPrimary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 52),
+          shape: roundedMd,
+          textStyle: _t(15, FontWeight.w600, Colors.white),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: obsidianHeadings,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          side: const BorderSide(color: borderLight, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          textStyle: TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: borderLight,
-        thickness: 1,
-        space: 24,
-      ),
-      textTheme: TextTheme(
-        headlineSmall: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: obsidianHeadings,
-          letterSpacing: -0.3,
-        ),
-        titleLarge: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: obsidianHeadings,
-        ),
-        titleMedium: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: obsidianHeadings,
-        ),
-        bodyLarge: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 15,
-          height: 1.5,
-          color: charcoalBody,
-        ),
-        bodyMedium: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          height: 1.45,
-          color: charcoalBody,
-        ),
-        bodySmall: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 12,
-          height: 1.4,
-          color: slateMuted,
-        ),
-        labelLarge: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+          foregroundColor: p.obsidianHeadings,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          side: BorderSide(color: p.borderLight, width: 1.2),
+          shape: roundedMd,
+          textStyle: _t(14, FontWeight.w600, p.obsidianHeadings),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: crimsonPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+          foregroundColor: p.crimsonPrimary,
+          shape: roundedMd,
+          textStyle: _t(14, FontWeight.w600, p.crimsonPrimary),
         ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: p.obsidianHeadings),
+      ),
+      dividerTheme: DividerThemeData(
+        color: p.borderLight,
+        thickness: 1,
+        space: 24,
+      ),
+      textTheme: TextTheme(
+        displaySmall: _t(
+          34,
+          FontWeight.w600,
+          p.obsidianHeadings,
+          height: 1.1,
+          ls: -1,
+        ),
+        headlineMedium: _t(
+          28,
+          FontWeight.w600,
+          p.obsidianHeadings,
+          height: 1.15,
+          ls: -0.8,
+        ),
+        headlineSmall: _t(
+          24,
+          FontWeight.w600,
+          p.obsidianHeadings,
+          height: 1.25,
+          ls: -0.5,
+        ),
+        titleLarge: _t(19, FontWeight.w600, p.obsidianHeadings, ls: -0.2),
+        titleMedium: _t(16, FontWeight.w600, p.obsidianHeadings),
+        titleSmall: _t(14, FontWeight.w600, p.obsidianHeadings),
+        bodyLarge: _t(15, FontWeight.w400, p.charcoalBody, height: 1.5),
+        bodyMedium: _t(14.5, FontWeight.w400, p.charcoalBody, height: 1.45),
+        bodySmall: _t(12.5, FontWeight.w400, p.slateMuted, height: 1.4),
+        labelLarge: _t(14, FontWeight.w600, p.obsidianHeadings),
+        labelMedium: _t(12, FontWeight.w600, p.slateMuted),
+        labelSmall: _t(11, FontWeight.w600, p.slateMuted, ls: 0.6),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: crimsonPrimary,
-        unselectedLabelColor: slateMuted,
-        indicatorColor: crimsonPrimary,
-        indicatorSize: TabBarIndicatorSize.label,
-        dividerColor: borderLight,
-        labelStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
+        labelColor: dark ? p.obsidianHeadings : Colors.white,
+        unselectedLabelColor: p.slateMuted,
+        indicator: PillTabIndicator(
+          color: dark ? p.darkPanel : p.obsidianHeadings,
         ),
-        unselectedLabelStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+        dividerColor: Colors.transparent,
+        splashBorderRadius: BorderRadius.circular(40),
+        overlayColor: WidgetStatePropertyAll(
+          p.crimsonPrimary.withValues(alpha: 0.06),
         ),
+        labelStyle: _t(13.5, FontWeight.w600, p.obsidianHeadings),
+        unselectedLabelStyle: _t(13.5, FontWeight.w600, p.slateMuted),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: surfaceElevated,
-        selectedColor: crimsonSoft,
-        side: const BorderSide(color: borderLight),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        labelStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: charcoalBody,
-        ),
-        secondaryLabelStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: crimsonPrimary,
-        ),
-        checkmarkColor: crimsonPrimary,
+        backgroundColor: p.surfaceElevated,
+        selectedColor: p.crimsonSoft,
+        side: BorderSide(color: p.borderLight),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
+        labelStyle: _t(13, FontWeight.w600, p.charcoalBody),
+        secondaryLabelStyle: _t(13, FontWeight.w600, p.crimsonPrimary),
+        checkmarkColor: p.crimsonPrimary,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: surfaceElevated,
+        backgroundColor: p.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: obsidianHeadings,
-        ),
-        contentTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          height: 1.45,
-          color: charcoalBody,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rXl)),
+        titleTextStyle: _t(19, FontWeight.w600, p.obsidianHeadings),
+        contentTextStyle: _t(14, FontWeight.w400, p.charcoalBody, height: 1.45),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: surfaceElevated,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surfaceElevated,
+        modalBackgroundColor: p.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: borderLight,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        dragHandleColor: p.coolGrey.withValues(alpha: 0.5),
+        dragHandleSize: const Size(36, 4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(rXl)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: obsidianHeadings,
-        contentTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: Colors.white,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: dark
+            ? const Color(0xFF2A2A33)
+            : const Color(0xFF16161B),
+        contentTextStyle: _t(14, FontWeight.w500, Colors.white),
+        actionTextColor: p.stupaGold,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rMd)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: crimsonPrimary,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.crimsonPrimary,
         foregroundColor: Colors.white,
-        elevation: 2,
-        shape: StadiumBorder(),
+        elevation: 3,
+        highlightElevation: 6,
+        extendedTextStyle: _t(14, FontWeight.w600, Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLg)),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: crimsonPrimary,
-        linearTrackColor: borderLight,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: p.crimsonPrimary,
+        linearTrackColor: p.borderLight,
+        circularTrackColor: p.borderLight,
       ),
-      listTileTheme: const ListTileThemeData(
-        iconColor: slateMuted,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+      listTileTheme: ListTileThemeData(
+        iconColor: p.slateMuted,
+        textColor: p.obsidianHeadings,
+        titleTextStyle: _t(15, FontWeight.w600, p.obsidianHeadings),
+        subtitleTextStyle: _t(
+          12.5,
+          FontWeight.w400,
+          p.slateMuted,
+          height: 1.35,
         ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 10,
+        shape: roundedMd,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? Colors.white : null,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? crimsonPrimary : null,
+          (s) => s.contains(WidgetState.selected) ? p.crimsonPrimary : null,
         ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? crimsonPrimary : null,
+          (s) => s.contains(WidgetState.selected) ? p.crimsonPrimary : null,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        side: BorderSide(color: p.coolGrey, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.selected) ? p.crimsonPrimary : p.coolGrey,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: p.crimsonSoft,
+          selectedForegroundColor: p.crimsonPrimary,
+          foregroundColor: p.charcoalBody,
+          side: BorderSide(color: p.borderLight),
+          textStyle: _t(13, FontWeight.w600, p.charcoalBody),
+        ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: surfaceElevated,
+        color: p.surfaceElevated,
         surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.15),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: borderLight),
+          borderRadius: BorderRadius.circular(rMd),
+          side: BorderSide(color: p.borderLight),
         ),
       ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: p.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        iconColor: p.slateMuted,
+        collapsedIconColor: p.slateMuted,
+        shape: const Border(),
+        collapsedShape: const Border(),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF2A2A33) : const Color(0xFF16161B),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: _t(12, FontWeight.w500, Colors.white),
+      ),
+      badgeTheme: BadgeThemeData(backgroundColor: p.crimsonPrimary),
+    );
+  }
+}
+
+/// Rounded "pill" tab indicator inset from the tab bar edges (modern segmented tabs).
+class PillTabIndicator extends Decoration {
+  final Color color;
+  final double vInset;
+  const PillTabIndicator({required this.color, this.vInset = 7});
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _PillPainter(this);
+}
+
+class _PillPainter extends BoxPainter {
+  final PillTabIndicator d;
+  _PillPainter(this.d);
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration cfg) {
+    final size = cfg.size;
+    if (size == null) return;
+    final rect = (offset & size).deflate(0).inflate(0);
+    final r = Rect.fromLTRB(
+      rect.left + 2,
+      rect.top + d.vInset,
+      rect.right - 2,
+      rect.bottom - d.vInset,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(r, Radius.circular(r.height / 2)),
+      Paint()..color = d.color,
     );
   }
 }

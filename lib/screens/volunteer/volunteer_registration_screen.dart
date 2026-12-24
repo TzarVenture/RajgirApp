@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
@@ -339,10 +338,10 @@ class _VolunteerRegistrationScreenState
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: AppTheme.stupaGoldLight,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.stupaGoldBorder),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
@@ -354,8 +353,8 @@ class _VolunteerRegistrationScreenState
               Text(
                 'Rajgir, Bihar · 2027',
                 style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.stupaGoldDark,
                 ),
               ),
@@ -364,20 +363,20 @@ class _VolunteerRegistrationScreenState
         ),
         const SizedBox(height: 10),
         Text(
-          'VOLUNTEER REGISTRATION',
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 32,
-            fontWeight: FontWeight.w700,
-            height: 1,
+          'Volunteer registration',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            height: 32 / 24,
             color: AppTheme.obsidianHeadings,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Be the heartbeat of the marathon. Support runners across water stations, route marshalling, '
           'medal distribution and emergency response.',
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 14,
             color: AppTheme.slateMuted,
             height: 1.45,
           ),
@@ -397,15 +396,15 @@ class _VolunteerRegistrationScreenState
             width: 64,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
@@ -428,18 +427,18 @@ class _VolunteerRegistrationScreenState
               const Expanded(
                 child: Text(
                   'Volunteer account',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.lock_outline_rounded,
                 size: 13,
                 color: AppTheme.slateMuted,
               ),
               const SizedBox(width: 4),
-              const Text(
+              Text(
                 'From your account',
-                style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
               ),
             ],
           ),
@@ -450,7 +449,7 @@ class _VolunteerRegistrationScreenState
               child: LinearProgressIndicator(minHeight: 3),
             )
           else if (u == null)
-            const Text(
+            Text(
               'We could not load your account. Pull back and try again after signing in.',
               style: TextStyle(fontSize: 13, color: AppTheme.errorRed),
             )
@@ -463,11 +462,6 @@ class _VolunteerRegistrationScreenState
             ),
             item('Email', u.email.isNotEmpty ? u.email : '-'),
             item('Mobile', (u.phone ?? '').isNotEmpty ? '+91 ${u.phone}' : '-'),
-            const SizedBox(height: 10),
-            const Text(
-              'You can correct your name and mobile later from your profile.',
-              style: TextStyle(fontSize: 11.5, color: AppTheme.coolGrey),
-            ),
           ],
         ],
       ),
@@ -479,12 +473,12 @@ class _VolunteerRegistrationScreenState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.crimsonSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.crimsonBorder),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: AppTheme.crimsonPrimary,
             size: 20,
@@ -493,7 +487,7 @@ class _VolunteerRegistrationScreenState
           Expanded(
             child: Text(
               msg,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.crimsonPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -508,15 +502,8 @@ class _VolunteerRegistrationScreenState
   Widget _submitBar() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppTheme.borderLight)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        color: AppTheme.surfaceElevated,
+        border: Border(top: BorderSide(color: AppTheme.borderLight)),
       ),
       child: SafeArea(
         top: false,
@@ -528,7 +515,7 @@ class _VolunteerRegistrationScreenState
               onPressed: _isLoading || _user == null ? null : _handleSubmit,
               style: ElevatedButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
               child: _isLoading
@@ -543,7 +530,12 @@ class _VolunteerRegistrationScreenState
                   : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('Submit volunteer application'),
+                        Flexible(
+                          child: Text(
+                            'Submit volunteer application',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                         SizedBox(width: 8),
                         Icon(Icons.arrow_forward_rounded, size: 18),
                       ],
@@ -568,16 +560,9 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: child,
     );
@@ -610,7 +595,7 @@ class _Section extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: AppTheme.crimsonSoft,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, size: 19, color: AppTheme.crimsonPrimary),
               ),
@@ -621,9 +606,9 @@ class _Section extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -631,8 +616,8 @@ class _Section extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: 13,
                           color: AppTheme.slateMuted,
                         ),
                       ),
@@ -659,7 +644,7 @@ class _Label extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppTheme.charcoalBody,
@@ -686,17 +671,17 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? AppTheme.crimsonPrimary : AppTheme.charcoalBody;
     return Material(
-      color: selected ? const Color(0xFFFEE2E2) : Colors.white,
-      borderRadius: BorderRadius.circular(10),
+      color: selected ? AppTheme.errorSoft : AppTheme.surfaceElevated,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
               width: selected ? 1.4 : 1,
@@ -716,13 +701,13 @@ class _Choice extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: color,
                   ),
                 ),
               ),
               if (trailingCheck && selected)
-                const Icon(
+                Icon(
                   Icons.check_circle_outline_rounded,
                   size: 16,
                   color: AppTheme.crimsonPrimary,
@@ -767,7 +752,7 @@ class _CheckRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
                   color: AppTheme.charcoalBody,

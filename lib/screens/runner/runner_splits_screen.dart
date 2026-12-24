@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
+import 'share_card.dart';
+import '../../widgets/modern_kit.dart';
+import '../../models/certificate_model.dart';
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/status_card.dart';
@@ -38,6 +41,20 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
     return diff.isNegative ? Duration.zero : diff;
   }
 
+  /// Usual course character per distance (website raceCategory.ts); staff can set their own.
+  String get _terrain {
+    final own = reg.raceCategory?.terrain ?? '';
+    if (own.isNotEmpty) return own;
+    return switch (ops.distanceKm) {
+      42.195 => 'Rolling hills & valley',
+      21.0975 => 'Moderate scenic incline',
+      10 => 'Forested heritage trail',
+      5 => 'Flat valley route',
+      3 => 'Flat scenic circuit',
+      _ => 'Rajgir heritage route',
+    };
+  }
+
   @override
   void dispose() {
     _timer.cancel();
@@ -51,66 +68,77 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Race & Splits')),
+      appBar: AppBar(
+        title: const Text('Race & results'),
+        actions: [
+          IconButton(
+            tooltip: 'Share your race',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => showShareCard(context, reg),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Badges
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _pill(
-                  '${reg.distance} ${reg.raceTitle}',
-                  AppTheme.crimsonSoft,
-                  AppTheme.crimsonPrimary,
-                ),
-                _pill(
-                  ops.isTimed ? 'RFID Chip Timed' : 'Open Fun Run',
-                  ops.isTimed ? const Color(0xFFEFF6FF) : AppTheme.inputFill,
-                  ops.isTimed ? const Color(0xFF1D4ED8) : AppTheme.slateMuted,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Live Countdown Card
-            StatusCard(
+            HeroCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
-                        child: Text(
-                          'Live Race Countdown',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.obsidianHeadings,
-                          ),
+                      Flexible(
+                        child: StatusPill(
+                          ops.isTimed ? 'RFID chip timed' : 'Open fun run',
+                          color: Colors.white,
+                          icon: ops.isTimed ? Icons.sensors_rounded : Icons.directions_walk_rounded,
                         ),
                       ),
-                      _pill(
-                        RunnerEventInfo.raceDateDisplay,
-                        AppTheme.crimsonSoft,
-                        AppTheme.crimsonPrimary,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          RunnerEventInfo.raceDateDisplay,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xB3FFFFFF)),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 16),
+                  Text(
+                    reg.raceTitle.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xB3FFFFFF)),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      reg.distance,
+                      style: const TextStyle(fontSize: 44, height: 1.05, fontWeight: FontWeight.w600, letterSpacing: -1.4, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     'Gun time ${ops.formattedStartTime} IST · ${RunnerEventInfo.startFinishVenue}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.slateMuted,
-                    ),
+                    style: const TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xB3FFFFFF)),
                   ),
                   const SizedBox(height: 16),
                   _buildCountdownRow(),
+                  if (_remaining > Duration.zero &&
+                      _remaining < const Duration(days: 7)) ...[
+                    const SizedBox(height: 12),
+                    const StatusPill(
+                      'Race week: collect your kit at the expo',
+                      color: Color(0xFFF2C46A),
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -121,17 +149,18 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Course & Timing Specifications',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.obsidianHeadings,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _specRow('Category', '${reg.distance} ${reg.raceTitle}'),
                   _specRow('Age Group', ageGroup),
+                  _specRow('Elevation & Route', _terrain),
                   _specRow('Gun Start', '${ops.formattedStartTime} IST'),
                   if (ops.isTimed && ops.checkpoints.isNotEmpty)
                     _specRow(
@@ -169,7 +198,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
               StatusCard(
                 backgroundColor: AppTheme.warmHeritage,
                 border: Border.all(color: AppTheme.stupaGoldBorder),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
@@ -186,7 +215,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                             'Non-Timed Community Fun Run',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.obsidianHeadings,
                             ),
                           ),
@@ -214,21 +243,37 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
 
   Widget _buildCountdownRow() {
     if (_remaining == Duration.zero) {
+      final over = ops.isRaceOver;
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppTheme.successGreen.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+          color: Colors.white.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(16),
         ),
-        child: const Text(
-          'Race Day Has Arrived!',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.successGreen,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              over ? 'Race complete' : 'Your race is under way',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              over && reg.result != null
+                  ? 'See your official result and splits below.'
+                  : 'Results and splits appear here once the timing team publishes them.',
+              style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xD9FFFFFF),
+                height: 1.4,
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -254,8 +299,8 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.obsidianHeadings,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         children: [
@@ -263,7 +308,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             value,
             style: const TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: Colors.white,
             ),
           ),
@@ -271,8 +316,8 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: Colors.white60,
               letterSpacing: 1,
             ),
@@ -283,92 +328,147 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
   }
 
   Widget _buildPublishedResultCard(RaceResult result) {
+    final finished = result.status == 'FINISHED';
+    final net = result.netTimeSeconds;
+    final splits = [...result.splits]
+      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    if (finished &&
+        net != null &&
+        !splits.any((s) => (s.distanceKm - ops.distanceKm).abs() < 0.01)) {
+      splits.add(
+        ApiSplit(
+          label: 'Finish',
+          distanceKm: ops.distanceKm,
+          elapsedSeconds: net,
+        ),
+      );
+    }
     return StatusCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Official Race Timing',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.obsidianHeadings,
+              Expanded(
+                child: Text(
+                  'Official race timing',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.obsidianHeadings,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               _pill(
-                result.status,
-                AppTheme.successGreen.withValues(alpha: 0.12),
-                AppTheme.successGreen,
+                resultStatusLabel(result.status),
+                finished
+                    ? AppTheme.successGreen.withValues(alpha: 0.12)
+                    : AppTheme.stupaGoldLight,
+                finished ? AppTheme.successGreen : AppTheme.stupaGoldDark,
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _timeBox(
-                  'Net Chip Time',
-                  result.formatSeconds(result.netTimeSeconds),
+          if (finished) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _timeBox('Net (chip) time', ops.formatDuration(net)),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _timeBox(
-                  'Gun Time',
-                  result.formatSeconds(result.gunTimeSeconds),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _timeBox(
+                    'Gun time',
+                    ops.formatDuration(result.gunTimeSeconds),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _rankCol('Overall', '#${result.overallRank ?? '--'}'),
-              _rankCol('Gender', '#${result.genderRank ?? '--'}'),
-              _rankCol('Category', '#${result.categoryRank ?? '--'}'),
-            ],
-          ),
-          if (result.splits.isNotEmpty) ...[
+              ],
+            ),
+            const SizedBox(height: 8),
+            _specRow(
+              'Average pace',
+              net == null ? '-' : RunnerCategoryOps.pace(net, ops.distanceKm),
+            ),
+            _specRow('Overall rank', rankLabel(result.overallRank)),
+            _specRow('Gender rank', rankLabel(result.genderRank)),
+            _specRow(
+              'Age-group rank',
+              rankLabel(result.categoryRank),
+              isLast: true,
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Text(
+              'If you think this is wrong, contact the help desk.',
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+            ),
+          ],
+          if (splits.isNotEmpty) ...[
             const Divider(height: 24),
-            const Text(
-              'RFID Checkpoint Splits',
+            Text(
+              'Checkpoint splits',
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
+            for (var i = 0; i < splits.length; i++)
+              _splitRow(splits[i], i == 0 ? null : splits[i - 1]),
             const SizedBox(height: 8),
-            ...result.splits.map(
-              (s) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${s.label} (${s.distanceKm.toStringAsFixed(1)} km)',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      s.formattedTime,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.crimsonPrimary,
-                      ),
-                    ),
-                  ],
-                ),
+            Text(
+              'Official chip times from the timing partner. Net time runs from when you crossed the start mat.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppTheme.slateMuted,
+                height: 1.4,
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  static String _km(double km) =>
+      '${km.toStringAsFixed(km == km.roundToDouble() ? 0 : 2)} km';
+
+  Widget _splitRow(ApiSplit s, ApiSplit? before) {
+    final segment = s.elapsedSeconds - (before?.elapsedSeconds ?? 0);
+    final km = s.distanceKm - (before?.distanceKm ?? 0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${s.label} (${_km(s.distanceKm)})',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                ops.formatDuration(s.elapsedSeconds),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.obsidianHeadings,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Split ${ops.formatDuration(segment)} at ${RunnerCategoryOps.pace(segment, km)}, average ${RunnerCategoryOps.pace(s.elapsedSeconds, s.distanceKm)}',
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+          ),
         ],
       ),
     );
@@ -379,11 +479,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'RFID Timing Checkpoints',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: AppTheme.obsidianHeadings,
             ),
           ),
@@ -392,7 +492,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             targetSec != null
                 ? 'Projected split times based on your target finish (${ops.formatDuration(targetSec)}).'
                 : 'Live chip splits will populate here as you cross each timing mat on race day.',
-            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
           ),
           const SizedBox(height: 12),
           ...ops.checkpoints.map((cp) {
@@ -404,26 +504,32 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: AppTheme.inputFill,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppTheme.borderLight),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
                 children: [
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.flag_outlined,
                         size: 16,
                         color: AppTheme.crimsonPrimary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        '${cp.label} Mat',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.obsidianHeadings,
+                      Flexible(
+                        child: Text(
+                          '${cp.label} mat',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.obsidianHeadings,
+                          ),
                         ),
                       ),
                     ],
@@ -432,7 +538,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                     estSec != null
                         ? '${cp.km.toStringAsFixed(1)} km · ~${ops.formatDuration(estSec)}'
                         : '${cp.km.toStringAsFixed(1)} km · Pending',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.slateMuted,
@@ -452,7 +558,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.crimsonSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.crimsonBorder),
       ),
       child: Column(
@@ -460,7 +566,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: AppTheme.crimsonPrimary,
@@ -469,33 +575,14 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: AppTheme.crimsonPrimary,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _rankCol(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.obsidianHeadings,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
-        ),
-      ],
     );
   }
 
@@ -505,7 +592,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
       decoration: BoxDecoration(
         border: isLast
             ? null
-            : const Border(bottom: BorderSide(color: AppTheme.borderLight)),
+            : Border(bottom: BorderSide(color: AppTheme.borderLight)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,7 +601,7 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.slateMuted,
@@ -525,9 +612,9 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
@@ -542,11 +629,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }

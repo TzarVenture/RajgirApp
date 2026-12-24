@@ -10,6 +10,8 @@ class SessionStorage {
   static const String _keyAccessToken = 'access_token';
   static const String _keyRefreshToken = 'refresh_token';
   static const String _keyUserJson = 'cached_user';
+  static const String _keyRunnerCache = 'runner_me_cache';
+  static const String _keyOnboarded = 'onboarding_seen';
   static const String _keyApiUrl = 'custom_api_url';
 
   static Future<void> saveSession({
@@ -57,6 +59,29 @@ class SessionStorage {
     await prefs.remove(_keyAccessToken);
     await prefs.remove(_keyRefreshToken);
     await prefs.remove(_keyUserJson);
+    await prefs.remove(_keyRunnerCache);
+  }
+
+  /// Last runner overview from the server, so the race pass opens without signal.
+  static Future<void> saveRunnerCache(String json) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyRunnerCache, json);
+  }
+
+  static Future<String?> getRunnerCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyRunnerCache);
+  }
+
+  /// Whether the first-launch walkthrough was already shown on this phone.
+  static Future<bool> isOnboarded() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyOnboarded) ?? false;
+  }
+
+  static Future<void> setOnboarded() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyOnboarded, true);
   }
 
   static Future<String> getApiBaseUrl() async {

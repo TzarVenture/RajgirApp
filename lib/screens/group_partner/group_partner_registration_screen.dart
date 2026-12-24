@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/vendors.dart';
 import '../../models/registration_models.dart';
 import '../../models/user_model.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/registration_kit.dart';
+import '../../widgets/ui.dart';
 import 'group_partner_dashboard_screen.dart';
 
 /// One form input. [options] = (value sent to the API, label shown) makes a dropdown;
@@ -343,28 +346,7 @@ final _tracks = <_Track>[
       _F(
         'stallCategory',
         'Stall / merchandise category *',
-        options: [
-          ('Running Apparel & Shoes', 'Running Apparel & Footwear'),
-          ('Sports Nutrition & Energy', 'Sports Nutrition, Supplements & Bars'),
-          ('Healthy Food & Refreshments', 'Healthy Food, Salads & Juices'),
-          (
-            'Street Food & Snacks',
-            'Street Food & Local Snacks (Litti-Chokha etc.)',
-          ),
-          ('Beverages, Tea & Coffee', 'Beverages, Tea, Coffee & Hydration'),
-          ('Sports Tech & Wearables', 'Sports Tech, GPS Watches & Audio'),
-          ('Physiotherapy & Recovery', 'Physiotherapy, Massage & Taping'),
-          ('Health, Fitness & Wellness', 'Health, Fitness, Yoga & Wellness'),
-          (
-            'Bihar Handicrafts & Souvenirs',
-            'Local Heritage, Silk & Handicrafts',
-          ),
-          ('Books, Art & Photography', 'Books, Art & Photography'),
-          ('Travel, Hotels & Tourism', 'Travel, Hotels & Tourism'),
-          ('Banking, Insurance & Finance', 'Banking, Insurance & Finance'),
-          ('NGO & Social Cause', 'NGO & Social Cause'),
-          ('Other', 'Other (tell us what you sell)'),
-        ],
+        options: vendorCategories,
       ),
       _F(
         'categoryOther',
@@ -373,15 +355,7 @@ final _tracks = <_Track>[
         required: false,
         maxLength: 64,
       ),
-      _F(
-        'stallSize',
-        'Stall footprint size *',
-        options: [
-          ('Standard Expo Stall (3x3m)', 'Standard Expo Stall (3m × 3m)'),
-          ('Double Premium Stall (6x3m)', 'Double Premium Stall (6m × 3m)'),
-          ('Outdoor Food Kiosk Space', 'Outdoor Food Kiosk / Truck Bay'),
-        ],
-      ),
+      _F('stallSize', 'Stall footprint size *', options: vendorStallSizes),
       _F(
         'fssaiNumber',
         'FSSAI registration / food licence no.',
@@ -459,11 +433,29 @@ final _tracks = <_Track>[
   ),
 ];
 
-const _foodCategories = {
-  'Sports Nutrition & Energy',
-  'Healthy Food & Refreshments',
-  'Street Food & Snacks',
-  'Beverages, Tea & Coffee',
+/// Longest text the server accepts per field.
+const _limits = {
+  'teamName': 128,
+  'city': 64,
+  'clubAffiliation': 128,
+  'notes': 1000,
+  'companyName': 128,
+  'designation': 64,
+  'officialEmailDomain': 64,
+  'gstin': 32,
+  'billingAddress': 500,
+  'schoolName': 128,
+  'teacherInCharge': 128,
+  'teacherDesignation': 64,
+  'brandName': 128,
+  'brandWebsite': 255,
+  // The profile editor accepts 1000, so a longer proposal could not be corrected later.
+  'proposalDeliverables': 1000,
+  'businessName': 128,
+  'location': 128,
+  'distanceFromStartLine': 32,
+  'inventoryCapacity': 64,
+  'discountOffering': 128,
 };
 
 /// Team, company, school, sponsor, vendor and hotel/tourism registration (website `/register/<type>`).
@@ -489,7 +481,7 @@ class _GroupPartnerRegistrationScreenState
   bool _loadingUser = true;
   bool _isLoading = false;
   String? _error;
-  String? _doneExtra;
+  String? _joinCode;
   bool _done = false;
 
   _Track get _track => _tracks[_index];
@@ -519,7 +511,8 @@ class _GroupPartnerRegistrationScreenState
     _bools.clear();
     for (final f in _track.fields) {
       if (f.isBool) {
-        _bools[f.key] = false;
+        // Most stalls need power, so it starts ticked, as on the website.
+        _bools[f.key] = f.key == 'electricPowerRequired';
       } else if (f.options != null) {
         _select[f.key] = f.initial ?? f.options!.first.$1;
       } else {
@@ -589,8 +582,7 @@ class _GroupPartnerRegistrationScreenState
           return 'An FSSAI number has exactly 14 digits.';
         }
         if (fssai.isEmpty &&
-            (_foodCategories.contains(_s('stallCategory')) ||
-                _s('stallSize') == 'Outdoor Food Kiosk Space')) {
+            isFoodVendor(_s('stallCategory'), _s('stallSize'))) {
           return 'An FSSAI number is required for food and drink stalls.';
         }
     }
@@ -625,9 +617,7 @@ class _GroupPartnerRegistrationScreenState
           final code =
               res['teamJoinCode'] ??
               (res['profile'] is Map ? res['profile']['teamJoinCode'] : null);
-          _doneExtra = code == null
-              ? null
-              : 'Your squad join code is $code. Share it with your team members.';
+          _joinCode = code == null ? null : '$code';
           break;
         case 'corporate':
           await api.registerCorporate(
@@ -713,6 +703,11 @@ class _GroupPartnerRegistrationScreenState
     if (f.key == 'categoryOther' && _s('stallCategory') != 'Other') {
       return const SizedBox.shrink();
     }
+    final help =
+        f.key == 'fssaiNumber' &&
+            isFoodVendor(_s('stallCategory'), _s('stallSize'))
+        ? 'Required: you will sell food or drink. 14 digits, shown on your FSSAI certificate. You can upload the certificate after approval.'
+        : f.help;
     Widget child;
     if (f.isBool) {
       child = RegCheckRow(
@@ -730,8 +725,8 @@ class _GroupPartnerRegistrationScreenState
             height: 52,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              color: AppTheme.surfaceElevated,
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppTheme.borderLight),
             ),
             child: DropdownButtonHideUnderline(
@@ -759,7 +754,7 @@ class _GroupPartnerRegistrationScreenState
         label: f.label,
         hint: f.hint,
         maxLines: f.maxLines,
-        maxLength: f.maxLength,
+        maxLength: f.maxLength ?? _limits[f.key],
         keyboardType: f.min != null
             ? TextInputType.number
             : (f.keyboard ??
@@ -778,12 +773,12 @@ class _GroupPartnerRegistrationScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           child,
-          if (f.help != null) ...[
+          if (help != null) ...[
             const SizedBox(height: 5),
             Text(
-              f.help!,
-              style: const TextStyle(
-                fontSize: 11.5,
+              help,
+              style: TextStyle(
+                fontSize: 12,
                 color: AppTheme.slateMuted,
                 height: 1.35,
               ),
@@ -801,11 +796,28 @@ class _GroupPartnerRegistrationScreenState
       return Scaffold(
         backgroundColor: AppTheme.baseCanvas,
         appBar: AppBar(title: Text('${t.roleLabel} Registration')),
+        bottomNavigationBar: _joinCode == null
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: _joinCode!));
+                      showSnack(context, 'Copied $_joinCode');
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    label: Text('Copy join code $_joinCode'),
+                  ),
+                ),
+              ),
         body: RegSuccessView(
           name: _user?.fullName ?? '',
           roleLabel: t.roleLabel,
           needsReview: t.needsReview,
-          extra: _doneExtra,
+          extra: _joinCode == null
+              ? null
+              : 'Your squad join code is $_joinCode. Share it with your team members.',
           onDashboard: () => Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (_) => const GroupPartnerDashboardScreen(),

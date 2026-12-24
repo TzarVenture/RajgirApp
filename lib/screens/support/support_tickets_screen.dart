@@ -8,10 +8,30 @@ import '../../models/support_model.dart';
 import '../../models/support_content.dart';
 import '../../core/storage/session_storage.dart';
 import '../../models/user_model.dart';
+import '../../widgets/contact.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+
+/// The name of a ticket topic. A few topics share an id between desks, so a topic that is not on
+/// [desk] is written out from its id.
+String supportTopicLabel(SupportDesk desk, String id) {
+  if (id == 'OTHER') return 'Other enquiry';
+  for (final t in desk.topics) {
+    if (t.id == id) return t.label;
+  }
+  final words = id.replaceAll('_', ' ').toLowerCase().trim();
+  return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
+}
+
+({String label, String hint}) supportStatus(String status) => switch (status
+    .toUpperCase()) {
+  'IN_PROGRESS' => (label: 'In progress', hint: 'Someone is working on it.'),
+  'RESOLVED' ||
+  'CLOSED' => (label: 'Resolved', hint: 'Answered. See the reply below.'),
+  _ => (label: 'Open', hint: 'Received. Race operations will pick it up.'),
+};
 
 class SupportTicketsScreen extends StatefulWidget {
   final ApiRole? userRole;
@@ -169,7 +189,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(
-        title: Text(widget.customTitle ?? 'Help & Support Desk'),
+        title: Text(widget.customTitle ?? 'Help & support'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -178,9 +198,6 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppTheme.crimsonPrimary,
-          unselectedLabelColor: AppTheme.slateMuted,
-          indicatorColor: AppTheme.crimsonPrimary,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           tabs: [
@@ -217,7 +234,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
             StatusCard(
               backgroundColor: AppTheme.warmHeritage,
               border: Border.all(color: AppTheme.stupaGoldBorder),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.support_agent_rounded,
@@ -244,26 +261,29 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  color: AppTheme.successSoft,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.borderLight),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
                       children: [
                         Text(
                           'Ticket ${_lastCreated!.ticketNumber} Created',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.successGreen,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                           ),
                         ),
                         MetricBadge(
-                          label: _lastCreated!.priority,
+                          label: _lastCreated!.priority == 'URGENT'
+                              ? 'Urgent'
+                              : 'Normal',
                           variant: BadgeVariant.success,
                         ),
                       ],
@@ -279,20 +299,20 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                     const SizedBox(height: 4),
                     Text(
                       'Expected Resolution: ${_lastCreated!.expectedResolution}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.slateMuted,
                       ),
                     ),
                     const SizedBox(height: 10),
                     TextButton(
-                      onPressed: () => _tabController.animateTo(1),
+                      onPressed: () => _tabController.animateTo(2),
                       style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      child: const Text(
+                      child: Text(
                         'View in My Tickets →',
                         style: TextStyle(
                           color: AppTheme.successGreen,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -307,12 +327,12 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppTheme.crimsonSoft,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.crimsonBorder),
                 ),
                 child: Text(
                   _formError!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.crimsonPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -336,7 +356,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
                       color: AppTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppTheme.borderLight),
                     ),
                     child: DropdownButtonHideUnderline(
@@ -452,7 +472,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
           color: selected
               ? activeColor.withValues(alpha: 0.08)
               : AppTheme.inputFill,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? activeColor : AppTheme.borderLight,
             width: selected ? 1.5 : 1,
@@ -464,14 +484,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
             Text(
               title,
               style: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
                 color: selected ? activeColor : AppTheme.obsidianHeadings,
               ),
             ),
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
             ),
           ],
         ),
@@ -481,7 +501,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
 
   Widget _buildMyTicketsTab() {
     if (_isLoadingTickets) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
       );
     }
@@ -496,7 +516,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
               Text(
                 _listError!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppTheme.crimsonPrimary),
+                style: TextStyle(color: AppTheme.crimsonPrimary),
               ),
               const SizedBox(height: 12),
               CustomButton(text: 'Retry', onPressed: _loadTickets),
@@ -513,18 +533,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.inbox_outlined,
-                size: 52,
-                color: AppTheme.coolGrey,
-              ),
+              Icon(Icons.inbox_outlined, size: 52, color: AppTheme.coolGrey),
               const SizedBox(height: 12),
               const Text(
                 'No Support Tickets Yet',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Have a question about your bib, payment, or roster? Raise a ticket and our helpdesk will respond.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
@@ -532,7 +548,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
               const SizedBox(height: 20),
               CustomButton(
                 text: 'Raise a Ticket',
-                onPressed: () => _tabController.animateTo(0),
+                onPressed: () => _tabController.animateTo(1),
               ),
             ],
           ),
@@ -552,28 +568,31 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       t.ticketNumber,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
                         fontSize: 13,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         if (t.priority == 'URGENT') ...[
                           const MetricBadge(
-                            label: 'URGENT',
+                            label: 'Urgent',
                             variant: BadgeVariant.primary,
                           ),
                           const SizedBox(width: 6),
                         ],
                         MetricBadge(
-                          label: t.status,
+                          label: supportStatus(t.status).label,
                           variant: _statusBadge(t.status),
                         ),
                       ],
@@ -584,14 +603,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                 Text(
                   t.subject,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     fontSize: 15,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   t.message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     color: AppTheme.charcoalBody,
                     height: 1.4,
@@ -599,11 +618,8 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${t.category} • ${_formatDate(t.createdAt)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.slateMuted,
-                  ),
+                  '${supportTopicLabel(_desk, t.category)} • ${_formatDate(t.createdAt)}\n${supportStatus(t.status).hint}',
+                  style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                 ),
                 if (t.resolutionNote != null &&
                     t.resolutionNote!.isNotEmpty) ...[
@@ -612,25 +628,25 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      color: AppTheme.successSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.borderLight),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Helpdesk Resolution',
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.successGreen,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           t.resolutionNote!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             color: AppTheme.charcoalBody,
                           ),
@@ -669,6 +685,26 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
     with AutomaticKeepAliveClientMixin {
   String _cat = 'all';
   String _q = '';
+  String? _supervisor, _supervisorPhone;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.role == ApiRole.VOLUNTEER) _loadSupervisor();
+  }
+
+  Future<void> _loadSupervisor() async {
+    try {
+      final v = (await ApiClient().getVolunteerMe())?.volunteer;
+      if (!mounted || v == null) return;
+      setState(() {
+        _supervisor = v.supervisorName;
+        _supervisorPhone = v.supervisorPhone;
+      });
+    } catch (_) {
+      // The other contacts are enough without it.
+    }
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -688,64 +724,17 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
         )
         .toList();
     final isRunner = widget.role == null || widget.role == ApiRole.RUNNER;
+    final isVolunteer = widget.role == ApiRole.VOLUNTEER;
     Widget card(Widget child, {Color? color}) => Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color ?? Colors.white,
+        color: color ?? AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: child,
     );
-    Widget contact(IconData icon, String title, String value, String note) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppTheme.crimsonSoft,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, size: 18, color: AppTheme.crimsonPrimary),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                    SelectableText(
-                      value,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      note,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.coolGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -753,13 +742,13 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: AppTheme.crimsonSoft,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Text(
             d.badge,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: AppTheme.crimsonPrimary,
             ),
           ),
@@ -767,16 +756,16 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
         const SizedBox(height: 8),
         Text(
           d.title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: AppTheme.obsidianHeadings,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           d.subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: AppTheme.slateMuted,
             height: 1.45,
@@ -787,7 +776,7 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
           card(
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.verified_user_outlined,
                   color: AppTheme.successGreen,
                 ),
@@ -796,10 +785,10 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Authenticated Identity',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: AppTheme.slateMuted,
                         ),
                       ),
@@ -807,14 +796,14 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                         widget.me!.fullName,
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Your account details are linked automatically to every inquiry, for faster resolution without back-and-forth emails.',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: AppTheme.slateMuted,
                           height: 1.35,
                         ),
@@ -824,14 +813,14 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                 ),
               ],
             ),
-            color: const Color(0xFFF0FDF4),
+            color: AppTheme.successSoft,
           ),
         const SizedBox(height: 18),
-        const Text(
+        Text(
           'Knowledge Base & Frequently Asked Questions',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: AppTheme.obsidianHeadings,
           ),
         ),
@@ -860,7 +849,7 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
         ),
         const SizedBox(height: 10),
         if (faqs.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Text(
               'No answers match your search. Raise a ticket and our team will help.',
@@ -869,12 +858,14 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
             ),
           ),
         for (final f in faqs)
-          Container(
+          Card(
             margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderLight),
+            color: AppTheme.surfaceElevated,
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppTheme.borderLight),
             ),
             child: Theme(
               data: Theme.of(context)
@@ -888,9 +879,9 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                   children: [
                     Text(
                       f.categoryLabel,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.crimsonPrimary,
                       ),
                     ),
@@ -898,8 +889,8 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                     Text(
                       f.question,
                       style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -907,7 +898,7 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
                 children: [
                   Text(
                     f.answer,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: AppTheme.charcoalBody,
                       height: 1.5,
@@ -933,29 +924,65 @@ class _SupportFaqTabState extends State<_SupportFaqTab>
             children: [
               const Text(
                 'Direct Contact',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
-              contact(
-                Icons.mail_outline_rounded,
-                'Official Helpdesk Email',
-                d.deskEmail,
-                d.slaNote,
-              ),
-              contact(
-                Icons.call_outlined,
-                'Helplines',
-                d.deskPhone,
-                'Available 09:00 AM – 06:00 PM IST',
-              ),
-              if (isRunner) ...[
-                contact(
-                  Icons.storefront_outlined,
-                  'Expo Help Desk (In-Person)',
-                  'Kund Ground, Rajgir',
-                  'Operating during expo hours: 10:00 AM - 8:00 PM, 10:00 AM - 6:00 PM',
+              if (isVolunteer) ...[
+                const ContactRow(
+                  icon: Icons.sos_rounded,
+                  title: 'Medical SOS and incident escalation',
+                  value: EventContacts.medicalSos,
+                  note: 'For medical emergencies on the course',
                 ),
-                const Text(
+                if ((_supervisorPhone ?? '').isNotEmpty)
+                  ContactRow(
+                    icon: Icons.person_outline_rounded,
+                    title: 'Your sector supervisor',
+                    value: _supervisorPhone!,
+                    note: _supervisor,
+                  ),
+                const ContactRow(
+                  icon: Icons.settings_input_antenna_rounded,
+                  title: 'VHF radio protocol',
+                  value: 'Channel 4 (Field & Course Safety)',
+                ),
+              ],
+              ContactRow(
+                icon: Icons.mail_outline_rounded,
+                title: 'Official Helpdesk Email',
+                value: d.deskEmail,
+                note: d.slaNote,
+              ),
+              ContactRow(
+                icon: Icons.call_outlined,
+                title: isVolunteer
+                    ? 'Volunteer operations control desk'
+                    : 'Helplines',
+                value: d.deskPhone,
+                note: isVolunteer
+                    ? 'Operational 05:00 AM – 08:00 PM IST'
+                    : widget.role == ApiRole.INFLUENCER
+                    ? 'Available 08:00 AM – 08:00 PM IST'
+                    : 'Available 09:00 AM – 06:00 PM IST',
+              ),
+              if (isVolunteer)
+                Text(
+                  'Urgent race morning inquiries: call the control desk or use radio channel 4. Tickets are not watched live on race morning.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.charcoalBody,
+                    height: 1.4,
+                  ),
+                ),
+              if (isRunner) ...[
+                const ContactRow(
+                  icon: Icons.storefront_outlined,
+                  title: 'Expo Help Desk (In-Person)',
+                  value: 'Kund Ground, Rajgir',
+                  note:
+                      'Friday 10:00 AM - 8:00 PM, Saturday 10:00 AM - 6:00 PM',
+                ),
+                Text(
                   'Urgent race morning inquiries: on-site helpdesks and technical timing desks open from 04:30 AM at the main start/finish arena.',
                   style: TextStyle(
                     fontSize: 12,

@@ -34,13 +34,13 @@ class MetricBadge extends StatelessWidget {
         text = AppTheme.stupaGoldDark;
         break;
       case BadgeVariant.success:
-        bg = const Color(0xFFF0FDF4);
-        border = const Color(0xFFBBF7D0);
+        bg = AppTheme.successSoft;
+        border = AppTheme.borderLight;
         text = AppTheme.successGreen;
         break;
       case BadgeVariant.warning:
-        bg = const Color(0xFFFFFBEB);
-        border = const Color(0xFFFDE68A);
+        bg = AppTheme.warningSoft;
+        border = AppTheme.warningSoft;
         text = AppTheme.warningOrange;
         break;
       case BadgeVariant.neutral:
@@ -54,7 +54,7 @@ class MetricBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(40),
         border: Border.all(color: border, width: 1),
       ),
       child: Row(
@@ -71,7 +71,7 @@ class MetricBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: text,
                 letterSpacing: 0.1,
               ),

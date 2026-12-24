@@ -73,6 +73,13 @@ class ApiEndpoints {
   // Communities & Chat
   static const String communities = 'communities';
   static const String communitiesMine = 'communities/mine';
+  static const String communitiesRoster = 'communities/roster';
+  static const String communitiesQuota = 'communities/quota';
+  static const String communitiesQuotaAppeal = 'communities/quota/appeal';
+  static String communityEligibleRunners(String id) =>
+      'communities/$id/eligible-runners';
+  static String communityLimitAppeal(String id) =>
+      'communities/$id/limit-appeal';
   static String communityJoinRequests(String id) =>
       'communities/$id/join-requests';
   static String communityApproveRequest(String reqId) =>
@@ -97,6 +104,7 @@ class ApiEndpoints {
   static String chatReport(String channelId) =>
       'chat/channels/$channelId/report';
   static const String chatRead = 'chat/read';
+  static String chatMessageById(String id) => 'chat/messages/$id';
 
   // Notifications
   static const String notificationsMe = 'notifications/me';
@@ -117,6 +125,7 @@ class ApiEndpoints {
   static const String adminRunnerAppeals = 'admin/runner-appeals';
   static String adminReviewRunnerAppeal(String id) =>
       'admin/runner-appeals/$id/review';
+  static const String adminVolunteerAppeals = 'admin/volunteer-appeals';
   static const String adminQuotaAppeals = 'admin/quota-appeals';
   static String adminReviewQuotaAppeal(String type, String id) =>
       'admin/quota-appeals/$type/$id/review';
@@ -195,6 +204,15 @@ class ApiEndpoints {
   static const String tourismBookingsMe = 'tourism/bookings/me';
   static String tourismBookingCancel(String id) =>
       'tourism/bookings/$id/cancel';
+  static String tourismBookingById(String id) => 'tourism/bookings/$id';
+  static String tourismBookingReview(String id) =>
+      'tourism/bookings/$id/review';
+  static String tourismPartnerById(String id) => 'tourism/partners/$id';
+  static const String tourismPartnerDetails = 'tourism/partner/details';
+  static const String tourismPartnerDocuments = 'tourism/partner/documents';
+  static const String tourismPartnerVerification =
+      'tourism/partner/verification/request';
+  static const String tourismPartnerReviews = 'tourism/partner/reviews';
   static const String paymentsTourismOrder = 'payments/tourism/order';
   static const String paymentsTourismVerify = 'payments/tourism/verify';
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
@@ -40,13 +39,13 @@ class RegHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: AppTheme.stupaGoldLight,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.stupaGoldBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.place_outlined,
                 size: 13,
                 color: AppTheme.stupaGoldDark,
@@ -54,9 +53,9 @@ class RegHeader extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 tag,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.stupaGoldDark,
                 ),
               ),
@@ -65,19 +64,20 @@ class RegHeader extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          title.toUpperCase(),
-          style: GoogleFonts.barlowCondensed(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            height: 1.05,
+          title,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            height: 1.15,
+            letterSpacing: -0.8,
             color: AppTheme.obsidianHeadings,
           ),
         ),
         const SizedBox(height: 8),
         Text(
           subtitle,
-          style: const TextStyle(
-            fontSize: 13.5,
+          style: TextStyle(
+            fontSize: 14,
             color: AppTheme.slateMuted,
             height: 1.45,
           ),
@@ -98,16 +98,9 @@ class RegCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color ?? Colors.white,
+        color: color ?? AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: child,
     );
@@ -138,15 +131,15 @@ class RegAccountCard extends StatelessWidget {
             width: 64,
             child: Text(
               l,
-              style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
             child: Text(
               v,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
@@ -170,20 +163,20 @@ class RegAccountCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.lock_outline_rounded,
                 size: 13,
                 color: AppTheme.slateMuted,
               ),
               const SizedBox(width: 4),
-              const Text(
+              Text(
                 'From your account',
-                style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
               ),
             ],
           ),
@@ -194,7 +187,7 @@ class RegAccountCard extends StatelessWidget {
               child: LinearProgressIndicator(minHeight: 3),
             )
           else if (u == null)
-            const Text(
+            Text(
               'We could not load your account. Sign in again and retry.',
               style: TextStyle(fontSize: 13, color: AppTheme.errorRed),
             )
@@ -241,7 +234,7 @@ class RegSection extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: AppTheme.crimsonSoft,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, size: 19, color: AppTheme.crimsonPrimary),
               ),
@@ -252,9 +245,9 @@ class RegSection extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -262,8 +255,8 @@ class RegSection extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: 13,
                           color: AppTheme.slateMuted,
                         ),
                       ),
@@ -290,7 +283,7 @@ class RegLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppTheme.charcoalBody,
@@ -323,8 +316,8 @@ class RegDropdown extends StatelessWidget {
           height: 52,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: AppTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: DropdownButtonHideUnderline(
@@ -383,7 +376,7 @@ class RegCheckRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
                   color: AppTheme.charcoalBody,
@@ -408,12 +401,12 @@ class RegErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.crimsonSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.crimsonBorder),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: AppTheme.crimsonPrimary,
             size: 20,
@@ -422,7 +415,7 @@ class RegErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.crimsonPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -451,15 +444,8 @@ class RegSubmitBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppTheme.borderLight)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        color: AppTheme.surfaceElevated,
+        border: Border(top: BorderSide(color: AppTheme.borderLight)),
       ),
       child: SafeArea(
         top: false,
@@ -471,7 +457,7 @@ class RegSubmitBar extends StatelessWidget {
               onPressed: loading ? null : onPressed,
               style: ElevatedButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
               child: loading
@@ -528,11 +514,11 @@ class RegSuccessView extends StatelessWidget {
             Container(
               width: 84,
               height: 84,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF0FDF4),
+              decoration: BoxDecoration(
+                color: AppTheme.successSoft,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check_circle_rounded,
                 color: AppTheme.successGreen,
                 size: 50,
@@ -540,10 +526,11 @@ class RegSuccessView extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              'YOU ARE REGISTERED',
-              style: GoogleFonts.barlowCondensed(
-                fontSize: 32,
-                fontWeight: FontWeight.w700,
+              'You are registered',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
@@ -551,7 +538,7 @@ class RegSuccessView extends StatelessWidget {
             Text(
               '${name.isEmpty ? 'Your' : '$name, your'} $roleLabel registration is in.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 color: AppTheme.charcoalBody,
                 height: 1.45,
@@ -563,14 +550,14 @@ class RegSuccessView extends StatelessWidget {
               decoration: BoxDecoration(
                 color: needsReview
                     ? AppTheme.stupaGoldLight
-                    : const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(20),
+                    : AppTheme.successSoft,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
                 needsReview ? 'Waiting for organizer review' : 'Active now',
                 style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                   color: needsReview
                       ? AppTheme.stupaGoldDark
                       : AppTheme.successGreen,
@@ -582,8 +569,8 @@ class RegSuccessView extends StatelessWidget {
               Text(
                 extra!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.5,
+                style: TextStyle(
+                  fontSize: 14,
                   color: AppTheme.slateMuted,
                   height: 1.45,
                 ),

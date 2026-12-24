@@ -1,18 +1,24 @@
-import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../core/api/api_client.dart';
-import '../core/errors/api_exception.dart';
+import '../core/utils/tourism.dart' show formatDay;
+import '../core/utils/vendors.dart';
+import 'status_card.dart';
+import 'ui.dart';
 
-/// Website /dashboard/vendor/compliance: FSSAI number + certificate upload (PDF/JPEG/PNG, up to 5 MB).
+/// Website /dashboard/vendor/compliance: FSSAI number, certificate (PDF/JPEG/PNG, up to 5 MB) and
+/// the rules at the stall. Vendors who sell no food can still add a certificate.
 class VendorComplianceCard extends StatefulWidget {
   final Map<String, dynamic> profile;
   final VoidCallback onChanged;
+  final VoidCallback onEdit;
   const VendorComplianceCard({
     super.key,
     required this.profile,
     required this.onChanged,
+    required this.onEdit,
   });
 
   @override
@@ -20,178 +26,188 @@ class VendorComplianceCard extends StatefulWidget {
 }
 
 class _VendorComplianceCardState extends State<VendorComplianceCard> {
-  static const _food = {
-    'Sports Nutrition & Energy',
-    'Healthy Food & Refreshments',
-    'Street Food & Snacks',
-    'Beverages, Tea & Coffee',
-  };
   bool _busy = false;
 
   Future<void> _upload() async {
-    final res = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
       withData: true,
     );
-    final f = res?.files.single;
-    if (f == null || f.bytes == null) return;
-    if (f.bytes!.length > 5 * 1024 * 1024) {
-      return _toast('The certificate must be 5 MB or smaller.');
+    final file = picked?.files.firstOrNull;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null || !mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      showSnack(
+        context,
+        'The certificate must be 5 MB or smaller.',
+        error: true,
+      );
+      return;
     }
     await _run(
-      () => ApiClient().uploadVendorFssaiDocument(f.bytes!, f.name),
-      'FSSAI certificate uploaded for review.',
+      () => ApiClient().uploadVendorFssaiDocument(bytes, file.name),
+      'Certificate uploaded for review.',
     );
   }
 
-  Future<void> _run(Future<dynamic> Function() a, String ok) async {
-    setState(() => _busy = true);
-    try {
-      await a();
-      _toast(ok);
-      widget.onChanged();
-    } on ApiException catch (e) {
-      _toast(e.message);
-    } catch (_) {
-      _toast('Upload failed. Please try again.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+  Future<void> _remove() async {
+    if (await confirmDialog(
+      context,
+      title: 'Remove the certificate?',
+      message: 'The expo team cannot verify you without it.',
+      confirm: 'Remove',
+    )) {
+      await _run(
+        () => ApiClient().deleteVendorFssaiDocument(),
+        'Certificate removed.',
+      );
     }
   }
 
-  void _toast(String m) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-    }
+  Future<void> _run(Future<void> Function() action, String success) async {
+    if (_busy || !mounted) return;
+    setState(() => _busy = true);
+    final ok = await runWithSnack(context, action, success: success);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) widget.onChanged();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
-    final needed =
-        _food.contains(p['stallCategory']) ||
-        p['stallSize'] == 'Outdoor Food Kiosk Space';
-    final hasDoc = p['fssaiDocUploadedAt'] != null || p['fssaiDocKey'] != null;
-    final verified = p['complianceVerifiedAt'] != null;
-    final note = (p['complianceNote'] ?? '').toString();
-    final (label, color) = !needed
-        ? ('Not required', AppTheme.successGreen)
-        : verified
+    final text = Theme.of(context).textTheme;
+    final food = isFoodVendor(p['stallCategory'], p['stallSize']);
+    final uploaded = p['fssaiDocUploadedAt'];
+    final hasDoc = p['hasFssaiDocument'] == true || uploaded != null;
+    final verifiedAt = p['complianceVerifiedAt'];
+    final number = '${p['fssaiNumber'] ?? ''}';
+    final note = '${p['complianceNote'] ?? ''}';
+    final (label, color) = verifiedAt != null
         ? ('Verified', AppTheme.successGreen)
-        : hasDoc
-        ? ('Under review', AppTheme.stupaGoldDark)
-        : ('Action needed', AppTheme.crimsonPrimary);
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
+        : !food
+        ? ('Not required', AppTheme.slateMuted)
+        : hasDoc && number.isNotEmpty
+        ? ('Waiting for the expo team', AppTheme.warningOrange)
+        : ('Action needed', AppTheme.errorRed);
+
+    Widget fact(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Text(label, style: text.bodySmall),
+          Text(value, style: text.titleSmall),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatusCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
-                Icons.verified_outlined,
-                color: AppTheme.crimsonPrimary,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Food Safety Compliance (FSSAI)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: color,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
+              Text('Food safety (FSSAI)', style: text.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                food
+                    ? 'Food, drink and supplement sellers must hold a valid FSSAI registration or licence (FSS Act, 2006).'
+                    : 'Not required for your category. You can still upload a certificate if you plan to sample or sell any food or drink at your stall.',
+              ),
+              if (note.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Note from the expo team: $note'),
+              ],
+              fact(
+                'FSSAI number',
+                number.isNotEmpty
+                    ? number
+                    : food
+                    ? 'Missing'
+                    : 'Not provided',
+              ),
+              fact(
+                'Certificate',
+                !hasDoc
+                    ? 'Not uploaded'
+                    : uploaded == null
+                    ? 'Uploaded'
+                    : 'Uploaded ${formatDay(uploaded)}',
+              ),
+              if (verifiedAt != null)
+                fact('Verified on', formatDay(verifiedAt)),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _busy ? null : _upload,
                 child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: color,
+                  _busy
+                      ? 'Please wait...'
+                      : hasDoc
+                      ? 'Replace certificate'
+                      : 'Upload certificate',
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'PDF, JPEG or PNG, up to 5 MB. Uploading a new file asks the expo team to verify again.',
+                style: text.bodySmall,
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : widget.onEdit,
+                    child: Text(
+                      number.isEmpty ? 'Add FSSAI number' : 'Edit FSSAI number',
+                    ),
                   ),
-                ),
+                  if (hasDoc)
+                    TextButton(
+                      onPressed: _busy ? null : _remove,
+                      child: const Text('Remove certificate'),
+                    ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            needed
-                ? 'Food and drink stalls need a valid 14-digit FSSAI number and a copy of the certificate (FSS Act 2006).'
-                : 'Your category does not sell food or drink, so an FSSAI certificate is not required.',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppTheme.slateMuted,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'FSSAI number: ${(p['fssaiNumber'] ?? '').toString().isEmpty ? 'Not added' : p['fssaiNumber']}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-          ),
-          if (note.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Organiser note: $note',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.crimsonPrimary,
-              ),
-            ),
-          ],
-          if (needed) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _busy ? null : _upload,
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.upload_file_rounded, size: 18),
-                  label: Text(
-                    hasDoc ? 'Replace certificate' : 'Upload certificate',
+        ),
+        const SizedBox(height: 12),
+        StatusCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('At the stall', style: text.titleMedium),
+              for (final rule in const [
+                'Display your FSSAI number and the Food Safety Display Board where customers can see it.',
+                'Buy ingredients only from FSSAI-licensed suppliers and keep the bills at the stall.',
+                'Keep cooked food covered, use clean water, and wear gloves and head covers while serving.',
+                'Trade only inside your stall and during expo hours.',
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('•  '),
+                      Expanded(child: Text(rule)),
+                    ],
                   ),
                 ),
-                if (hasDoc)
-                  OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(
-                            () => ApiClient().deleteVendorFssaiDocument(),
-                            'Certificate removed.',
-                          ),
-                    child: const Text('Remove'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'PDF, JPEG or PNG, up to 5 MB.',
-              style: TextStyle(fontSize: 11.5, color: AppTheme.coolGrey),
-            ),
-          ],
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

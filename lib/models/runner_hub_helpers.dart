@@ -25,6 +25,7 @@ class RunnerEventInfo {
   static const String helpEmail = 'rajgirmarathon@gmail.com';
   static const String organizerLegalName =
       'Rajgir Marathon Organizing Committee';
+  static const String organizerAddress = 'Rajgir, Nalanda, Bihar';
   static const String organizerState = 'Bihar';
   static const int gstRatePercent = 18;
 }
@@ -124,11 +125,14 @@ class RunnerCategoryOps {
     if ((km - 21.1).abs() < 0.5) return (const Color(0xFF1D4ED8), Colors.white);
     if ((km - 10).abs() < 0.5) return (const Color(0xFF15803D), Colors.white);
     if ((km - 5).abs() < 0.5) {
-      return (const Color(0xFFF5A623), const Color(0xFF111827));
+      return (const Color(0xFFF5A623), const Color(0xFF16161A));
     }
-    if (km <= 3.5) return (const Color(0xFF4D7C0F), Colors.white);
+    if (km <= 3.5) return (const Color(0xFF7C3AED), Colors.white);
     return (const Color(0xFF0F766E), Colors.white);
   }
+
+  static List<CheckpointSpec> checkpointsFor(RaceCategory race) =>
+      _checkpointsFor(parseDistanceKm(race.distance), race.isTimed);
 
   static List<CheckpointSpec> _checkpointsFor(double km, bool timed) {
     if (!timed || km <= 0) return const [];
@@ -258,6 +262,13 @@ class RunnerCategoryOps {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  /// '5:32 /km', or '-' when there is nothing to divide.
+  static String pace(int seconds, double km) {
+    if (km <= 0 || seconds <= 0) return '-';
+    final perKm = (seconds / km).round();
+    return '${perKm ~/ 60}:${(perKm % 60).toString().padLeft(2, '0')} /km';
+  }
+
   String targetPaceLabel(int seconds) {
     if (distanceKm <= 0 || seconds <= 0) return '';
     final secPerKm = (seconds / distanceKm).round();
@@ -368,6 +379,13 @@ class TrainingPlanSummary {
 }
 
 class GstBreakdown {
+  static const note =
+      "Prices include GST at 18%. An official GST tax invoice will be issued once the organizer's GSTIN is updated on the portal.";
+
+  /// To the paisa, as printed on the receipt.
+  final double taxable;
+  final List<({String label, double amount})> lines;
+
   final int taxableAmount;
   final int cgst;
   final int sgst;
@@ -376,6 +394,8 @@ class GstBreakdown {
   final bool isIntraState;
 
   const GstBreakdown({
+    required this.taxable,
+    required this.lines,
     required this.taxableAmount,
     required this.cgst,
     required this.sgst,
@@ -390,10 +410,20 @@ class GstBreakdown {
     final sameState =
         state.trim().toLowerCase() ==
         RunnerEventInfo.organizerState.toLowerCase();
+    double round2(double n) => (n * 100).round() / 100;
+    const rate = RunnerEventInfo.gstRatePercent;
+    final exact = round2(netAmount / (1 + rate / 100));
+    final tax = round2(netAmount - exact);
     if (sameState) {
       final cgst = totalGst ~/ 2;
       final sgst = totalGst - cgst;
+      final half = round2(tax / 2);
       return GstBreakdown(
+        taxable: exact,
+        lines: [
+          (label: 'CGST @ ${rate ~/ 2}%', amount: half),
+          (label: 'SGST @ ${rate ~/ 2}%', amount: round2(tax - half)),
+        ],
         taxableAmount: taxable,
         cgst: cgst,
         sgst: sgst,
@@ -403,6 +433,8 @@ class GstBreakdown {
       );
     }
     return GstBreakdown(
+      taxable: exact,
+      lines: [(label: 'IGST @ $rate%', amount: tax)],
       taxableAmount: taxable,
       cgst: 0,
       sgst: 0,
@@ -459,8 +491,7 @@ class CertificateInfo {
         return CertificateInfo(
           available: false,
           title: title,
-          lockedReason:
-              'Certificate is issued only for official finishers (status: ${res.status}).',
+          lockedReason: 'A finisher certificate is issued only for official finishes. Contact the help desk if you believe your result is wrong.',
         );
       }
       return CertificateInfo(

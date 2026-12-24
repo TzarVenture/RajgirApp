@@ -26,6 +26,9 @@ class ApiUser {
   final bool emailVerified;
   final String? avatarUrl;
 
+  /// The account still uses the temporary password it was created with.
+  final bool mustChangePassword;
+
   bool get isAdmin => role == ApiRole.SUPER_ADMIN;
 
   ApiUser({
@@ -39,6 +42,7 @@ class ApiUser {
     required this.status,
     required this.emailVerified,
     this.avatarUrl,
+    this.mustChangePassword = false,
   });
 
   factory ApiUser.fromJson(Map<String, dynamic> json) {
@@ -74,6 +78,7 @@ class ApiUser {
       status: parseStatus(json['status'] as String?),
       emailVerified: json['emailVerified'] as bool? ?? false,
       avatarUrl: json['avatarUrl'] as String?,
+      mustChangePassword: json['mustChangePassword'] as bool? ?? false,
     );
   }
 
@@ -89,6 +94,7 @@ class ApiUser {
       'status': status.name,
       'emailVerified': emailVerified,
       if (avatarUrl != null) 'avatarUrl': avatarUrl,
+      if (mustChangePassword) 'mustChangePassword': true,
     };
   }
 }

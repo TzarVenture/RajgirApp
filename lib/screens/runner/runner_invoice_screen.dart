@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
+import '../../widgets/modern_kit.dart';
+import '../../core/utils/runner_documents.dart';
+import '../../models/certificate_model.dart';
+import '../../models/race_entry_rules.dart';
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
+import 'certificate_sheet.dart';
 import 'runner_payment_screen.dart';
 
 class RunnerInvoiceScreen extends StatelessWidget {
@@ -20,16 +26,41 @@ class RunnerInvoiceScreen extends StatelessWidget {
       registration.state,
     );
     final cert = CertificateInfo.evaluate(registration, ops);
+    final certificate = CertificateData.forRunner(registration, ops);
     final discount = registration.discountAmount ?? 0;
 
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
-      appBar: AppBar(title: const Text('Invoice & Certificate')),
+      appBar: AppBar(title: const Text('Receipt & certificate')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            HeroCard(
+              gradient: isPaid ? AppTheme.nightGradient : AppTheme.heroGradient,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StatusPill(
+                    isPaid ? 'Paid' : 'Payment pending',
+                    color: isPaid ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+                    icon: isPaid ? Icons.verified_rounded : Icons.schedule_rounded,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    '₹${registration.netAmount}',
+                    style: const TextStyle(fontSize: 38, height: 1.05, fontWeight: FontWeight.w600, letterSpacing: -1, color: Colors.white),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${registration.distance} ${registration.raceTitle} · Reg #${registration.registrationNumber}',
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xB3FFFFFF)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             if (!isPaid) ...[
               StatusCard(
                 backgroundColor: AppTheme.crimsonSoft,
@@ -37,18 +68,18 @@ class RunnerInvoiceScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Payment Pending',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.crimsonPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Complete your registration payment of ₹${registration.netAmount} to generate your official payment receipt and GST breakdown.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         color: AppTheme.charcoalBody,
                         height: 1.4,
@@ -80,12 +111,12 @@ class RunnerInvoiceScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Official Payment Receipt',
                             style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.obsidianHeadings,
                             ),
                           ),
@@ -101,11 +132,11 @@ class RunnerInvoiceScreen extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Payment Confirmed',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.successGreen,
                             ),
                           ),
@@ -115,15 +146,24 @@ class RunnerInvoiceScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       RunnerEventInfo.organizerLegalName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
                     Text(
-                      'Receipt No: ${registration.registrationNumber}',
-                      style: const TextStyle(
+                      RunnerEventInfo.organizerAddress,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.slateMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Receipt no. ${registration.registrationNumber}'
+                      '${istDay(registration.createdAt) == null ? '' : ', ${istDay(registration.createdAt)}'}',
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.slateMuted,
                       ),
@@ -131,62 +171,78 @@ class RunnerInvoiceScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Billed to: ${registration.fullName} (${registration.city}, ${registration.state} ${registration.pincode}) | Place of supply: ${registration.state.isEmpty ? 'Bihar' : registration.state}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.charcoalBody,
                       ),
                     ),
                     const Divider(height: 24),
                     _lineItem(
-                      '${registration.distance} ${registration.raceTitle}',
-                      '₹${registration.baseFee}',
+                      'Race entry: ${registration.distance} ${registration.raceTitle}',
+                      RunnerDocuments.money(registration.baseFee),
                     ),
                     ...registration.selectedAddons.map(
-                      (a) => _lineItem(a.title, '₹${a.price}'),
+                      (a) => _lineItem(a.title, RunnerDocuments.money(a.price)),
                     ),
                     if (discount > 0)
                       _lineItem(
                         'Coupon Discount${registration.couponCode != null ? " (${registration.couponCode})" : ""}',
-                        '-₹$discount',
+                        '-${RunnerDocuments.money(discount)}',
                         valueColor: AppTheme.successGreen,
                       ),
                     const Divider(height: 20),
-                    _lineItem('Taxable Value', '₹${gst.taxableAmount}'),
-                    if (gst.isIntraState) ...[
-                      _lineItem('CGST (9%)', '₹${gst.cgst}'),
-                      _lineItem('SGST (9%)', '₹${gst.sgst}'),
-                    ] else ...[
-                      _lineItem('IGST (18%)', '₹${gst.igst}'),
-                    ],
+                    _lineItem(
+                      'Taxable value',
+                      RunnerDocuments.money(gst.taxable),
+                    ),
+                    for (final l in gst.lines)
+                      _lineItem(l.label, RunnerDocuments.money(l.amount)),
                     const Divider(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Total Paid (GST Inclusive)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.obsidianHeadings,
+                        Expanded(
+                          child: Text(
+                            'Total paid (including GST)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.obsidianHeadings,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 12),
                         Text(
-                          '₹${registration.netAmount}',
-                          style: const TextStyle(
+                          RunnerDocuments.money(registration.netAmount),
+                          style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.crimsonPrimary,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Prices include GST at 18%. An official GST tax invoice will be issued once the organizer\'s GSTIN is updated on the portal.',
+                    Text(
+                      GstBreakdown.note,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppTheme.slateMuted,
                         height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    CustomButton(
+                      text: 'Print / save receipt',
+                      icon: Icons.print_outlined,
+                      variant: ButtonVariant.outline,
+                      width: double.infinity,
+                      onPressed: () => runWithSnack(
+                        context,
+                        () => RunnerDocuments.printPdf(
+                          'Receipt ${registration.registrationNumber}',
+                          () => RunnerDocuments.receipt(registration),
+                        ),
                       ),
                     ),
                   ],
@@ -197,7 +253,7 @@ class RunnerInvoiceScreen extends StatelessWidget {
               // Finisher / Participation Certificate Card
               StatusCard(
                 backgroundColor: cert.available
-                    ? Colors.white
+                    ? AppTheme.surfaceElevated
                     : AppTheme.warmHeritage,
                 border: Border.all(
                   color: cert.available
@@ -223,9 +279,9 @@ class RunnerInvoiceScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                             cert.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.obsidianHeadings,
                             ),
                           ),
@@ -233,67 +289,26 @@ class RunnerInvoiceScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    if (cert.available) ...[
-                      Container(
+                    if (certificate != null) ...[
+                      Text(
+                        'Your certificate is ready to view, print or save.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.charcoalBody,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      CustomButton(
+                        text: 'View certificate',
+                        icon: Icons.workspace_premium_outlined,
                         width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppTheme.warmHeritage,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppTheme.stupaGold,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            const Text(
-                              'CERTIFICATE OF COMPLETION',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
-                                color: AppTheme.stupaGoldDark,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              registration.fullName,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.obsidianHeadings,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${registration.distance} ${registration.raceTitle} · ${cert.ageGroup ?? ""}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.charcoalBody,
-                              ),
-                            ),
-                            if (cert.finishTimeFormatted != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                'Net Time: ${cert.finishTimeFormatted}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.crimsonPrimary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                        onPressed: () => showCertificate(context, certificate),
                       ),
                     ] else ...[
                       Text(
                         cert.lockedReason,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.charcoalBody,
                           height: 1.45,
@@ -319,10 +334,7 @@ class RunnerInvoiceScreen extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppTheme.charcoalBody,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.charcoalBody),
             ),
           ),
           const SizedBox(width: 12),
@@ -330,7 +342,7 @@ class RunnerInvoiceScreen extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: valueColor ?? AppTheme.obsidianHeadings,
             ),
           ),

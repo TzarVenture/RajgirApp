@@ -1,74 +1,303 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../screens/home/how_it_works_screen.dart';
 import '../config/app_theme.dart';
-import 'animated_reveal.dart';
+import '../models/runner_model.dart';
+import '../models/race_entry_rules.dart';
+import '../screens/races/race_planner.dart';
+import 'status_card.dart';
+import 'ui.dart';
 
-/// Dark horizontal highlights bar matching frontend FactsMarquee.
-class FactsMarqueeBar extends StatelessWidget {
-  const FactsMarqueeBar({super.key});
+/// Dates and places shown on the home screen (the same facts as the website).
+abstract final class RaceEvent {
+  static const dateLine = 'Sunday, 21 November 2027';
+  static const startFinish = 'Vishwa Shanti Stupa, Ratnagiri Hills';
+  static const expoVenue = 'Kund Ground, Rajgir';
+  static const briefingVenue = 'Rajgir Sports Complex';
 
-  static const _facts = [
-    (Icons.workspace_premium_rounded, 'AIMS-certified course'),
-    (Icons.timer_outlined, 'RFID chip timing with live SMS splits'),
-    (Icons.temple_buddhist_outlined, '2,500 years of living history'),
-    (Icons.terrain_rounded, 'Five sacred hills'),
-    (Icons.flag_rounded, 'Heritage finish at Vishwa Shanti Stupa'),
-    (Icons.medical_services_outlined, 'Medical aid every 1.5 km'),
-  ];
+  /// The first start, from the races on sale. "HH:MM" sorts as text.
+  static RaceCategory? first(List<RaceCategory> races) => races.isEmpty
+      ? null
+      : races.reduce((a, b) => b.startTime.compareTo(a.startTime) < 0 ? b : a);
+
+  /// When the first race starts, in UTC (start times are India time).
+  static DateTime startUtc(List<RaceCategory> races) {
+    final time = (first(races)?.startTime ?? '05:00').split(':');
+    return DateTime.utc(
+      2027,
+      11,
+      21,
+      int.tryParse(time.first) ?? 5,
+      time.length > 1 ? int.tryParse(time[1]) ?? 0 : 0,
+    ).subtract(const Duration(hours: 5, minutes: 30));
+  }
+}
+
+/// The opening picture: what and when, one main action, and the time left.
+class HomeHero extends StatelessWidget {
+  final String? greeting;
+  final String actionLabel;
+  final VoidCallback onAction;
+  final VoidCallback onExplore;
+  final List<RaceCategory> races;
+  const HomeHero({
+    super.key,
+    this.greeting,
+    required this.actionLabel,
+    required this.onAction,
+    required this.onExplore,
+    required this.races,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF111111),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            for (int i = 0; i < _facts.length; i++) ...[
-              Row(
-                mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(16),
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/hero-scene.jpg',
+            fit: BoxFit.cover,
+            cacheWidth: 1200,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => ColoredBox(color: AppTheme.darkPanel),
+          ),
+        ),
+        // Keeps white text readable over any part of the photo.
+        const Positioned.fill(child: ColoredBox(color: Color(0xA6101014))),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (greeting != null)
+                Text(
+                  greeting!,
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                ),
+              const SizedBox(height: 48),
+              const Text(
+                'Where every step tells a story.',
+                style: TextStyle(
+                  fontSize: 30,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.6,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Run through the heritage, hills and history of Rajgir, Bihar.',
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                RaceEvent.dateLine,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16),
-                      ),
+                  ElevatedButton(onPressed: onAction, child: Text(actionLabel)),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.transparent,
+                      side: const BorderSide(color: Colors.white70),
                     ),
-                    child: Icon(
-                      _facts[i].$1,
-                      size: 15,
-                      color: const Color(0xFFFF8A8F),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _facts[i].$2,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    onPressed: onExplore,
+                    child: const Text('Explore Rajgir'),
                   ),
                 ],
               ),
-              if (i < _facts.length - 1)
-                Container(
-                  width: 5,
-                  height: 5,
-                  margin: const EdgeInsets.symmetric(horizontal: 14),
-                  transform: Matrix4.rotationZ(0.785),
-                  color: AppTheme.crimsonPrimary,
-                ),
+              const SizedBox(height: 24),
+              RaceCountdown(startUtc: RaceEvent.startUtc(races)),
             ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class RaceCountdown extends StatefulWidget {
+  final DateTime startUtc;
+  const RaceCountdown({super.key, required this.startUtc});
+
+  @override
+  State<RaceCountdown> createState() => _RaceCountdownState();
+}
+
+class _RaceCountdownState extends State<RaceCountdown> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.startUtc.difference(DateTime.now().toUtc());
+    if (left.isNegative) {
+      return const Text(
+        'The race has started.',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+      );
+    }
+    final parts = [
+      (left.inDays, 'days'),
+      (left.inHours % 24, 'hours'),
+      (left.inMinutes % 60, 'min'),
+      (left.inSeconds % 60, 'sec'),
+    ];
+    return Semantics(
+      label: '${left.inDays} days to the first start',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          for (final p in parts) ...[
+            if (p != parts.first) const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${p.$1}'.padLeft(2, '0'),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Text(
+                    p.$2,
+                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One race on sale, with its state and what the runner can do about it.
+class RaceCard extends StatelessWidget {
+  final RaceCategory race;
+  final VoidCallback onTap;
+  const RaceCard({super.key, required this.race, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final open = !race.isClosed && !race.isNotYetOpen && !race.isSoldOut;
+    final left = race.spotsLeft;
+    final state = race.isClosed
+        ? 'Registration closed'
+        : race.isNotYetOpen
+        ? race.unavailableLabel ?? 'Opens soon'
+        : race.isSoldOut
+        ? 'Sold out'
+        : left != null && left <= 100
+        ? 'Only $left places left'
+        : null;
+    final image = race.imageUrl ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: StatusCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (image.isNotEmpty)
+              Image.network(
+                image,
+                height: 140,
+                fit: BoxFit.cover,
+                cacheWidth: 1200,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (state != null)
+                    Text(
+                      state,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: open
+                            ? AppTheme.warningOrange
+                            : AppTheme.slateMuted,
+                      ),
+                    ),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Text(race.distance, style: text.headlineSmall),
+                      Text('₹${race.fee}', style: text.titleLarge),
+                    ],
+                  ),
+                  Text(race.title, style: text.bodyLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    [
+                      'Starts ${race.formattedStartTime}',
+                      'time limit ${race.formattedCutoff}',
+                      'ages ${race.minAge} and over',
+                      if (race.isTimed) 'chip timed',
+                    ].join(', '),
+                    style: text.bodySmall,
+                  ),
+                  if (race.perks.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Includes ${race.perks.join(', ')}',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: onTap,
+                    child: Text(open ? 'Register' : 'Sign up and choose later'),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -76,107 +305,90 @@ class FactsMarqueeBar extends StatelessWidget {
   }
 }
 
-/// Dark event numbers showcase matching frontend QuickBand.
-class DarkStatsShowcase extends StatelessWidget {
-  const DarkStatsShowcase({super.key});
+/// Every way to take part. Tapping one opens the sign-up choices.
+class RolesGrid extends StatelessWidget {
+  final VoidCallback onPick;
+  const RolesGrid({super.key, required this.onPick});
 
-  static const _stats = [
-    ('42.2 km', 'Full marathon course'),
-    ('5,000+', 'Expected runners'),
-    ('₹15 L+', 'Cash prize purse'),
-    ('2,500 yrs', 'Of living heritage'),
+  static const _roles = [
+    (Icons.directions_run_rounded, 0xFFE31B23, 'Runner', 'Pick your distance'),
+    (
+      Icons.volunteer_activism_outlined,
+      0xFF15803D,
+      'Volunteer',
+      'Join the race-day crew',
+    ),
+    (
+      Icons.videocam_outlined,
+      0xFFC026D3,
+      'Creator',
+      'Cover the race, run campaigns',
+    ),
+    (Icons.groups_outlined, 0xFF1D4ED8, 'Club or team', 'Register your group'),
+    (Icons.business_outlined, 0xFF334155, 'Company', 'Register your employees'),
+    (Icons.school_outlined, 0xFF7C3AED, 'School', 'Bring your students'),
+    (Icons.handshake_outlined, 0xFFB45309, 'Sponsor', 'Back the marathon'),
+    (Icons.storefront_outlined, 0xFFEA580C, 'Vendor', 'Book an expo stall'),
+    (
+      Icons.hotel_outlined,
+      0xFF0F766E,
+      'Tourism partner',
+      'Host visiting runners',
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111111),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = box.maxWidth >= 600 ? 3 : 2;
+      final text = Theme.of(context).textTheme;
+      return Column(
         children: [
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            childAspectRatio: 2.1,
-            children: _stats.map((s) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    s.$1,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Container(
-                    width: 28,
-                    height: 2.5,
-                    decoration: BoxDecoration(
-                      color: AppTheme.crimsonPrimary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    s.$2,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.68),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Planned targets for 2027, updated with verified numbers.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.45),
-              fontSize: 11,
+          for (var i = 0; i < _roles.length; i += columns)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    for (final r in _roles.skip(i).take(columns))
+                      Expanded(
+                        child: StatusCard(
+                          onTap: onPick,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(r.$1, color: Color(r.$2)),
+                              const SizedBox(height: 12),
+                              Text(r.$3, style: text.titleMedium),
+                              Text(r.$4, style: text.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
         ],
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
-/// Four steps from sign-up to start line matching frontend HowItWorks.
+/// Four steps from sign-up to dashboard.
 class HowItWorksSection extends StatelessWidget {
   const HowItWorksSection({super.key});
 
   static const _steps = [
+    ('Create your account', 'Sign up with your email and verify it.'),
+    ('Tell us who you are', 'Runner, club, company, school or partner.'),
     (
-      Icons.person_add_alt_1_rounded,
-      'Create your account',
-      'Sign up with your email and verify it.',
-    ),
-    (
-      Icons.groups_rounded,
-      'Tell us who you are',
-      'Runner, club, company, school or partner.',
-    ),
-    (
-      Icons.confirmation_number_outlined,
       'Complete your registration',
       'Pick your category or package. You only pay if your role has a fee.',
     ),
     (
-      Icons.dashboard_customize_outlined,
       'Use your dashboard',
       'Bib, schedule, roster, invoices and support in one place.',
     ),
@@ -184,210 +396,151 @@ class HowItWorksSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
+    final text = Theme.of(context).textTheme;
+    return StatusCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
         children: [
-          const Text(
-            'HOW IT WORKS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: AppTheme.crimsonPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'From sign-up to start line in four steps',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.obsidianHeadings,
-            ),
-          ),
-          const SizedBox(height: 16),
-          for (int i = 0; i < _steps.length; i++) ...[
+          for (final (i, s) in _steps.indexed)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: AppTheme.crimsonSoft,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.crimsonBorder),
-                      ),
-                      child: Icon(
-                        _steps[i].$1,
-                        size: 20,
-                        color: AppTheme.crimsonPrimary,
-                      ),
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: AppTheme.crimsonSoft,
+                  child: Text(
+                    '${i + 1}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.crimsonPrimary,
                     ),
-                    Positioned(
-                      right: -3,
-                      top: -3,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.obsidianHeadings,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${i + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _steps[i].$2,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.obsidianHeadings,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _steps[i].$3,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppTheme.slateMuted,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.$1, style: text.titleMedium),
+                      Text(s.$2, style: text.bodyMedium),
+                    ],
                   ),
                 ),
               ],
             ),
-            if (i < _steps.length - 1) const SizedBox(height: 14),
-          ],
+          OutlinedButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const HowItWorksScreen())),
+            child: const Text('See the steps for your role'),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Dusk-to-sunrise gradient heritage card matching frontend WhyRajgir.
+/// The three days of race weekend.
+class RaceWeekendSection extends StatelessWidget {
+  final List<RaceCategory> races;
+  const RaceWeekendSection({super.key, required this.races});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final first = RaceEvent.first(races);
+    final days = [
+      (
+        'Fri 19',
+        'Expo and bib pickup',
+        '10 AM to 8 PM, ${RaceEvent.expoVenue}',
+      ),
+      (
+        'Sat 20',
+        'Expo and bib pickup',
+        '10 AM to 6 PM, ${RaceEvent.expoVenue}. Volunteer briefing at 3 PM, ${RaceEvent.briefingVenue}',
+      ),
+      (
+        'Sun 21',
+        'Race day',
+        first == null
+            ? 'Start and finish at ${RaceEvent.startFinish}'
+            : 'First start ${first.formattedStartTime}, ${RaceEvent.startFinish}',
+      ),
+    ];
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          for (final d in days)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 64, child: Text(d.$1, style: text.titleMedium)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.$2, style: text.titleMedium),
+                      Text(d.$3, style: text.bodyMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          Text(
+            'Times may change until the race handbook is published.',
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why Rajgir, leading to stays and tours.
 class WhyRajgirCard extends StatelessWidget {
   final VoidCallback onExplore;
   const WhyRajgirCard({super.key, required this.onExplore});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B1F4B), Color(0xFF6B366B), Color(0xFFD97254)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1B1F4B).withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    final text = Theme.of(context).textTheme;
+    return StatusCard(
+      padding: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'WHY RAJGIR',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: Color(0xFFFFD9A0),
-            ),
+          Image.asset(
+            'assets/images/tile-heritage.jpg',
+            height: 160,
+            fit: BoxFit.cover,
+            cacheWidth: 1200,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Run where history is still standing',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Start at the Vishwa Shanti Stupa, climb past the Cyclopean Wall and finish where an empire once began.',
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.86),
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _HeritageStat(value: '2,500', label: 'years of history'),
-              _HeritageStat(value: '5', label: 'sacred hills'),
-              _HeritageStat(value: '1', label: 'Stupa finish'),
-            ],
-          ),
-          const SizedBox(height: 18),
-          AnimatedScaleTap(
-            onTap: onExplore,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Explore Rajgir',
-                    style: TextStyle(
-                      color: AppTheme.obsidianHeadings,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                    ),
-                  ),
-                  SizedBox(width: 6),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ],
-              ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Run where history is still standing',
+                  style: text.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Start at the Vishwa Shanti Stupa, climb past the Cyclopean Wall and finish where an empire once began.',
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: onExplore,
+                  child: const Text('Find stays and tours'),
+                ),
+              ],
             ),
           ),
         ],
@@ -396,142 +549,155 @@ class WhyRajgirCard extends StatelessWidget {
   }
 }
 
-class _HeritageStat extends StatelessWidget {
-  final String value;
-  final String label;
-  const _HeritageStat({required this.value, required this.label});
+/// Common questions. Ages and start times come from the races on sale.
+class FaqSection extends StatelessWidget {
+  final List<RaceCategory> races;
+  const FaqSection({super.key, required this.races});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.78),
-            fontSize: 11.5,
-          ),
-        ),
-      ],
+    final ages = races.map((r) => '${r.distance}: ${r.minAge}+').join(', ');
+    final first = RaceEvent.first(races);
+    final items = [
+      (
+        'How do I register?',
+        'Create an account, choose your role, then complete the registration. Runners pick a category and pay online. Not every role has a fee.',
+      ),
+      (
+        'Who can run?',
+        ages.isEmpty
+            ? 'Race categories and age limits will be announced soon.'
+            : 'Minimum ages on race day are $ages.',
+      ),
+      (
+        'Where and when is the race?',
+        '${RaceEvent.dateLine} in Rajgir, Bihar. The start and finish are at ${RaceEvent.startFinish}${first == null ? '' : '; the first race starts at ${first.formattedStartTime}'}.',
+      ),
+      (
+        'Where is the expo?',
+        'At ${RaceEvent.expoVenue} on 19 and 20 November. Bring a photo ID to collect your bib.',
+      ),
+      (
+        'Can I volunteer or bring my club, company or school?',
+        'Yes. Each has its own sign-up and dashboard. Volunteers attend a briefing at ${RaceEvent.briefingVenue}.',
+      ),
+    ];
+    return StatusCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final item in items)
+            ExpansionTile(
+              shape: const Border(),
+              title: Text(
+                item.$1,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [Text(item.$2)],
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// Interactive FAQ accordion matching frontend Faq.tsx.
-class FaqSection extends StatelessWidget {
-  const FaqSection({super.key});
+/// The home screen's sections, top to bottom. Holds no data of its own.
+class HomeContent extends StatelessWidget {
+  final List<RaceCategory> races;
+  final String? greeting;
 
-  static const _items = [
-    (
-      'How do I register?',
-      'Create an account, choose your role, then complete the registration. Runners pick a category and pay online. Not every role has a fee.',
-    ),
-    (
-      'Who can run?',
-      'Minimum ages: 42.2K: 18+, 21.1K: 18+, 10K: 14+, 5K: 10+, 3K: 5+. Families can join the 3K Fun Run together.',
-    ),
-    (
-      'Where and when is the race?',
-      'Sunday, 21 November 2027 in Rajgir, Bihar. The start and finish are at Vishwa Shanti Stupa; the marathon starts at 05:00 AM IST.',
-    ),
-    (
-      'Where is the expo?',
-      'At Rajgir Convention Centre on 19 Nov and 20 Nov. Opening hours are listed on your dashboard once you register.',
-    ),
-    (
-      'Can I volunteer or bring my club, company or school?',
-      'Yes. Each has its own sign-up and dashboard. Volunteers attend a briefing at Rajgir Convention Centre.',
-    ),
-    (
-      'I am visiting Rajgir. Where do I start?',
-      'Open the Explore tab for hotels, sightseeing landmarks, travel routes by air/train/road, and race-day helplines.',
-    ),
-  ];
+  /// A person with a role sees their dashboard first and is not asked to sign up.
+  final bool hasRole;
+  final VoidCallback onMain;
+  final VoidCallback onExplore;
+  final ValueChanged<RaceCategory> onRace;
+
+  /// Shortcut chips under the hero (results, media, stays, training).
+  final List<(IconData, String, VoidCallback)> quickLinks;
+  const HomeContent({
+    super.key,
+    required this.races,
+    this.greeting,
+    required this.hasRole,
+    required this.onMain,
+    required this.onExplore,
+    required this.onRace,
+    this.quickLinks = const [],
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'QUICK ANSWERS',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
-            color: AppTheme.crimsonPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Good to know',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.obsidianHeadings,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppTheme.borderLight),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (int i = 0; i < _items.length; i++) ...[
-                Theme(
-                  data: Theme.of(context)
-                      .copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    tilePadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 2,
-                    ),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    title: Text(
-                      _items[i].$1,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.obsidianHeadings,
-                      ),
-                    ),
-                    iconColor: AppTheme.crimsonPrimary,
-                    collapsedIconColor: AppTheme.slateMuted,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _items[i].$2,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.slateMuted,
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (i < _items.length - 1)
-                  const Divider(height: 1, color: AppTheme.borderLight),
-              ],
-            ],
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      HomeHero(
+        greeting: greeting,
+        actionLabel: hasRole ? 'Open my dashboard' : 'Register now',
+        onAction: onMain,
+        onExplore: onExplore,
+        races: races,
+      ),
+      if (quickLinks.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 44,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: quickLinks.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final (icon, label, onTap) = quickLinks[i];
+              return ActionChip(
+                avatar: Icon(icon, size: 18, color: AppTheme.crimsonPrimary),
+                label: Text(label),
+                onPressed: onTap,
+              );
+            },
           ),
         ),
       ],
-    );
-  }
+      const SizedBox(height: 32),
+      const SectionHeader(title: 'Choose your race'),
+      if (races.isEmpty)
+        const EmptyState(
+          icon: Icons.flag_outlined,
+          title: 'No races are open yet',
+          message: 'Race categories will be announced soon.',
+        ),
+      for (final r in races) RaceCard(race: r, onTap: () => onRace(r)),
+      if (!hasRole) ...[
+        const SizedBox(height: 20),
+        const SectionHeader(
+          title: 'Whoever you are, there is a place for you',
+          subtitle:
+              'Pick your role to sign up. Each one gets its own dashboard.',
+        ),
+        RolesGrid(onPick: onMain),
+        const SizedBox(height: 20),
+        const SectionHeader(title: 'From sign-up to start line'),
+        const HowItWorksSection(),
+      ],
+      if (races.isNotEmpty) ...[
+        const SizedBox(height: 32),
+        const SectionHeader(
+          title: 'Plan your race',
+          subtitle: 'Pick a distance and your pace to see your splits and finish time.',
+        ),
+        RacePlanner(races: races, onRegister: hasRole ? null : onRace),
+      ],
+      const SizedBox(height: 32),
+      const SectionHeader(title: 'Three days in Rajgir'),
+      RaceWeekendSection(races: races),
+      const SizedBox(height: 32),
+      const SectionHeader(title: 'Why Rajgir'),
+      WhyRajgirCard(onExplore: onExplore),
+      const SizedBox(height: 32),
+      const SectionHeader(title: 'Good to know'),
+      FaqSection(races: races),
+      const SizedBox(height: 32),
+      RaceExtras(canRegister: !hasRole),
+      const SizedBox(height: 16),
+    ],
+  );
 }

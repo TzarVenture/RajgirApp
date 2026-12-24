@@ -1,18 +1,28 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/modern_kit.dart';
+
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/errors/api_exception.dart';
+import '../../core/utils/credential_pdf.dart';
+import '../../core/utils/device_location.dart';
 import '../../models/user_model.dart';
+import '../../models/volunteer_duty.dart';
 import '../../models/volunteer_model.dart';
+import '../../widgets/contact.dart';
+import '../../widgets/notifications_bell_button.dart';
+import '../../widgets/ui.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
 import 'report_incident_screen.dart';
+import 'sos_sheet.dart';
+import 'volunteer_registration_screen.dart';
 import '../../models/volunteer_ops_content.dart';
 import '../../widgets/profile_photo_card.dart';
 import '../../core/storage/session_storage.dart';
@@ -34,6 +44,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   bool _isLoading = true;
   String? _errorMessage;
 
+  /// Something is being saved: buttons wait for it.
+  bool _busy = false;
+
+  /// Checklist items ticked here, shown at once and checked against the server's answer.
+  final Map<String, bool> _ticks = {};
+
+  /// Keeps the incident desk up to date while it is open.
+  Timer? _incidentTimer;
+
   ApiUser? _me;
 
   @override
@@ -45,6 +64,10 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       initialIndex: _tabIndexFor(widget.initialSection),
     );
     _fetchDashboard();
+    _incidentTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _refreshIncidents(),
+    );
     SessionStorage.getCachedUser().then((u) {
       if (mounted) setState(() => _me = u);
     });
@@ -52,6 +75,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
 
   @override
   void dispose() {
+    _incidentTimer?.cancel();
     _tabCtrl.dispose();
     super.dispose();
   }
@@ -78,102 +102,122 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   }
 
   Future<void> _fetchDashboard() async {
+    // Once there is something to show it stays on screen while it is refreshed.
     setState(() {
-      _isLoading = true;
+      _isLoading = _dashboard == null;
       _errorMessage = null;
     });
     try {
       final data = await ApiClient().getVolunteerMe();
-      if (mounted) setState(() => _dashboard = data);
-    } on ApiException catch (e) {
       if (mounted) {
-        setState(
-          () => _errorMessage = e.statusCode == 429
-              ? 'Too many requests. Please wait a few seconds and retry.'
-              : e.message,
-        );
+        setState(() {
+          _dashboard = data;
+          _ticks.clear();
+        });
       }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _errorMessage = 'Failed to load volunteer deployment data.',
-        );
+    } catch (e) {
+      if (!mounted) return;
+      final message = errorText(e, 'Could not load your volunteer dashboard.');
+      if (_dashboard == null) {
+        setState(() => _errorMessage = message);
+      } else {
+        showSnack(context, message, error: true);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _handleCheckIn() async {
-    setState(() => _isLoading = true);
+  Future<void> _refreshIncidents() async {
+    final d = _dashboard;
+    if (d == null ||
+        _tabCtrl.index != 4 ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      return;
+    }
     try {
-      await ApiClient().volunteerCheckIn();
-      await _fetchDashboard();
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.message;
-          _isLoading = false;
-        });
-      }
+      final incidents = await ApiClient().getVolunteerIncidents();
+      if (!mounted || _dashboard != d) return;
+      setState(
+        () => _dashboard = ApiVolunteerDashboard(
+          volunteer: d.volunteer,
+          attendance: d.attendance,
+          incidents: incidents,
+          checkInOpen: d.checkInOpen,
+        ),
+      );
+    } catch (_) {
+      // Tried again in 20 seconds.
     }
   }
+
+  /// Runs one action at a time, says how it went and loads the new state.
+  Future<void> _act(Future<void> Function() action, String success) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await runWithSnack(context, action, success: success);
+    if (ok && mounted) await _fetchDashboard();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _handleCheckIn() => _act(() async {
+    final at = await currentPosition();
+    await ApiClient().volunteerCheckIn(
+      latitude: at?.latitude,
+      longitude: at?.longitude,
+    );
+  }, 'You are checked in.');
 
   Future<void> _handleCheckOut() async {
-    setState(() => _isLoading = true);
-    try {
-      await ApiClient().volunteerCheckOut();
-      await _fetchDashboard();
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.message;
-          _isLoading = false;
-        });
-      }
-    }
+    final sure = await confirmDialog(
+      context,
+      title: 'Check out and end this shift?',
+      message: 'Your hours are recorded up to now.',
+      confirm: 'Check out',
+    );
+    if (sure) await _act(ApiClient().volunteerCheckOut, 'You are checked out.');
   }
 
-  Future<void> _changeDutyStatus(String status) async {
-    setState(() => _isLoading = true);
-    try {
-      await ApiClient().setVolunteerDutyStatus(status);
-      await _fetchDashboard();
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
+  Future<void> _changeDutyStatus(String status) => _act(
+    () => ApiClient().setVolunteerDutyStatus(status),
+    status == 'ON_DUTY' ? 'You are on duty.' : 'You are on a break.',
+  );
 
   Future<void> _toggleChecklist(String itemId, bool done) async {
-    try {
-      await ApiClient().updateVolunteerChecklist(itemId, done);
-      await _fetchDashboard();
-    } catch (_) {}
+    setState(() => _ticks[itemId] = done);
+    final ok = await runWithSnack(
+      context,
+      () => ApiClient().updateVolunteerChecklist(itemId, done),
+    );
+    if (!ok && mounted) setState(() => _ticks[itemId] = !done);
   }
 
   Future<void> _handleReappeal() async {
-    setState(() => _isLoading = true);
-    try {
-      await ApiClient().reappealVolunteer();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Your volunteer application has been resubmitted for review.',
-          ),
+    final reason = await askText(
+      context,
+      title: 'Ask for a new review',
+      message: 'Tell the volunteer team what has changed or what they missed.',
+      label: 'Your reason',
+      hint: 'For example: I can now attend both race days, or I have first-aid training.',
+      submit: 'Send',
+      min: 10,
+    );
+    if (reason == null || !mounted) return;
+    await _act(
+      () => ApiClient().reappealVolunteer(reason),
+      'Your application was sent for a new review.',
+    );
+  }
+
+  Future<void> _reportIncident() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReportIncidentScreen(
+          station: _dashboard!.volunteer.assignedStation,
         ),
-      );
-      await _fetchDashboard();
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.message;
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
-    }
+      ),
+    );
+    if (mounted) _fetchDashboard();
   }
 
   String _volId(ApiVolunteer v) {
@@ -186,13 +230,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(
-        title: const Text('Volunteer Hub'),
+        title: const Text('My Shift'),
         actions: [
-          IconButton(
-            tooltip: 'My Application',
-            icon: const Icon(Icons.assignment_outlined),
-            onPressed: () => _tabCtrl.animateTo(_tabIndexFor('application')),
-          ),
+          const NotificationsBellButton(),
           IconButton(
             tooltip: 'Support',
             icon: const Icon(Icons.support_agent_rounded),
@@ -207,69 +247,47 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
               );
             },
           ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _fetchDashboard,
-          ),
+          const SizedBox(width: 4),
         ],
         bottom: TabBar(
           controller: _tabCtrl,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: AppTheme.crimsonPrimary,
-          unselectedLabelColor: AppTheme.slateMuted,
-          indicatorColor: AppTheme.crimsonPrimary,
           tabs: const [
-            Tab(
-              icon: Icon(Icons.grid_view_rounded, size: 17),
-              text: 'Overview',
-            ),
-            Tab(icon: Icon(Icons.schedule_rounded, size: 17), text: 'Shift'),
-            Tab(icon: Icon(Icons.badge_outlined, size: 17), text: 'Badge'),
-            Tab(
-              icon: Icon(Icons.fact_check_outlined, size: 17),
-              text: 'Checklist',
-            ),
-            Tab(
-              icon: Icon(Icons.warning_amber_rounded, size: 17),
-              text: 'Incidents',
-            ),
-            Tab(icon: Icon(Icons.menu_book_outlined, size: 17), text: 'Manual'),
-            Tab(
-              icon: Icon(Icons.assignment_outlined, size: 17),
-              text: 'Application',
-            ),
-            Tab(
-              icon: Icon(Icons.person_outline_rounded, size: 17),
-              text: 'Profile',
-            ),
+            Tab(text: 'Today'),
+            Tab(text: 'Shift'),
+            Tab(text: 'Badge'),
+            Tab(text: 'Checklist'),
+            Tab(text: 'Incidents'),
+            Tab(text: 'Manual'),
+            Tab(text: 'Application'),
+            Tab(text: 'Profile'),
           ],
         ),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
+          ? const SkeletonList(count: 4, height: 120)
           : _dashboard == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _errorMessage ?? 'No active volunteer record found.',
-                      textAlign: TextAlign.center,
+          ? SingleChildScrollView(
+              child: _errorMessage != null
+                  ? ErrorState(
+                      message: _errorMessage!,
+                      onRetry: _fetchDashboard,
+                    )
+                  : EmptyState(
+                      icon: Icons.assignment_outlined,
+                      title: 'Finish your volunteer registration',
+                      message: 'Your account is set up as a volunteer, but we have not received your registration form yet. Complete it to unlock your dashboard.',
+                      actionLabel: 'Complete registration',
+                      onAction: () => Navigator.of(context)
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const VolunteerRegistrationScreen(),
+                            ),
+                          )
+                          .then((_) => mounted ? _fetchDashboard() : null),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _fetchDashboard,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
             )
           : TabBarView(
               controller: _tabCtrl,
@@ -287,6 +305,11 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     );
   }
 
+  String get _rejectionReason {
+    final note = (_dashboard!.volunteer.rejectionNote ?? '').trim();
+    return note.isEmpty ? '' : 'Reason: $note\n';
+  }
+
   Widget _pendingBanner(bool isApproved, bool isRejected) {
     if (isApproved) return const SizedBox.shrink();
     return Container(
@@ -294,8 +317,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: isRejected ? AppTheme.crimsonSoft : const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(14),
+        color: isRejected ? AppTheme.crimsonSoft : AppTheme.warningSoft,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isRejected ? AppTheme.crimsonBorder : const Color(0xFFFDE68A),
         ),
@@ -321,7 +344,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       : 'Your application is under review',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: isRejected
                         ? AppTheme.crimsonPrimary
                         : const Color(0xFF92400E),
@@ -330,10 +353,10 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                 const SizedBox(height: 2),
                 Text(
                   isRejected
-                      ? 'Submit a re-appeal below for the organizing committee to reconsider.'
+                      ? '${_rejectionReason}You can ask the organisers for a new review.'
                       : 'The organizing committee is reviewing your registration. We will notify you once approved.',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: isRejected
                         ? AppTheme.charcoalBody
                         : const Color(0xFF78350F),
@@ -364,313 +387,368 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     final doneCount = _allItems.where((i) => _isDone(i.$1)).length;
     final totalTasks = _allItems.length;
     final pct = totalTasks == 0 ? 0 : ((doneCount / totalTasks) * 100).round();
-    final dutyText = v.dutyStatus == 'ON_DUTY'
-        ? 'On Duty'
+    final onDuty = v.dutyStatus == 'ON_DUTY';
+    final dutyText = onDuty
+        ? 'On duty'
         : v.dutyStatus == 'ON_BREAK'
-        ? 'On Break'
-        : 'Off Duty';
+        ? 'On break'
+        : 'Off duty';
+    final hours = hoursServed(_dashboard!.attendance);
+    final shifts = completedShifts(_dashboard!.attendance).length;
+
+    final (String nTitle, String nText, String nAction, int nTab) = !isApproved
+        ? (
+            isRejected
+                ? 'Application not approved'
+                : 'Application under review',
+            isRejected
+                ? 'Ask the organisers for a new review from the Application tab.'
+                : 'We will notify you as soon as the committee approves you.',
+            'View application',
+            6,
+          )
+        : doneCount < totalTasks
+        ? (
+            'Finish your station checklist',
+            '${totalTasks - doneCount} of $totalTasks pre-race checks are still open.',
+            'Open checklist',
+            3,
+          )
+        : !onDuty
+        ? (
+            'Check in for your shift',
+            'Start your shift when you reach your station.',
+            'Go to shift',
+            1,
+          )
+        : (
+            'You are on duty',
+            'Report anything unusual right away from the incident desk.',
+            'Incident desk',
+            4,
+          );
+
+    Widget stat(String value, String label, IconData icon, Color c) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: AppTheme.cardDecoration,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: c),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.obsidianHeadings,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+            ),
+          ],
+        ),
+      ),
+    );
 
     return RefreshIndicator(
       onRefresh: _fetchDashboard,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 32),
         children: [
-          _pendingBanner(isApproved, isRejected),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              MetricBadge(
-                label: isApproved
-                    ? 'Approved'
-                    : (isRejected ? 'Rejected' : 'Application Under Review'),
-                variant: isApproved
-                    ? BadgeVariant.success
-                    : (isRejected
-                          ? BadgeVariant.primary
-                          : BadgeVariant.warning),
-              ),
-              MetricBadge(
-                label: v.rolePreference,
-                variant: BadgeVariant.primary,
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _pendingBanner(isApproved, isRejected),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Welcome, ${v.fullName}',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: AppTheme.obsidianHeadings,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'ID: ${_volId(v)} · Race Day: Sun, 21 Nov · Briefing: 20 Nov, 3:00 pm',
-            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-          ),
-          const SizedBox(height: 14),
-
-          // 2x2 KPI Grid
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.6,
-            children: [
-              _kpiBox(
-                'DUTY STATUS',
-                dutyText,
-                isApproved ? 'Ready for shift' : 'Shift pending',
-                Icons.schedule_rounded,
-              ),
-              _kpiBox(
-                'ASSIGNED STATION',
-                v.assignedStation ?? 'Unassigned',
-                'Sector: ${v.assignedSector ?? 'TBA'}',
-                Icons.location_on_outlined,
-              ),
-              _kpiBox(
-                'SUPERVISOR',
-                v.supervisorName ?? 'Volunteer Desk',
-                v.supervisorPhone ?? 'Assigned race week',
-                Icons.person_outline_rounded,
-              ),
-              _kpiBox(
-                'HOURS SERVED',
-                _hoursServed().toStringAsFixed(2),
-                '${_dashboard!.attendance.length} shifts • ${_dashboard!.incidents.length} incidents',
-                Icons.military_tech_outlined,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Checklist Progress Card
-          StatusCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'CHECKLIST PROGRESS',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.slateMuted,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.inputFill,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$pct%',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
+          // Crew hero.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: HeroCard(
+              gradient: AppTheme.nightGradient,
+              onTap: () => _tabCtrl.animateTo(2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: StatusPill(
+                            isApproved
+                                ? dutyText
+                                : (isRejected ? 'Not approved' : 'Under review'),
+                            color: onDuty
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFFFBBF24),
+                            icon: onDuty
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.schedule_rounded,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      '$doneCount',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.qr_code_2_rounded,
+                        color: Colors.white,
+                        size: 26,
                       ),
-                    ),
-                    Text(
-                      ' / $totalTasks',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.slateMuted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: totalTasks == 0 ? 0 : doneCount / totalTasks,
-                    minHeight: 7,
-                    backgroundColor: AppTheme.inputFill,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppTheme.crimsonPrimary,
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    (v.assignedRole ?? v.rolePreference).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      letterSpacing: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFF2C46A),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Complete every pre-race verification item at your station',
-                  style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Checklist Breakdown Donut
-          StatusCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Checklist Breakdown',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 90,
-                      height: 90,
-                      child: CustomPaint(
-                        painter: _VolunteerDonutPainter(
-                          doneFraction: totalTasks == 0
-                              ? 0
-                              : doneCount / totalTasks,
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '$totalTasks',
-                                style: const TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              const Text(
-                                'TASKS',
-                                style: TextStyle(
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.slateMuted,
-                                ),
-                              ),
-                            ],
-                          ),
+                  const SizedBox(height: 4),
+                  Text(
+                    v.fullName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.6,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Crew ID ${_volId(v)}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xB3FFFFFF),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _heroFact(
+                          v.assignedStation ?? 'Unassigned',
+                          'Station',
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          _legendRow(
-                            AppTheme.successGreen,
-                            'Completed',
-                            '$doneCount ($pct%)',
-                          ),
-                          const SizedBox(height: 8),
-                          _legendRow(
-                            AppTheme.stupaGoldDark,
-                            'Remaining',
-                            '${totalTasks - doneCount} (${100 - pct}%)',
-                          ),
-                        ],
+                      Expanded(
+                        child: _heroFact(v.assignedSector ?? 'TBA', 'Sector'),
                       ),
+                      Expanded(
+                        child: _heroFact(shiftLabel(v) ?? 'TBC', 'Shift'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Next step.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      IconTile(
+                        Icons.bolt_rounded,
+                        color: AppTheme.crimsonPrimary,
+                        size: 34,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'NEXT STEP',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.crimsonPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    nTitle,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      color: AppTheme.obsidianHeadings,
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    nText,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      color: AppTheme.charcoalBody,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => _tabCtrl.animateTo(nTab),
+                      child: Text(nAction),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                stat(
+                  hours.toStringAsFixed(1),
+                  'Hours',
+                  Icons.timer_outlined,
+                  AppTheme.crimsonPrimary,
+                ),
+                const SizedBox(width: 8),
+                stat(
+                  '$shifts',
+                  'Shifts',
+                  Icons.event_available_outlined,
+                  AppTheme.successGreen,
+                ),
+                const SizedBox(width: 8),
+                stat(
+                  '$pct%',
+                  'Checklist',
+                  Icons.checklist_rounded,
+                  AppTheme.stupaGold,
+                ),
+                const SizedBox(width: 8),
+                stat(
+                  '${_dashboard!.incidents.length}',
+                  'Incidents',
+                  Icons.report_gmailerrorred_rounded,
+                  const Color(0xFF1D4ED8),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-
-          // Quick Actions 2x2
-          StatusCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Quick actions',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 2.1,
-                  children: [
-                    _quickCard(
-                      'Shift Control',
-                      'Check in / out',
-                      () => _tabCtrl.animateTo(1),
-                    ),
-                    _quickCard(
-                      'Station Checklist',
-                      '$doneCount/$totalTasks done',
-                      () => _tabCtrl.animateTo(3),
-                    ),
-                    _quickCard(
-                      'Crew Badge',
-                      'QR pass & cert',
-                      () => _tabCtrl.animateTo(2),
-                    ),
-                    _quickCard(
-                      'Incident Desk',
-                      'Report or track',
-                      () => _tabCtrl.animateTo(4),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          const GroupLabel('Crew tools'),
+          ShortcutGrid(
+            tiles: [
+              ShortcutTile(
+                icon: Icons.schedule_rounded,
+                label: 'Shift control',
+                color: AppTheme.crimsonPrimary,
+                onTap: () => _tabCtrl.animateTo(1),
+              ),
+              ShortcutTile(
+                icon: Icons.qr_code_2_rounded,
+                label: 'Crew badge',
+                color: AppTheme.stupaGold,
+                onTap: () => _tabCtrl.animateTo(2),
+              ),
+              ShortcutTile(
+                icon: Icons.checklist_rounded,
+                label: 'Checklist',
+                color: AppTheme.successGreen,
+                onTap: () => _tabCtrl.animateTo(3),
+              ),
+              ShortcutTile(
+                icon: Icons.report_gmailerrorred_rounded,
+                label: 'Incidents',
+                color: AppTheme.errorRed,
+                onTap: () => _tabCtrl.animateTo(4),
+              ),
+              ShortcutTile(
+                icon: Icons.menu_book_outlined,
+                label: 'Field manual',
+                color: const Color(0xFF1D4ED8),
+                onTap: () => _tabCtrl.animateTo(5),
+              ),
+              ShortcutTile(
+                icon: Icons.assignment_ind_outlined,
+                label: 'Application',
+                color: const Color(0xFF7C3AED),
+                onTap: () => _tabCtrl.animateTo(6),
+              ),
+            ],
+          ),
+          const GroupLabel('Your assignment'),
+          GroupCard(
+            children: [
+              NavRow(
+                icon: Icons.person_outline_rounded,
+                color: const Color(0xFF1D4ED8),
+                title: v.supervisorName ?? 'Volunteer desk',
+                subtitle:
+                    'Supervisor${v.supervisorPhone != null ? ' · ${v.supervisorPhone}' : ''}',
+              ),
+              NavRow(
+                icon: Icons.location_on_outlined,
+                color: AppTheme.crimsonPrimary,
+                title: v.assignedStation ?? 'Awaiting deployment',
+                subtitle: 'Sector ${v.assignedSector ?? 'to be assigned'}',
+              ),
+              NavRow(
+                icon: Icons.campaign_outlined,
+                color: AppTheme.stupaGold,
+                title: 'Briefing',
+                subtitle: briefingLine,
+              ),
+            ],
           ),
           const SizedBox(height: 14),
-          _milestonesCard(isApproved, isRejected),
-          const SizedBox(height: 14),
-
-          // Milestones & Assignment Details
-          StatusCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Assignment Details',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                _detailRow('Volunteer ID', _volId(v)),
-                _detailRow('Assigned Role', v.assignedRole ?? v.rolePreference),
-                _detailRow(
-                  'Station',
-                  v.assignedStation ?? 'Awaiting deployment',
-                ),
-                _detailRow('Sector', v.assignedSector ?? 'To be assigned'),
-                _detailRow('Briefing Venue', 'Rajgir Sports Complex'),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _milestonesCard(isApproved, isRejected),
           ),
         ],
       ),
     );
   }
+
+  Widget _heroFact(String value, String label) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        style: const TextStyle(fontSize: 11, color: Color(0xB3FFFFFF)),
+      ),
+    ],
+  );
 
   // ── 2. SHIFT CONTROL TAB ───────────────────────────────────────────────────
   Widget _buildShiftTab() {
@@ -678,8 +756,6 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     final statusLower = (v.status ?? 'pending').toLowerCase();
     final isApproved = statusLower == 'approved';
     final isRejected = statusLower == 'rejected';
-    final isCheckedIn = _dashboard!.attendance.any((a) => a.checkOutAt == null);
-    final checkInOpen = _dashboard!.checkInOpen;
 
     return RefreshIndicator(
       onRefresh: _fetchDashboard,
@@ -687,16 +763,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(isApproved, isRejected),
-          const Text(
-            'Duty & Shift Attendance',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Check in and out of your station and toggle your live duty status.',
-            style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
-          ),
-          const SizedBox(height: 14),
+          const TabIntro('Your shift', subtitle: 'Check in and out at your station and set your duty status.'),
           if (!isApproved)
             StatusCard(
               child: Column(
@@ -709,7 +776,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                         'Shift Tools Locked',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       MetricBadge(
@@ -719,12 +786,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Race-day check-in and live duty status unlock once your application is approved and race week begins.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.slateMuted,
-                    ),
+                    style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
                   ),
                   const SizedBox(height: 12),
                   CustomButton(
@@ -735,188 +799,16 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
               ),
             )
           else ...[
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    v.assignedStation ?? 'Assigned station pending',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Role: ${v.assignedRole ?? v.rolePreference}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFFCBD5E1),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: isCheckedIn
-                              ? () => _changeDutyStatus('ON_DUTY')
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: v.dutyStatus == 'ON_DUTY'
-                                ? AppTheme.successGreen
-                                : Colors.white12,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text(
-                            'ON DUTY',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: isCheckedIn
-                              ? () => _changeDutyStatus('ON_BREAK')
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: v.dutyStatus == 'ON_BREAK'
-                                ? AppTheme.warningOrange
-                                : Colors.white12,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text(
-                            'ON BREAK',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            _shiftCard(),
             const SizedBox(height: 12),
-            StatusCard(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isCheckedIn ? 'Checked In' : 'Shift Standby',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          isCheckedIn
-                              ? 'Active at station'
-                              : (checkInOpen
-                                    ? 'Tap to check in'
-                                    : 'Opens race week'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.slateMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  CustomButton(
-                    text: isCheckedIn
-                        ? 'Check Out'
-                        : (checkInOpen ? 'Check In' : 'Race Week'),
-                    variant: isCheckedIn
-                        ? ButtonVariant.outline
-                        : ButtonVariant.primary,
-                    height: 40,
-                    onPressed: isCheckedIn
-                        ? _handleCheckOut
-                        : (checkInOpen ? _handleCheckIn : null),
-                  ),
-                ],
-              ),
-            ),
+            SosCard(station: v.assignedStation, onSent: _fetchDashboard),
+            const SizedBox(height: 12),
+            _attendanceCard(),
           ],
           const SizedBox(height: 12),
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.crimsonSoft,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.crimsonBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.emergency_outlined,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Emergency SOS Dispatch',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Direct digital alert to Race Control with live station geolocation. In critical life-safety situations, always call emergency hotlines immediately.',
-                  style: TextStyle(fontSize: 12.5, height: 1.4),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ReportIncidentScreen(sos: true),
-                        ),
-                      );
-                      _fetchDashboard();
-                    },
-                    icon: const Icon(Icons.sos_rounded),
-                    label: const Text('SOS · Alert race control now'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Ambulance 108  ·  Emergency 112',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.crimsonPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
           StatusCard(
-            backgroundColor: const Color(0xFFF8FAFC),
-            child: const Row(
+            backgroundColor: AppTheme.inputFill,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
@@ -939,6 +831,123 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     );
   }
 
+  Widget _shiftCard() {
+    final v = _dashboard!.volunteer;
+    final text = Theme.of(context).textTheme;
+    final open = _dashboard!.attendance
+        .where((a) => a.checkOutAt == null)
+        .firstOrNull;
+    final checkInOpen = _dashboard!.checkInOpen;
+    final phone = v.supervisorPhone ?? '';
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            v.assignedStation ?? 'Station not assigned yet',
+            style: text.titleLarge,
+          ),
+          Text(
+            'Role: ${v.assignedRole ?? v.rolePreference}',
+            style: text.bodyMedium,
+          ),
+          Text(
+            shiftLabel(v) ?? 'Shift time to be confirmed by your supervisor',
+            style: text.bodyMedium,
+          ),
+          const Divider(height: 24),
+          Text(switch (v.dutyStatus) {
+            'ON_DUTY' => 'On duty',
+            'ON_BREAK' => 'On break',
+            _ => 'Off duty',
+          }, style: text.titleMedium),
+          if (open != null) _ShiftClock(open.checkInAt),
+          const SizedBox(height: 12),
+          if (open == null) ...[
+            ElevatedButton.icon(
+              onPressed: checkInOpen && !_busy ? _handleCheckIn : null,
+              icon: const Icon(Icons.login_rounded, size: 18),
+              label: const Text('Check in'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              checkInOpen
+                  ? 'Your location is recorded at check-in if you allow it.'
+                  : 'Check-in opens during race week (expo, setup and race day). Your location is recorded at check-in if you allow it.',
+              style: text.bodySmall,
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (value, label) in const [
+                  ('ON_DUTY', 'On duty'),
+                  ('ON_BREAK', 'On break'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: v.dutyStatus == value,
+                    onSelected: _busy || v.dutyStatus == value
+                        ? null
+                        : (_) => _changeDutyStatus(value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _handleCheckOut,
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: const Text('Check out'),
+            ),
+          ],
+          if ((v.supervisorName ?? '').isNotEmpty) ...[
+            const Divider(height: 24),
+            Text('Station lead: ${v.supervisorName}', style: text.titleSmall),
+            if (phone.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: CallButton(label: 'Call', number: phone),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _attendanceCard() {
+    final all = _dashboard!.attendance;
+    final text = Theme.of(context).textTheme;
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Attendance', style: text.titleMedium),
+          if (all.isEmpty)
+            Text('No shifts recorded yet.', style: text.bodyMedium)
+          else
+            Text(
+              'Total ${formatDuration(timeServed(all, until: DateTime.now()))}',
+              style: text.bodySmall,
+            ),
+          for (final a in all)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${indiaDay(a.checkInAt)}: ${indiaTime(a.checkInAt)} - ${a.checkOutAt == null ? 'now' : indiaTime(a.checkOutAt)}',
+                    style: text.titleSmall,
+                  ),
+                  Text(a.station ?? 'No station', style: text.bodySmall),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   // ── 3. ACCREDITATION BADGE TAB ─────────────────────────────────────────────
   Widget _buildBadgeTab() {
     final v = _dashboard!.volunteer;
@@ -953,8 +962,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         _pendingBanner(isApproved, isRejected),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: AppTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           clipBehavior: Clip.antiAlias,
@@ -962,35 +971,33 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             children: [
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                  ),
-                ),
+                decoration: BoxDecoration(color: AppTheme.darkPanel),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'RAJGIR MARATHON 2027',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFCBD5E1),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rajgir Marathon 2027',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.borderLight,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'OFFICIAL CREW PASS',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                          Text(
+                            'Official crew pass',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -998,13 +1005,13 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white12,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         volId,
                         style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -1021,26 +1028,26 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       height: 92,
                       decoration: BoxDecoration(
                         color: AppTheme.baseCanvas,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppTheme.borderLight),
                       ),
                       child: isApproved
                           ? Center(
                               child: QrImageView(
-                                data: 'RAJGIR-VOL:$volId',
+                                data: 'RAJGIR-VOLUNTEER:${v.id}',
                                 size: 80,
                               ),
                             )
-                          : const Center(
+                          : Center(
                               child: Padding(
                                 padding: EdgeInsets.all(8),
                                 child: Text(
                                   'QR issued\nupon approval',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     color: AppTheme.slateMuted,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -1055,7 +1062,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                             v.fullName,
                             style: const TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -1064,13 +1071,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                             runSpacing: 4,
                             children: [
                               MetricBadge(
-                                label: v.rolePreference,
+                                label: v.assignedRole ?? v.rolePreference,
                                 variant: BadgeVariant.primary,
                               ),
                               MetricBadge(
                                 label: isApproved
                                     ? 'Approved'
-                                    : 'Pending Review',
+                                    : isRejected
+                                    ? 'Not approved'
+                                    : 'Pending review',
                                 variant: isApproved
                                     ? BadgeVariant.success
                                     : BadgeVariant.warning,
@@ -1079,9 +1088,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'T-Shirt Size: ${v.tShirtSize} · Kit at Briefing',
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            '${shiftLabel(v) ?? 'Shift: assigned before race week'}\nT-shirt size: ${v.tShirtSize} · Kit at briefing',
+                            style: TextStyle(
+                              fontSize: 12,
                               color: AppTheme.slateMuted,
                             ),
                           ),
@@ -1103,11 +1112,11 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'SECTOR',
                             style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.slateMuted,
                             ),
                           ),
@@ -1115,7 +1124,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                             v.assignedSector ?? 'Pending',
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -1125,11 +1134,11 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Text(
+                          Text(
                             'STATION',
                             style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.slateMuted,
                             ),
                           ),
@@ -1137,7 +1146,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                             v.assignedStation ?? 'TBA',
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -1150,40 +1159,59 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
           ),
         ),
         const SizedBox(height: 14),
-        StatusCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Service Certificate',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+        _certificateCard(),
+      ],
+    );
+  }
+
+  Widget _certificateCard() {
+    final v = _dashboard!.volunteer;
+    final attendance = _dashboard!.attendance;
+    final shifts = completedShifts(attendance).length;
+    final hours = hoursServed(attendance).toStringAsFixed(1);
+    final ready = certificateReady(attendance);
+    final text = Theme.of(context).textTheme;
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Certificate of appreciation', style: text.titleMedium),
+          const SizedBox(height: 12),
+          _detailRow('Completed shifts', '$shifts'),
+          _detailRow('Hours served', hours),
+          Text(
+            ready
+                ? 'Your certificate is ready. You can print it or save it as a PDF.'
+                : 'Your certificate unlocks after race day (21 Nov 2027) once at least one shift is checked in and out here.',
+            style: text.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: !ready
+                ? null
+                : () => runWithSnack(
+                    context,
+                    () => printPdf(
+                      certificatePdf(
+                        name: v.fullName,
+                        role: v.assignedRole ?? v.rolePreference,
+                        volunteerId: _volId(v),
+                        hours: hours,
+                        shifts: shifts,
+                        station: v.assignedStation ?? '',
+                        issuedOn: indiaDay(DateTime.now().toIso8601String()),
                       ),
+                      'rajgir-volunteer-certificate',
                     ),
                   ),
-                  MetricBadge(label: 'LOCKED', variant: BadgeVariant.neutral),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _detailRow(
-                'Completed Shifts',
-                '${_dashboard!.attendance.length} shift(s)',
-              ),
-              _detailRow('Certificate Status', 'Unlocks After Race'),
-              const SizedBox(height: 6),
-              const Text(
-                'Certificates unlock after race day (21 Nov 2027) once your shifts are checked in and out.',
-                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-              ),
-            ],
+            icon: Icon(
+              ready ? Icons.print_outlined : Icons.lock_outline_rounded,
+              size: 18,
+            ),
+            label: const Text('Print / save PDF'),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1195,7 +1223,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     final isRejected = statusLower == 'rejected';
     final incidents = _dashboard!.incidents;
     final openCount = incidents.where((i) => i.status != 'RESOLVED').length;
-    final sosCount = incidents.where((i) => i.isSos).length;
+    final sosCount = incidents
+        .where((i) => i.isSos || i.severity == 'CRITICAL')
+        .length;
 
     return RefreshIndicator(
       onRefresh: _fetchDashboard,
@@ -1203,6 +1233,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(isApproved, isRejected),
+          const TabIntro('Incident desk', subtitle: 'Report problems on your course and track what you raised.'),
           Row(
             children: [
               Expanded(
@@ -1243,7 +1274,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                         'Incident Desk Inactive',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       MetricBadge(
@@ -1253,109 +1284,102 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Real-time incident reporting opens once your volunteer application is approved.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.slateMuted,
-                    ),
+                    style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
                   ),
                 ],
               ),
             )
-          else
+          else ...[
             CustomButton(
-              text: 'Report New Incident / SOS',
-              icon: Icons.emergency_rounded,
+              text: 'Report an incident',
+              icon: Icons.edit_note_rounded,
+              variant: ButtonVariant.outline,
               width: double.infinity,
-              onPressed: () {
-                Navigator.of(context)
-                    .push(
-                      MaterialPageRoute(
-                        builder: (_) => const ReportIncidentScreen(),
-                      ),
-                    )
-                    .then((_) => _fetchDashboard());
-              },
+              onPressed: _reportIncident,
             ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.crimsonSoft,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.crimsonBorder),
+            const SizedBox(height: 12),
+            SosCard(station: v.assignedStation, onSent: _fetchDashboard),
+          ],
+          const SizedBox(height: 16),
+          Text(
+            'At your station',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(
+            'Updated every 20 seconds.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          if (incidents.isEmpty)
+            const EmptyState(
+              icon: Icons.verified_user_outlined,
+              title: 'No incidents logged at your station',
             ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          for (final i in incidents) _incidentCard(i),
+        ],
+      ),
+    );
+  }
+
+  Widget _incidentCard(ApiIncident i) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: StatusCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  color: AppTheme.crimsonPrimary,
-                  size: 19,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Life Safety Urgent Protocol: For life-threatening emergencies, dial 108 (Ambulance) or 112 (Race Control Desk) immediately.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.crimsonPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                if (i.isSos)
+                  const MetricBadge(
+                    label: 'SOS',
+                    variant: BadgeVariant.primary,
                   ),
+                MetricBadge(
+                  label: (incidentSeverityLabels[i.severity] ?? i.severity)
+                      .split(':')
+                      .first,
+                  variant: switch (i.severity) {
+                    'CRITICAL' => BadgeVariant.primary,
+                    'HIGH' => BadgeVariant.warning,
+                    _ => BadgeVariant.neutral,
+                  },
+                ),
+                MetricBadge(
+                  label: switch (i.status) {
+                    'RESOLVED' => 'Resolved',
+                    'ACKNOWLEDGED' => 'Acknowledged',
+                    _ => 'Open',
+                  },
+                  variant: i.status == 'RESOLVED'
+                      ? BadgeVariant.success
+                      : BadgeVariant.warning,
                 ),
               ],
             ),
-          ),
-          if (incidents.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            ...incidents.map(
-              (inc) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: StatusCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          MetricBadge(
-                            label: inc.type,
-                            variant: inc.isSos
-                                ? BadgeVariant.primary
-                                : BadgeVariant.neutral,
-                          ),
-                          MetricBadge(
-                            label: inc.status,
-                            variant: inc.status == 'RESOLVED'
-                                ? BadgeVariant.success
-                                : BadgeVariant.warning,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        inc.description,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        '${inc.location} • ${inc.severity}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            const SizedBox(height: 8),
+            Text(i.description, style: text.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              [
+                incidentTypeLabels[i.type] ?? i.type,
+                indiaDateTime(i.createdAt),
+                i.location,
+                if ((i.runnerBib ?? '').isNotEmpty) 'Bib ${i.runnerBib}',
+              ].where((t) => t.isNotEmpty).join(' · '),
+              style: text.bodySmall,
             ),
+            if ((i.resolutionNote ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Race control: ${i.resolutionNote}', style: text.bodyMedium),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1368,6 +1392,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   );
   List<(String, String)> get _allItems => [for (final g in _groups) ...g.items];
   bool _isDone(String id) {
+    if (_ticks[id] case final ticked?) return ticked;
     final v = _dashboard?.volunteer.checklist[id];
     return v != null && v != false;
   }
@@ -1375,6 +1400,19 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   Widget _buildChecklistTab() {
     final v = _dashboard!.volunteer;
     final statusLower = (v.status ?? 'pending').toLowerCase();
+    if (statusLower != 'approved') {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _pendingBanner(false, statusLower == 'rejected'),
+          const EmptyState(
+            icon: Icons.lock_outline_rounded,
+            title: 'Checklist inactive',
+            message: 'Once your volunteer application is approved, your station checklist will activate here.',
+          ),
+        ],
+      );
+    }
     final items = _allItems;
     final done = items.where((i) => _isDone(i.$1)).length;
     final pct = items.isEmpty ? 0.0 : done / items.length;
@@ -1385,24 +1423,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(statusLower == 'approved', statusLower == 'rejected'),
-          const Text(
-            'Station Operations Checklist',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.obsidianHeadings,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Interactive operational protocol for your assigned role ($role). Ticked items save automatically to your profile.',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppTheme.slateMuted,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 14),
+          TabIntro('Station checklist', subtitle: 'For your role: $role. Ticks save automatically.'),
           StatusCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1414,15 +1435,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                         'Task Completion Status',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     Text(
                       '${(pct * 100).round()}% Completed',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.crimsonPrimary,
                       ),
                     ),
@@ -1437,10 +1458,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                 const SizedBox(height: 6),
                 Text(
                   '$done of ${items.length} mandatory checks completed',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                 ),
               ],
             ),
@@ -1455,28 +1473,30 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                     child: Text(
                       g.title,
                       style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   Text(
                     '${g.items.where((i) => _isDone(i.$1)).length}/${g.items.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.slateMuted,
                     ),
                   ),
                 ],
               ),
             ),
-            Container(
+            Card(
               margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderLight),
+              color: AppTheme.surfaceElevated,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppTheme.borderLight),
               ),
               child: Column(
                 children: [
@@ -1503,9 +1523,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
               ),
             ),
           ],
-          const Text(
+          Text(
             'Changes to checkboxes are synchronized live to Race Operations Control.',
-            style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -1524,40 +1544,19 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Field Standard Operating Procedures (SOP)',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.obsidianHeadings,
-          ),
+        TabIntro(
+          'Field manual',
+          subtitle: 'Read all ${kSopSections.length} modules before your briefing. Ask your station supervisor if anything is unclear.',
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Comprehensive operational guidelines, heat illness diagnosis, lost person recovery, hydration setups, and radio communication etiquette.',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AppTheme.slateMuted,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 12),
-        StatusCard(
-          backgroundColor: AppTheme.warmHeritage,
-          child: Text(
-            'Every crew member is required to read through these ${kSopSections.length} essential protocol modules before their briefing. '
-            'If you have questions about specific procedures, coordinate with your Station Supervisor or reach out to the Volunteer Helpdesk.',
-            style: const TextStyle(fontSize: 12.5, height: 1.45),
-          ),
-        ),
-        const SizedBox(height: 12),
         for (var i = 0; i < kSopSections.length; i++)
-          Container(
+          Card(
             margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.borderLight),
+            color: AppTheme.surfaceElevated,
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppTheme.borderLight),
             ),
             child: Theme(
               data: Theme.of(context)
@@ -1568,9 +1567,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                   backgroundColor: AppTheme.crimsonSoft,
                   child: Text(
                     '${i + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.crimsonPrimary,
                     ),
                   ),
@@ -1579,15 +1578,12 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                   kSopSections[i].title,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 subtitle: Text(
                   kSopSections[i].summary,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -1605,7 +1601,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                               color: b.tone == 'error'
                                   ? AppTheme.crimsonSoft
                                   : AppTheme.stupaGoldLight,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1617,7 +1613,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                                 b.heading!,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: b.tone == 'error'
                                       ? AppTheme.crimsonPrimary
                                       : AppTheme.obsidianHeadings,
@@ -1633,14 +1629,14 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                                   const Text(
                                     '•  ',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   Expanded(
                                     child: Text(
                                       p,
                                       style: const TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         height: 1.45,
                                       ),
                                     ),
@@ -1688,7 +1684,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                     '$n',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: current ? Colors.white : AppTheme.slateMuted,
                     ),
                   ),
@@ -1701,16 +1697,13 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   sub,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                 ),
               ],
             ),
@@ -1726,17 +1719,17 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       children: [
         const Text(
           'Application Status & Details',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(
           'Ref: ${_volId(v)}',
-          style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+          style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
         ),
         const SizedBox(height: 12),
         StatusCard(
           backgroundColor: approved
-              ? const Color(0xFFF0FDF4)
+              ? AppTheme.successSoft
               : (rejected ? AppTheme.crimsonSoft : AppTheme.stupaGoldLight),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1749,7 +1742,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                           : 'Application Under Review'),
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1757,9 +1750,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                 approved
                     ? 'Congratulations, ${v.fullName}! You have been accepted for ${v.assignedRole ?? v.rolePreference}. Your official accreditation pass and station tools are ready.'
                     : rejected
-                    ? 'Your application was not approved this time. You can re-apply for review.'
-                    : 'The volunteer coordination team is reviewing your application.',
-                style: const TextStyle(fontSize: 12.5, height: 1.45),
+                    ? 'Your application was not approved this time.${(v.rejectionNote ?? '').isEmpty ? '' : ' Reason: ${v.rejectionNote}.'} You can ask for a new review.'
+                    : 'The organisers are reviewing your application for ${v.rolePreference}. This usually takes 48 to 72 hours, and you will be notified once it is decided.',
+                style: const TextStyle(fontSize: 13, height: 1.45),
               ),
               if (approved) ...[
                 const SizedBox(height: 8),
@@ -1785,7 +1778,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             children: [
               const Text(
                 'Application Lifecycle',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
               step(1, 'Application Submitted', 'Completed on $submitted', true),
@@ -1817,7 +1810,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             children: [
               const Text(
                 'Role Preferences & Availability',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               _detailRow('Preferred Duty', v.rolePreference),
@@ -1838,9 +1831,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                 v.availability.isEmpty ? '-' : v.availability.join(', '),
               ),
               _detailRow(
+                'Assigned Shift',
+                shiftLabel(v) ?? 'Will be confirmed at volunteer briefing',
+              ),
+              _detailRow(
                 'Station Lead',
                 v.supervisorName ?? 'Assigned before race week',
               ),
+              if ((v.supervisorPhone ?? '').isNotEmpty)
+                CallButton(label: 'Call', number: v.supervisorPhone!),
             ],
           ),
         ),
@@ -1849,8 +1848,33 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
           backgroundColor: AppTheme.warmHeritage,
           child: Text(
             'Volunteer Kit Collection & Briefing: approved volunteers receive an official Rajgir Marathon Crew T-shirt (Size ${v.tShirtSize}), '
-            'accreditation security pass with lanyard, cap, and volunteer handbook. Kit handover takes place during the official volunteer briefing.',
-            style: const TextStyle(fontSize: 12.5, height: 1.45),
+            'accreditation security pass with lanyard, cap, and volunteer handbook. Kit handover takes place at the volunteer briefing: $briefingLine.',
+            style: const TextStyle(fontSize: 13, height: 1.45),
+          ),
+        ),
+        const SizedBox(height: 14),
+        StatusCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Need to update information?',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Submitted applications cannot be edited online. Email the help desk with your reference ${_volId(v)} and the correction needed.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              TextButton(
+                onPressed: () => sendMail(
+                  context,
+                  EventContacts.helpEmail,
+                  'Volunteer ${_volId(v)}: correction',
+                ),
+                child: const Text(EventContacts.helpEmail),
+              ),
+            ],
           ),
         ),
       ],
@@ -1871,8 +1895,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Volunteer Crew Profile Details',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                'Crew profile',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               _detailRow('Full Name', v.fullName),
@@ -1913,7 +1937,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
           child: const Text(
             'Fixed Operational Parameters: your volunteer role, allotted station, and shift timings are coordinated centrally by Race Operations Control. '
             'For urgent station reassignments or schedule adjustments, contact your supervisor or the volunteer desk.',
-            style: TextStyle(fontSize: 12.5, height: 1.45),
+            style: TextStyle(fontSize: 13, height: 1.45),
           ),
         ),
         const SizedBox(height: 14),
@@ -1937,16 +1961,6 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         ),
       ],
     );
-  }
-
-  double _hoursServed() {
-    var mins = 0;
-    for (final a in _dashboard!.attendance) {
-      final i = DateTime.tryParse(a.checkInAt);
-      final o = a.checkOutAt == null ? null : DateTime.tryParse(a.checkOutAt!);
-      if (i != null && o != null) mins += o.difference(i).inMinutes;
-    }
-    return mins / 60;
   }
 
   /// Website "Volunteer Milestones & To-Do" list.
@@ -1985,15 +1999,19 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       (
         'Read standard operating procedures',
         'Hydration layout, heat illness, radio etiquette and lost-person procedure. About 10 minutes.',
-        'Action needed',
-        false,
+        briefingPassed() ? 'Done' : 'Action needed',
+        briefingPassed(),
         5,
       ),
       (
         'Attend volunteer briefing & collect kit',
-        'Collect accreditation & T-shirt (size ${v.tShirtSize}) at the volunteer briefing.',
-        'Action needed',
-        false,
+        '$briefingLine. Collect accreditation and T-shirt (size ${v.tShirtSize}).',
+        briefingPassed()
+            ? 'Done'
+            : approved
+            ? 'Action needed'
+            : 'Coming up',
+        briefingPassed(),
         null,
       ),
       (
@@ -2011,12 +2029,12 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         children: [
           const Text(
             'Volunteer Milestones & To-Do',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
           Text(
             '$doneN of ${steps.length} steps complete.',
-            style: const TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
           ),
           const SizedBox(height: 10),
           for (final (title, sub, tag, done, tab) in steps)
@@ -2043,13 +2061,13 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                             title,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             sub,
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: 12,
                               color: AppTheme.slateMuted,
                               height: 1.35,
                             ),
@@ -2062,7 +2080,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       tag,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: done
                             ? AppTheme.successGreen
                             : (tag == 'Action needed'
@@ -2079,64 +2097,6 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     );
   }
 
-  Widget _kpiBox(String label, String value, String sub, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.slateMuted,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              Icon(icon, size: 15, color: AppTheme.slateMuted),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: AppTheme.slateMuted,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _miniStatCard(String label, String value, Color color) {
     return StatusCard(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -2146,93 +2106,20 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             value,
             style: TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: AppTheme.slateMuted,
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _legendRow(Color color, String label, String val) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-        Text(
-          val,
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900),
-        ),
-      ],
-    );
-  }
-
-  Widget _quickCard(String title, String sub, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppTheme.baseCanvas,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderLight),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_rounded,
-              size: 15,
-              color: AppTheme.slateMuted,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -2247,16 +2134,13 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.slateMuted,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -2265,34 +2149,40 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   }
 }
 
-class _VolunteerDonutPainter extends CustomPainter {
-  final double doneFraction;
-  const _VolunteerDonutPainter({required this.doneFraction});
+/// "Checked in at 3:05 AM | 1:02:05 on shift", counting while it is on screen.
+class _ShiftClock extends StatefulWidget {
+  final String since;
+  const _ShiftClock(this.since);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (math.min(size.width, size.height) / 2) - 8;
-    const stroke = 12.0;
-    final rect = Rect.fromCircle(center: center, radius: radius);
+  State<_ShiftClock> createState() => _ShiftClockState();
+}
 
-    final remPaint = Paint()
-      ..color = AppTheme.stupaGoldDark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
-    final donePaint = Paint()
-      ..color = AppTheme.successGreen
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
+class _ShiftClockState extends State<_ShiftClock> {
+  late final Timer _timer = Timer.periodic(
+    const Duration(seconds: 1),
+    (_) => setState(() {}),
+  );
 
-    canvas.drawCircle(center, radius, remPaint);
-    final sweep = doneFraction.clamp(0.0, 1.0) * 2 * math.pi;
-    if (sweep > 0) {
-      canvas.drawArc(rect, -math.pi / 2, sweep, false, donePaint);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _timer;
   }
 
   @override
-  bool shouldRepaint(covariant _VolunteerDonutPainter oldDelegate) =>
-      oldDelegate.doneFraction != doneFraction;
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final start = DateTime.tryParse(widget.since);
+    final on = start == null ? Duration.zero : DateTime.now().difference(start);
+    return Text(
+      'Checked in at ${indiaTime(widget.since)} | ${formatDuration(on.isNegative ? Duration.zero : on)} on shift',
+      style: Theme.of(context).textTheme.bodyMedium,
+    );
+  }
 }

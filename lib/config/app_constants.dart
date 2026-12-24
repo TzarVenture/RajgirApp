@@ -40,43 +40,6 @@ class AppConstants {
     '3XL',
   ];
 
-  // Incident Types for Volunteers & Marshals
-  static const List<String> incidentTypes = [
-    'MEDICAL',
-    'SECURITY',
-    'LOST_PERSON',
-    'COURSE_HAZARD',
-    'HYDRATION',
-    'CROWD',
-    'OTHER',
-  ];
-
-  // Incident Severities
-  static const List<String> incidentSeverities = [
-    'LOW',
-    'MEDIUM',
-    'HIGH',
-    'CRITICAL',
-  ];
-
-  // Volunteer Role Preferences
-  static const List<String> volunteerRolePreferences = [
-    'Hydration Station Marshal',
-    'Route & Direction Guide',
-    'Medical & First-Aid Support',
-    'Baggage & Expo Kit Distribution',
-    'Start & Finish Line Logistics',
-    'Crowd & Cheering Zone',
-  ];
-
-  // Volunteer Availability Slots
-  static const List<String> volunteerAvailabilitySlots = [
-    'Pre-Event Expo (Day -2)',
-    'Pre-Event Setup (Day -1)',
-    'Race Day Morning (04:00 - 12:00)',
-    'Post-Race Teardown (12:00 - 18:00)',
-  ];
-
   // Influencer Platforms
   static const List<String> socialPlatforms = [
     'Instagram',

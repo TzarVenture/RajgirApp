@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:archive/archive.dart';
-import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:xml/xml.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/sheets.dart';
+import '../../models/runner_model.dart';
+import '../../widgets/ui.dart';
 
 /// Bulk roster upload from a .csv or .xlsx file (website GroupRosterManager "Upload CSV / Excel").
 /// Column names match the website template; rows go to POST groups/runners/bulk in batches of 200.
@@ -51,6 +50,30 @@ class BulkRunnerUploadSheet extends StatefulWidget {
     'estimatedFinishTime',
   ];
 
+  /// "o +ve" becomes "O+". Null when the cell is empty or not a blood group:
+  /// it is never guessed, because medical staff rely on it.
+  static String? bloodGroup(String cell) {
+    final v = cell
+        .toUpperCase()
+        .replaceAll(RegExp(r'\s'), '')
+        .replaceAll(RegExp(r'(\+VE|POSITIVE)$'), '+')
+        .replaceAll(RegExp(r'([-−–]VE|NEGATIVE|[−–])$'), '-');
+    return RegExp(r'^(A|B|AB|O)[+-]$').hasMatch(v) ? v : null;
+  }
+
+  /// Names the sheet rows without a usable blood group, or null.
+  static String? bloodGroupProblem(List<Map<String, dynamic>> rows) {
+    final bad = [
+      for (var i = 0; i < rows.length; i++)
+        if (rows[i]['bloodGroup'] == null) i + 2, // Row 1 holds the headers.
+    ];
+    if (bad.isEmpty) return null;
+    final more = bad.length > 5 ? ' and ${bad.length - 5} more' : '';
+    return 'Blood group missing or not recognised in sheet '
+        '${bad.length == 1 ? 'row' : 'rows'} ${bad.take(5).join(', ')}$more. '
+        'Use A+, A-, B+, B-, AB+, AB-, O+ or O-, then choose the file again.';
+  }
+
   @override
   State<BulkRunnerUploadSheet> createState() => _BulkRunnerUploadSheetState();
 }
@@ -60,6 +83,7 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
   List<Map<String, dynamic>> _rows = [];
   String? _error;
   bool _busy = false;
+  bool _showAll = false;
 
   // Website accepts camelCase keys or these human headers.
   static const _aliases = {
@@ -105,114 +129,6 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
     ]..shuffle(r)).join();
   }
 
-  int _colIndex(String ref) {
-    var idx = 0;
-    for (final code in ref.codeUnits) {
-      if (code >= 65 && code <= 90) {
-        idx = idx * 26 + (code - 64);
-      } else if (code >= 97 && code <= 122) {
-        idx = idx * 26 + (code - 96);
-      } else {
-        break;
-      }
-    }
-    return idx > 0 ? idx - 1 : -1;
-  }
-
-  /// Minimal .xlsx reader using archive + xml (avoids the `excel` package's xml <7 conflict with `pdf` >=3.13).
-  List<List<String>> _readXlsx(Uint8List bytes) {
-    final archive = ZipDecoder().decodeBytes(bytes);
-    ArchiveFile? find(String path) {
-      final lower = path.toLowerCase();
-      for (final f in archive) {
-        if (f.name.toLowerCase() == lower) {
-          return f;
-        }
-      }
-      return null;
-    }
-
-    final shared = <String>[];
-    final sst = find('xl/sharedStrings.xml');
-    if (sst != null) {
-      final doc = XmlDocument.parse(
-        utf8.decode(sst.content as List<int>, allowMalformed: true),
-      );
-      for (final si in doc.findAllElements('si')) {
-        shared.add(si.findAllElements('t').map((t) => t.innerText).join());
-      }
-    }
-
-    ArchiveFile? sheet = find('xl/worksheets/sheet1.xml');
-    if (sheet == null) {
-      final sheets =
-          archive
-              .where(
-                (f) =>
-                    f.isFile &&
-                    f.name.toLowerCase().startsWith('xl/worksheets/') &&
-                    f.name.toLowerCase().endsWith('.xml'),
-              )
-              .toList()
-            ..sort((a, b) => a.name.compareTo(b.name));
-      if (sheets.isNotEmpty) {
-        sheet = sheets.first;
-      }
-    }
-    if (sheet == null) {
-      throw const FormatException('No worksheet found in .xlsx file');
-    }
-
-    final doc = XmlDocument.parse(
-      utf8.decode(sheet.content as List<int>, allowMalformed: true),
-    );
-    final rows = <List<String>>[];
-    for (final rowEl in doc.findAllElements('row')) {
-      final values = <int, String>{};
-      var maxCol = -1;
-      for (final c in rowEl.childElements.where((e) => e.name.local == 'c')) {
-        final ref = c.getAttribute('r') ?? '';
-        final col = ref.isNotEmpty ? _colIndex(ref) : maxCol + 1;
-        if (col < 0) {
-          continue;
-        }
-        if (col > maxCol) {
-          maxCol = col;
-        }
-        final type = c.getAttribute('t');
-        String val = '';
-        if (type == 's') {
-          final vEl = c.getElement('v');
-          final i = vEl == null ? -1 : int.tryParse(vEl.innerText.trim()) ?? -1;
-          if (i >= 0 && i < shared.length) {
-            val = shared[i];
-          }
-        } else if (type == 'inlineStr') {
-          val = c.findAllElements('t').map((t) => t.innerText).join();
-        } else if (type == 'b') {
-          final vEl = c.getElement('v');
-          val = vEl?.innerText.trim() == '1' ? 'true' : 'false';
-        } else {
-          final vEl = c.getElement('v');
-          final raw = vEl?.innerText.trim() ?? '';
-          if (type == null && raw.contains('.')) {
-            final d = double.tryParse(raw);
-            val = (d != null && d == d.roundToDouble())
-                ? d.toInt().toString()
-                : raw;
-          } else {
-            val = raw;
-          }
-        }
-        values[col] = val.trim();
-      }
-      if (maxCol >= 0) {
-        rows.add([for (var i = 0; i <= maxCol; i++) values[i] ?? '']);
-      }
-    }
-    return rows;
-  }
-
   /// Excel stores dates as serial numbers when the cell is not date-formatted.
   String _date(String raw) {
     final n = int.tryParse(raw);
@@ -233,21 +149,7 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
     final file = res?.files.single;
     if (file == null || file.bytes == null) return;
     try {
-      final table = <List<String>>[];
-      if (file.extension?.toLowerCase() == 'csv') {
-        final text = utf8
-            .decode(file.bytes!, allowMalformed: true)
-            .replaceFirst('\uFEFF', '');
-        for (final r in const CsvToListConverter(
-          shouldParseNumbers: false,
-          eol: '\n',
-        ).convert(text.replaceAll('\r\n', '\n'))) {
-          table.add(r.map((e) => '$e'.trim()).toList());
-        }
-      } else {
-        table.addAll(_readXlsx(file.bytes!));
-      }
-      table.removeWhere((r) => r.every((c) => c.isEmpty));
+      final table = readSheet(file.name, file.bytes!);
       if (table.length < 2) {
         setState(() {
           _fileName = file.name;
@@ -280,9 +182,7 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
           'dateOfBirth': _date(get(r, 'dateOfBirth')),
           'gender': get(r, 'gender').isEmpty ? 'Male' : get(r, 'gender'),
           'bibName': bib.toUpperCase().substring(0, math.min(20, bib.length)),
-          'bloodGroup': get(r, 'bloodGroup').isEmpty
-              ? 'O+'
-              : get(r, 'bloodGroup'),
+          'bloodGroup': BulkRunnerUploadSheet.bloodGroup(get(r, 'bloodGroup')),
           'tshirtSize':
               (get(r, 'tshirtSize').isEmpty ? 'M' : get(r, 'tshirtSize'))
                   .toUpperCase(),
@@ -307,6 +207,8 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
       setState(() {
         _fileName = file.name;
         _rows = rows;
+        _showAll = false;
+        _error = BulkRunnerUploadSheet.bloodGroupProblem(rows);
       });
     } catch (_) {
       setState(() {
@@ -318,10 +220,60 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
     }
   }
 
+  Future<void> _saveTemplate() async {
+    final races = RaceCategoryCatalog.current;
+    final csv = toCsv(BulkRunnerUploadSheet.columns, [
+      [
+        'Aarav',
+        'Kumar',
+        'aarav.kumar@example.com',
+        '9876543210',
+        _password(),
+        races.isEmpty ? '10 KM' : races.first.distance,
+        '2004-05-14',
+        'Male',
+        'AARAV K',
+        'O+',
+        'M',
+        'Sunita Devi',
+        widget.defaultRelation,
+        '9876543211',
+        '',
+        widget.defaultCity,
+        widget.defaultState,
+        widget.defaultPincode,
+        '',
+      ],
+    ]);
+    try {
+      final path = await FilePicker.platform.saveFile(
+        fileName: 'rajgir-runner-template.csv',
+        type: FileType.custom,
+        allowedExtensions: const ['csv'],
+        // The mark lets Excel read names in any script.
+        bytes: utf8.encode('\uFEFF$csv'),
+      );
+      if (path != null && mounted) {
+        showSnack(context, 'Template saved. Replace the example row.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = 'The template could not be saved on this phone.',
+        );
+      }
+    }
+  }
+
   int get _missingPwd =>
       _rows.where((r) => (r['password'] as String).length < 8).length;
 
   Future<void> _submit() async {
+    final blood = BulkRunnerUploadSheet.bloodGroupProblem(_rows);
+    if (blood != null) {
+      setState(() => _error = blood);
+      return;
+    }
     if (_missingPwd > 0) {
       setState(
         () => _error =
@@ -371,13 +323,13 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
           children: [
             const Text(
               'Upload CSV / Excel',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
               'Register many ${label}s at once. Each row gets its own runner login with the email and password in the sheet.',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: 13,
                 color: AppTheme.slateMuted,
                 height: 1.4,
               ),
@@ -387,7 +339,7 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.inputFill,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Column(
@@ -395,42 +347,26 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
                 children: [
                   const Text(
                     'Columns (first row = headers)',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     BulkRunnerUploadSheet.columns.join(', '),
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: 12,
                       color: AppTheme.charcoalBody,
                       height: 1.4,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Dates as YYYY-MM-DD. Blank city/state/pincode/relation use your organisation defaults.',
                     style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
                   ),
                   TextButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(
-                        ClipboardData(
-                          text: BulkRunnerUploadSheet.columns.join(','),
-                        ),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Header row copied. Paste it into row 1 of your sheet.',
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const Text('Copy header row'),
+                    onPressed: _saveTemplate,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Save a template'),
                   ),
                 ],
               ),
@@ -445,9 +381,9 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.errorRed,
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -458,37 +394,33 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
                 '${_rows.length} row(s) ready',
                 style: const TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
-              for (final r in _rows.take(5))
+              for (final r in _showAll ? _rows : _rows.take(5))
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline_rounded),
                   title: Text(
                     '${r['firstName']} ${r['lastName']}'.trim(),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text('${r['email']} · ${r['categoryDistance']}'),
+                  subtitle: Text(
+                    '${r['email']} · ${r['categoryDistance']}${(r['password'] as String).length < 8 ? ' · No valid password' : ''}',
+                  ),
                 ),
-              if (_rows.length > 5)
-                Text(
-                  '+ ${_rows.length - 5} more',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
+              if (_rows.length > 5 && !_showAll)
+                TextButton(
+                  onPressed: () => setState(() => _showAll = true),
+                  child: Text('Show all ${_rows.length}'),
                 ),
               if (_missingPwd > 0) ...[
                 const SizedBox(height: 8),
                 Text(
                   '$_missingPwd row(s) have no valid password.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.stupaGoldDark,
-                  ),
+                  style: TextStyle(fontSize: 13, color: AppTheme.stupaGoldDark),
                 ),
                 TextButton.icon(
                   onPressed: () => setState(() {
@@ -497,7 +429,7 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
                         r['password'] = _password();
                       }
                     }
-                    _error = null;
+                    _error = BulkRunnerUploadSheet.bloodGroupProblem(_rows);
                   }),
                   icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
                   label: const Text('Auto-fill empty passwords'),

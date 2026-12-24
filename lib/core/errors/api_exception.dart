@@ -12,3 +12,12 @@ class ApiException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Something the person can put right. The message is shown to them as it is.
+class InputProblem implements Exception {
+  final String message;
+  const InputProblem(this.message);
+
+  @override
+  String toString() => message;
+}

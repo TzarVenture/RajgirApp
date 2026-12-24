@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../core/utils/registration_guard.dart';
+import '../../models/race_entry_rules.dart';
 import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
-import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/ui.dart';
+import 'late_entry.dart';
 import 'runner_dashboard_screen.dart';
 import 'runner_payment_screen.dart';
 
@@ -37,7 +37,13 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   late String _selectedDistance;
   List<RaceCategory> _categories = RaceCategoryCatalog.current;
   bool _pickRaceLater = false;
-  List<Map<String, dynamic>> _appeals = [];
+  List<Appeal> _appeals = [];
+  bool _racesLoading = true;
+  bool _racesFailed = false;
+
+  /// The built-in races are only a placeholder: nothing can be picked until the server answered.
+  List<RaceCategory> get _races =>
+      RaceCategoryCatalog.isLive ? _categories : const [];
 
   // Step 2: Personal Details
   final _firstNameController = TextEditingController();
@@ -53,7 +59,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
 
   // Step 3: Bib & Medical
   final _bibNameController = TextEditingController();
-  String _selectedBloodGroup = 'B+';
+
+  /// Never preselected: medical staff rely on it.
+  String? _selectedBloodGroup;
   String _selectedTshirtSize = 'L';
   final _emergencyNameController = TextEditingController();
   final _emergencyRelationController = TextEditingController(text: 'Parent');
@@ -89,6 +97,10 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       if (mounted && live.isNotEmpty) {
         setState(() {
           _categories = live;
+          final wanted = widget.initialDistance;
+          if (_racesLoading && live.any((c) => c.distance == wanted)) {
+            _selectedDistance = wanted!;
+          }
           if (!_categories.any((c) => c.distance == _selectedDistance)) {
             _selectedDistance = _categories.first.distance;
           }
@@ -106,7 +118,11 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           }
         });
       }
-    } catch (_) {}
+      _racesFailed = false;
+    } catch (_) {
+      _racesFailed = !RaceCategoryCatalog.isLive;
+    }
+    if (mounted) setState(() => _racesLoading = false);
   }
 
   Future<void> _prefillFromUser() async {
@@ -139,7 +155,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       if (user.phone != null) _phoneController.text = user.phone!;
       final bib = (user.firstName.isNotEmpty ? user.firstName : user.fullName)
           .toUpperCase();
-      _bibNameController.text = bib.length > 20 ? bib.substring(0, 20) : bib;
+      _bibNameController.text = bib.length > 16
+          ? bib.substring(0, 16).trim()
+          : bib;
     } catch (_) {}
   }
 
@@ -197,15 +215,15 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         );
         return false;
       }
-      final eft = _estimatedFinishTimeController.text.trim();
-      if (cat != null &&
-          cat.isTimed &&
-          eft.isNotEmpty &&
-          !RegExp(r'^\d{1,2}:[0-5]\d$').hasMatch(eft)) {
-        setState(
-          () => _errorMessage =
-              'Expected finish time must look like H:MM, e.g. 3:30.',
-        );
+      final timeError = cat == null
+          ? null
+          : finishTimeError(
+              _estimatedFinishTimeController.text,
+              cat,
+              checkRecord: true,
+            );
+      if (timeError != null) {
+        setState(() => _errorMessage = 'Expected finish time: $timeError');
         return false;
       }
       return true;
@@ -218,8 +236,12 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       } else if (cat != null && _age != null && _age! < cat.minAge) {
         err =
             '${cat.distance} needs a minimum age of ${cat.minAge} on race day.';
-      } else if (bib.isEmpty || bib.length > 16) {
-        err = 'Enter the name on your bib (up to 16 characters).';
+      } else if (bib.length < 2 || bib.length > 16) {
+        err = 'Enter the name on your bib (2 to 16 characters).';
+      } else if (!RegExp(r'^[A-Za-z0-9 ]+$').hasMatch(bib)) {
+        err = 'Only letters, numbers, and spaces allowed on Bib.';
+      } else if (_selectedBloodGroup == null) {
+        err = 'Choose your blood group.';
       }
       if (err != null) {
         setState(() => _errorMessage = err);
@@ -336,12 +358,14 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()),
       );
     } on ApiException catch (e) {
-      setState(() => _errorMessage = e.message);
+      if (mounted) setState(() => _errorMessage = e.message);
     } catch (_) {
-      setState(
-        () =>
-            _errorMessage = 'Registration submission failed. Please try again.',
-      );
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Registration submission failed. Please try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -427,43 +451,13 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
               ]);
   }
 
-  String _cutoff(int minutes) {
-    final h = minutes ~/ 60, m = minutes % 60;
-    if (h == 0) return '$m min';
-    return m == 0 ? '$h h' : '$h h $m min';
-  }
-
-  String? _unavailableLabel(RaceCategory c) {
-    if (c.isNotYetOpen) {
-      final opens = DateTime.tryParse(c.registrationOpensAt ?? '');
-      return opens == null
-          ? 'Not open yet'
-          : 'Opens ${DateFormat('d MMM yyyy').format(opens.toLocal())}';
-    }
-    if (c.isClosed) return 'Registration closed';
-    if (c.isSoldOut) return 'Sold out';
-    return null;
-  }
-
-  Map<String, dynamic>? _appealFor(RaceCategory c) {
-    for (final a in _appeals) {
-      if (a['categoryId'] == c.id) return a;
-    }
-    return null;
-  }
-
-  bool _appealApproved(Map<String, dynamic>? a) {
-    if (a == null || a['status'] != 'APPROVED') return false;
-    final exp = DateTime.tryParse('${a['expiresAt'] ?? ''}');
-    return exp != null && exp.isAfter(DateTime.now());
-  }
-
   bool _selectable(RaceCategory c) =>
-      _unavailableLabel(c) == null || _appealApproved(_appealFor(c));
+      RaceCategoryCatalog.isLive &&
+      (c.isBookable || appealApproved(appealFor(_appeals, c)));
 
   RaceCategory? get _currentCategory {
     if (_pickRaceLater) return null;
-    for (final c in _categories) {
+    for (final c in _races) {
       if (c.distance == _selectedDistance) return c;
     }
     return null;
@@ -483,118 +477,6 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       final list = await ApiClient().getMyAppeals();
       if (mounted) setState(() => _appeals = list);
     } catch (_) {}
-  }
-
-  Future<void> _requestLateEntry(RaceCategory cat) async {
-    final reasonCtrl = TextEditingController();
-    String? err;
-    bool saving = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            0,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Request late entry · ${cat.distance}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.obsidianHeadings,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Registration for ${cat.title} is closed. Tell the organisers why you need a place; '
-                'if they approve, you can select this race for a limited time.',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppTheme.slateMuted,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              CustomTextField(
-                controller: reasonCtrl,
-                label: 'Reason',
-                hint: 'e.g. I missed the deadline while travelling',
-                maxLines: 4,
-              ),
-              if (err != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  err!,
-                  style: const TextStyle(
-                    color: AppTheme.errorRed,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              CustomButton(
-                text: 'Send Request',
-                isLoading: saving,
-                width: double.infinity,
-                onPressed: () async {
-                  if (reasonCtrl.text.trim().length < 10) {
-                    setSheet(
-                      () => err = 'Please write at least 10 characters.',
-                    );
-                    return;
-                  }
-                  setSheet(() {
-                    saving = true;
-                    err = null;
-                  });
-                  try {
-                    final appeal = await ApiClient().submitMyAppeal(
-                      categoryId: cat.id ?? '',
-                      reason: reasonCtrl.text,
-                    );
-                    if (!mounted) return;
-                    setState(
-                      () => _appeals = [
-                        appeal,
-                        ..._appeals.where((a) => a['categoryId'] != cat.id),
-                      ],
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Late-entry request sent. We will let you know once it is reviewed.',
-                        ),
-                      ),
-                    );
-                  } on ApiException catch (e) {
-                    setSheet(() {
-                      saving = false;
-                      err = e.message;
-                    });
-                  } catch (_) {
-                    setSheet(() {
-                      saving = false;
-                      err = 'Could not send the request. Please try again.';
-                    });
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    reasonCtrl.dispose();
   }
 
   void _goBack() {
@@ -652,12 +534,12 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: AppTheme.crimsonSoft,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppTheme.crimsonBorder),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
                           color: AppTheme.crimsonPrimary,
                           size: 20,
@@ -666,7 +548,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppTheme.crimsonPrimary,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -730,7 +612,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       width: current ? 28 : 24,
                       height: current ? 28 : 24,
                       decoration: BoxDecoration(
-                        color: done || current ? color : Colors.white,
+                        color: done || current
+                            ? color
+                            : AppTheme.surfaceElevated,
                         shape: BoxShape.circle,
                         border: Border.all(color: color, width: 1.5),
                         boxShadow: current
@@ -756,7 +640,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                               '${i + 1}',
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: current
                                     ? Colors.white
                                     : AppTheme.slateMuted,
@@ -776,16 +660,20 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  _stepLabels[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                    color: current
-                        ? AppTheme.obsidianHeadings
-                        : AppTheme.slateMuted,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _stepLabels[i],
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: current
+                            ? AppTheme.obsidianHeadings
+                            : AppTheme.slateMuted,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -806,15 +694,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         : 'Continue';
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: AppTheme.borderLight)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        color: AppTheme.surfaceElevated,
+        border: Border(top: BorderSide(color: AppTheme.borderLight)),
       ),
       child: SafeArea(
         top: false,
@@ -824,7 +705,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             children: [
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: _openOrderSummary,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -838,24 +719,28 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                               : '${cat.distance} · ${cat.title}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: 12,
                             color: AppTheme.slateMuted,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         Row(
                           children: [
-                            Text(
-                              cat == null ? 'Nothing to pay now' : '₹${q.net}',
-                              style: TextStyle(
-                                fontSize: cat == null ? 15 : 22,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.obsidianHeadings,
+                            Flexible(
+                              child: Text(
+                                cat == null
+                                    ? 'Nothing to pay now'
+                                    : '₹${q.net}',
+                                style: TextStyle(
+                                  fontSize: cat == null ? 15 : 22,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.obsidianHeadings,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(
+                            Icon(
                               Icons.keyboard_arrow_up_rounded,
                               size: 18,
                               color: AppTheme.slateMuted,
@@ -875,7 +760,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: _isLoading
@@ -925,7 +810,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                           color: bold
                               ? AppTheme.obsidianHeadings
                               : AppTheme.slateMuted,
-                          fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -933,18 +818,25 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       v,
                       style: TextStyle(
                         fontSize: bold ? 22 : 13,
-                        fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                        fontWeight: bold ? FontWeight.w600 : FontWeight.w600,
                         color: color ?? AppTheme.obsidianHeadings,
                       ),
                     ),
                   ],
                 ),
               );
+          final applied = _appliedCoupon ?? '';
           void apply() {
             setState(
               () =>
                   _appliedCoupon = _couponController.text.trim().toUpperCase(),
             );
+            setSheet(() {});
+          }
+
+          void remove() {
+            _couponController.clear();
+            setState(() => _appliedCoupon = null);
             setSheet(() {});
           }
 
@@ -960,7 +852,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Order summary',
                     style: TextStyle(
                       fontSize: 12,
@@ -974,9 +866,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       Expanded(
                         child: Text(
                           cat?.title ?? 'Choose your race later',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppTheme.obsidianHeadings,
                           ),
                         ),
@@ -987,7 +879,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   ),
                   const Divider(height: 24),
                   if (cat == null)
-                    const Text(
+                    Text(
                       'Save your runner details today. Nothing to pay until you pick a race from your runner portal.',
                       style: TextStyle(
                         fontSize: 13,
@@ -1009,7 +901,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       ),
                     const Divider(height: 20),
                     row('Total payable', '₹${q.net}', bold: true),
-                    const Text(
+                    Text(
                       'Includes all taxes and timing chip',
                       style: TextStyle(fontSize: 11, color: AppTheme.coolGrey),
                     ),
@@ -1018,7 +910,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       'Coupon code',
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1037,18 +929,16 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton(
-                          onPressed: apply,
-                          child: const Text('Apply'),
+                          onPressed: applied.isEmpty ? apply : remove,
+                          child: Text(applied.isEmpty ? 'Apply' : 'Remove'),
                         ),
                       ],
                     ),
-                    if (_appliedCoupon != null &&
-                        _appliedCoupon!.isNotEmpty &&
-                        q.discount == 0)
-                      const Padding(
+                    if (applied.isNotEmpty && q.discount == 0)
+                      Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
-                          'This coupon is not valid.',
+                          'That code is not valid.',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppTheme.errorRed,
@@ -1059,7 +949,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   const Divider(height: 28),
                   const Text(
                     'Every registration includes',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 10),
                   const Wrap(
@@ -1073,7 +963,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  const Center(
+                  Center(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1086,7 +976,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         Text(
                           'Secure, encrypted registration',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: AppTheme.slateMuted,
                           ),
                         ),
@@ -1102,20 +992,17 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     );
   }
 
-  TextStyle _distanceStyle(
-    double size, {
-    Color color = AppTheme.obsidianHeadings,
-  }) => GoogleFonts.barlowCondensed(
+  TextStyle _distanceStyle(double size, {Color? color}) => TextStyle(
     fontSize: size,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     height: 1,
-    color: color,
+    color: color ?? AppTheme.obsidianHeadings,
   );
 
   // ---------------------------------------------------------------- step 1: race category
 
   Widget _buildStep0Category() {
-    final anyOpen = _categories.any(_selectable);
+    final anyOpen = _races.any(_selectable);
     final cat = _currentCategory;
     final exampleFinish = cat == null
         ? '3:30'
@@ -1130,10 +1017,10 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: AppTheme.stupaGoldLight,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.stupaGoldBorder),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
@@ -1145,8 +1032,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
               Text(
                 'Rajgir, Bihar · November 2027',
                 style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.stupaGoldDark,
                 ),
               ),
@@ -1154,31 +1041,42 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           ),
         ),
         const SizedBox(height: 10),
-        Text('CHOOSE YOUR RACE', style: _distanceStyle(30)),
+        Text('Choose your race', style: _distanceStyle(28)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Select your preferred challenge, or save your details now and choose your race later from your runner portal.',
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 14,
             color: AppTheme.slateMuted,
             height: 1.45,
           ),
         ),
         const SizedBox(height: 16),
-        if (!anyOpen) ...[
+        if (_racesLoading && _races.isEmpty)
+          const SkeletonList(count: 3, height: 140)
+        else if (_racesFailed) ...[
+          ErrorState(
+            message: 'Race categories could not be loaded right now. You can still save your details and choose your race later.',
+            onRetry: () {
+              setState(() => _racesLoading = true);
+              _loadEvents();
+            },
+          ),
+          const SizedBox(height: 14),
+        ] else if (!anyOpen) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
+              color: AppTheme.infoSoft,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.borderLight),
             ),
             child: Text(
-              _categories.isEmpty
+              _races.isEmpty
                   ? 'Races have not been announced yet. Save your runner details now and choose your race as soon as registration opens.'
                   : 'No race is open for registration right now. Save your runner details now and choose your race as soon as registration opens.',
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: Color(0xFF1E40AF),
                 height: 1.45,
               ),
@@ -1186,7 +1084,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           ),
           const SizedBox(height: 14),
         ],
-        for (final c in _categories) _raceCard(c),
+        for (final c in _races) _raceCard(c),
         _chooseLaterCard(),
         if (cat != null && cat.isTimed) ...[
           const SizedBox(height: 6),
@@ -1198,8 +1096,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'HH:MM, e.g. $exampleFinish (about 6 min/km). Cut-off ${_cutoff(cat.cutoffMinutes)}. Used to place you in a start wave.',
-            style: const TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+            'HH:MM, e.g. $exampleFinish (about 6 min/km). Cut-off ${cat.cutoffLabel}. Used to place you in a start wave.',
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
           ),
         ],
       ],
@@ -1215,7 +1113,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFFFFF5F5) : Colors.white,
+        color: selected ? AppTheme.errorSoft : AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: selected ? AppTheme.crimsonPrimary : AppTheme.borderLight,
@@ -1261,7 +1159,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c),
       ),
     );
   }
@@ -1280,8 +1178,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: 13,
               color: AppTheme.charcoalBody,
               height: 1.3,
             ),
@@ -1292,26 +1190,16 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
   );
 
   Widget _raceCard(RaceCategory c) {
-    final appeal = _appealFor(c);
-    final approved = _appealApproved(appeal);
-    final unavailable = _unavailableLabel(c);
+    final appeal = appealFor(_appeals, c);
+    final approved = appealApproved(appeal);
+    final unavailable = c.unavailableLabel;
     final selectable = unavailable == null || approved;
     final selected =
         selectable && !_pickRaceLater && _selectedDistance == c.distance;
-    final spots = c.spotsLeft;
-    final canAppeal =
-        unavailable != null &&
-        (spots == null || spots > 0) &&
-        !approved &&
-        (c.id ?? '').isNotEmpty;
     final status = approved
         ? (selected ? 'Selected (Approved)' : 'Late entry approved')
         : unavailable ??
-              (selected
-                  ? 'Selected'
-                  : (spots != null && spots <= 25
-                        ? 'Only $spots left'
-                        : 'Select category'));
+              (selected ? 'Selected' : c.fewPlacesLabel ?? 'Select category');
     final statusColor = approved
         ? const Color(0xFF15803D)
         : !selectable
@@ -1334,16 +1222,21 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
               children: [
                 Row(
                   children: [
-                    _pill(
-                      approved ? 'Late Entry Approved' : _badgeFor(c),
-                      active: selected,
-                      color: approved ? const Color(0xFF15803D) : null,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _pill(
+                          approved ? 'Late entry approved' : _badgeFor(c),
+                          active: selected,
+                          color: approved ? const Color(0xFF15803D) : null,
+                        ),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       'Min age: ${c.minAge}y',
-                      style: const TextStyle(
-                        fontSize: 11.5,
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.slateMuted,
                       ),
@@ -1369,21 +1262,26 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: Text(
-                        c.distance,
-                        style: _distanceStyle(
-                          40,
-                          color: selectable
-                              ? AppTheme.obsidianHeadings
-                              : AppTheme.slateMuted,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          c.distance,
+                          style: _distanceStyle(
+                            40,
+                            color: selectable
+                                ? AppTheme.obsidianHeadings
+                                : AppTheme.slateMuted,
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 12),
                     Text(
                       '₹${c.fee}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -1392,9 +1290,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                 const SizedBox(height: 4),
                 Text(
                   c.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.charcoalBody,
                   ),
                 ),
@@ -1403,26 +1301,28 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                 const Divider(height: 16),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.timer_outlined,
                       size: 14,
                       color: AppTheme.slateMuted,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      'Cutoff: ${_cutoff(c.cutoffMinutes)}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.slateMuted,
+                    Expanded(
+                      child: Text(
+                        'Cutoff: ${c.cutoffLabel}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.slateMuted,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text(
                       status,
                       style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                         color: statusColor,
                       ),
                     ),
@@ -1431,53 +1331,19 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
               ],
             ),
           ),
-          if (canAppeal)
+          if (!approved && c.canAppeal(_age))
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 6, 0, 0),
-              child: appeal?['status'] == 'PENDING'
-                  ? const Text(
-                      'Late-entry appeal pending admin review',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFB45309),
-                      ),
-                    )
-                  : Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            appeal?['status'] == 'REJECTED'
-                                ? 'Previous appeal declined'
-                                : appeal?['status'] == 'USED'
-                                ? 'Your earlier late-entry pass has been used'
-                                : appeal?['status'] == 'APPROVED'
-                                ? 'Your earlier approval has expired'
-                                : 'Missed the deadline?',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: appeal?['status'] == 'REJECTED'
-                                  ? AppTheme.errorRed
-                                  : AppTheme.slateMuted,
-                            ),
-                          ),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => _requestLateEntry(c),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          child: Text(
-                            appeal == null ? 'Request Late Entry' : 'Re-appeal',
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                      ],
-                    ),
+              child: LateEntryLine(
+                race: c,
+                appeal: appeal,
+                onSent: (sent) => setState(
+                  () => _appeals = [
+                    sent,
+                    ..._appeals.where((a) => a['categoryId'] != c.id),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -1510,11 +1376,11 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           const SizedBox(height: 10),
           Text('Choose later', style: _distanceStyle(32)),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             "I'll pick my race from my runner portal",
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: AppTheme.charcoalBody,
             ),
           ),
@@ -1526,8 +1392,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           Text(
             selected ? 'Selected' : 'Choose my race later',
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: selected ? AppTheme.crimsonPrimary : AppTheme.charcoalBody,
             ),
           ),
@@ -1542,8 +1408,10 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     'Parent',
     'Spouse',
     'Sibling',
+    'Child',
     'Relative',
     'Friend',
+    'Colleague',
     'Coach',
     'Other',
   ];
@@ -1568,7 +1436,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             height: 38,
             decoration: BoxDecoration(
               color: AppTheme.crimsonSoft,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, size: 20, color: AppTheme.crimsonPrimary),
           ),
@@ -1579,17 +1447,17 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.obsidianHeadings,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: 13,
                     color: AppTheme.slateMuted,
                     height: 1.4,
                   ),
@@ -1606,7 +1474,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: color ?? Colors.white,
+      color: color ?? AppTheme.surfaceElevated,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: AppTheme.borderLight),
     ),
@@ -1617,7 +1485,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       t,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppTheme.charcoalBody,
@@ -1637,16 +1505,18 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             child: Padding(
               padding: EdgeInsets.only(right: o == options.last ? 0 : 8),
               child: Material(
-                color: value == o ? const Color(0xFFFEE2E2) : Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                color: value == o
+                    ? AppTheme.errorSoft
+                    : AppTheme.surfaceElevated,
+                borderRadius: BorderRadius.circular(12),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () => setState(() => onChanged(o)),
                   child: Container(
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: value == o
                             ? AppTheme.crimsonPrimary
@@ -1659,7 +1529,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: value == o
-                            ? FontWeight.w800
+                            ? FontWeight.w600
                             : FontWeight.w500,
                         color: value == o
                             ? AppTheme.crimsonPrimary
@@ -1684,8 +1554,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: DropdownButtonHideUnderline(
@@ -1733,23 +1603,20 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Expanded(
                     child: Text(
                       'Participant (your account)',
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   Text(
                     'Registering as yourself',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.slateMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
                   ),
                 ],
               ),
@@ -1777,7 +1644,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         width: 60,
                         child: Text(
                           l,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: AppTheme.slateMuted,
                           ),
@@ -1787,8 +1654,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                         child: Text(
                           v.isEmpty ? '-' : v,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1796,10 +1663,10 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   ),
                 ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Your name must match your photo ID; it is checked at bib collection. You can correct your name and mobile later from your runner profile.',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: AppTheme.slateMuted,
                   height: 1.4,
                 ),
@@ -1849,7 +1716,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           alignment: Alignment.centerRight,
           child: Text(
             '${_bibNameController.text.length}/16 characters max',
-            style: const TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+            style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
           ),
         ),
         const SizedBox(height: 12),
@@ -1905,113 +1772,119 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
     };
     final color = bibColors[_kmKey(distance)] ?? const Color(0xFF0F766E);
     final ink = _kmKey(distance) == '5'
-        ? const Color(0xFF111827)
+        ? AppTheme.obsidianHeadings
         : Colors.white;
+    // Drawn at one fixed size and scaled as a picture, so it looks the same on every screen.
     return AspectRatio(
       aspectRatio: 1.6,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.borderLight),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+      child: FittedBox(
+        child: MediaQuery.withNoTextScaling(
+          child: Container(
+            width: 352,
+            height: 220,
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceElevated,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.borderLight),
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            Container(
-              color: color,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                children: [
-                  Text(
-                    'RAJGIR MARATHON 2027',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: ink,
-                      letterSpacing: 0.6,
-                    ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Container(
+                  color: color,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                  const Spacer(),
-                  Text(
-                    distance,
-                    style: GoogleFonts.barlowCondensed(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: ink,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '10329',
-                    style: GoogleFonts.barlowCondensed(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
-                      color: AppTheme.obsidianHeadings,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        name,
-                        style: GoogleFonts.barlowCondensed(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: color,
+                  child: Row(
+                    children: [
+                      Text(
+                        'RAJGIR MARATHON 2027',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                          letterSpacing: 0.6,
                         ),
                       ),
-                    ),
+                      const Spacer(),
+                      Text(
+                        distance,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '10329',
+                        style: TextStyle(
+                          fontSize: 44,
+                          fontWeight: FontWeight.w600,
+                          height: 1,
+                          color: AppTheme.obsidianHeadings,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            name,
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  color: AppTheme.inputFill,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.sensors_rounded,
+                        size: 13,
+                        color: AppTheme.successGreen,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'RFID verified · Timing chip',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
+                      Spacer(),
+                      Text(
+                        'RUN THROUGH HISTORY',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              color: AppTheme.inputFill,
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.sensors_rounded,
-                    size: 13,
-                    color: AppTheme.successGreen,
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    'RFID verified · Timing chip',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                  Spacer(),
-                  Text(
-                    'RUN THROUGH HISTORY',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2019,73 +1892,64 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
 
   void _showSizeChart() {
     const rows = [
-      ('XS', '34"', '86 cm'),
-      ('S', '36"', '91 cm'),
-      ('M', '38"', '97 cm'),
-      ('L', '40"', '102 cm'),
-      ('XL', '42"', '107 cm'),
-      ('XXL', '44"', '112 cm'),
-      ('3XL', '46"', '117 cm'),
+      ('XS', '34" (86 cm)', '26" (66 cm)'),
+      ('S', '36" (91 cm)', '27" (68 cm)'),
+      ('M', '38" (96 cm)', '28" (71 cm)'),
+      ('L', '40" (102 cm)', '29" (74 cm)'),
+      ('XL', '42" (107 cm)', '30" (76 cm)'),
+      ('XXL', '44" (112 cm)', '31" (79 cm)'),
+      ('3XL', '46" (117 cm)', '32" (81 cm)'),
     ];
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'T-shirt size chart',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Chest measurement of the dry-fit race jersey.',
-              style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
-            ),
-            const SizedBox(height: 12),
-            for (final (s, inch, cm) in rows)
-              InkWell(
-                onTap: () {
-                  setState(() => _selectedTshirtSize = s);
-                  Navigator.pop(ctx);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 56,
-                        child: Text(
-                          s,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+    showAppSheet<void>(
+      context,
+      title: 'T-shirt size chart',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Dry-fit race jersey. Measure around the fullest part of your chest. Tap a size to choose it.',
+            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+          ),
+          const SizedBox(height: 8),
+          for (final (s, chest, length) in rows)
+            InkWell(
+              onTap: () {
+                setState(() => _selectedTshirtSize = s);
+                Navigator.pop(ctx);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        s,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Chest $chest, length $length',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.charcoalBody,
                         ),
                       ),
-                      Expanded(
-                        child: Text(
-                          'Chest $inch',
-                          style: const TextStyle(color: AppTheme.charcoalBody),
-                        ),
+                    ),
+                    if (_selectedTshirtSize == s) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: AppTheme.crimsonPrimary,
                       ),
-                      Text(
-                        cm,
-                        style: const TextStyle(color: AppTheme.slateMuted),
-                      ),
-                      if (_selectedTshirtSize == s) ...[
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: AppTheme.crimsonPrimary,
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -2129,6 +1993,16 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           label: 'Medical notes, drug allergies or pre-existing conditions (optional)',
           hint: 'e.g. Asthma, Penicillin allergy, Hypertension. Leave blank if none.',
           maxLines: 4,
+          maxLength: 500,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            '${_medicalNotesController.text.length}/500',
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+          ),
         ),
       ],
     );
@@ -2181,11 +2055,11 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         ),
         if (!_pickRaceLater) ...[
           const SizedBox(height: 22),
-          const Text(
+          Text(
             'Enhance your marathon experience (optional add-ons)',
             style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
               color: AppTheme.obsidianHeadings,
             ),
           ),
@@ -2220,15 +2094,15 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                           Text(
                             a.title,
                             style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           if (_addonBlurbs[a.id] != null) ...[
                             const SizedBox(height: 3),
                             Text(
                               _addonBlurbs[a.id]!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.slateMuted,
                                 height: 1.35,
@@ -2243,7 +2117,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       '+₹${a.price}',
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -2268,19 +2142,13 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             width: 96,
             child: Text(
               l,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.slateMuted,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
             child: Text(
               v,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -2342,7 +2210,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
             children: [
               const Text(
                 'Participant declaration and assumption of risk',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 10),
               for (var i = 0; i < declarations.length; i++)
@@ -2350,8 +2218,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     '${i + 1}. ${declarations[i]}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: 13,
                       height: 1.45,
                       color: AppTheme.charcoalBody,
                     ),
@@ -2363,7 +2231,7 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
         const SizedBox(height: 12),
         InkWell(
           onTap: () => setState(() => _waiverAgreed = !_waiverAgreed),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
@@ -2414,10 +2282,7 @@ class _Include extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.charcoalBody,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.charcoalBody),
             ),
           ),
         ],

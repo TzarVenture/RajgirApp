@@ -68,6 +68,8 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a profile photo so teammates and coordinators recognize you.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Volunteers can send their location with check-ins, incident reports and SOS alerts.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo so teammates and coordinators recognize you.</string>
 </dict>

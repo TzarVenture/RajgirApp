@@ -10,8 +10,12 @@ class LabeledDropdown extends StatelessWidget {
   final List<String> items;
   final ValueChanged<String> onChanged;
 
+  /// Shown while [value] is empty, so that nothing is chosen for the person.
+  final String? hint;
+
   const LabeledDropdown({
     super.key,
+    this.hint,
     required this.label,
     required this.value,
     required this.items,
@@ -33,13 +37,20 @@ class LabeledDropdown extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: AppTheme.surfaceElevated,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
-              value: items.contains(value) ? value : items.first,
+              hint: hint == null
+                  ? null
+                  : Text(hint!, overflow: TextOverflow.ellipsis),
+              value: items.contains(value)
+                  ? value
+                  : hint != null
+                  ? null
+                  : items.first,
               items: items
                   .map(
                     (e) => DropdownMenuItem(

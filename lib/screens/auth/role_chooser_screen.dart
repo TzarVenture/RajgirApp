@@ -220,9 +220,9 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
                   ? 'Welcome, $firstName'
                   : 'Register Here',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 26,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
                 letterSpacing: -0.4,
               ),
@@ -231,7 +231,7 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
             Text(
               _signedIn ? 'Choose how you want to take part.' : 'Pick the role that fits you. A free account takes a minute.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 color: AppTheme.slateMuted,
                 height: 1.5,
@@ -246,16 +246,16 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
             const SizedBox(height: 16),
             Text(
               type.title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               type.description,
-              style: const TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
             const SizedBox(height: 12),
             AnimatedSwitcher(
@@ -278,7 +278,7 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     'Already have an account?',
                     style: TextStyle(fontSize: 14, color: AppTheme.slateMuted),
                   ),
@@ -292,7 +292,7 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
                         .then((_) => _loadUser()),
                     child: const Text('Sign in'),
                   ),
-                  const Text(
+                  Text(
                     'New here?',
                     style: TextStyle(fontSize: 14, color: AppTheme.slateMuted),
                   ),
@@ -308,7 +308,7 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
                   ),
                 ],
               ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
                 'Runners and teams are active right away. Other roles are reviewed by the organisers first.',
@@ -332,7 +332,7 @@ class _AccountChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.surfaceElevated,
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: AppTheme.borderLight),
       ),
@@ -341,13 +341,13 @@ class _AccountChip extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 13,
-            backgroundColor: AppTheme.obsidianHeadings,
+            backgroundColor: AppTheme.inkSurface,
             child: Text(
               email.isEmpty ? '?' : email[0].toUpperCase(),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -356,7 +356,7 @@ class _AccountChip extends StatelessWidget {
             child: Text(
               email,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.obsidianHeadings,
@@ -384,8 +384,8 @@ class _Segmented extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFECECF0),
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.inputFill,
+        borderRadius: BorderRadius.circular(40),
       ),
       child: Row(
         children: [
@@ -398,8 +398,10 @@ class _Segmented extends StatelessWidget {
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == selected ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
+                    color: i == selected
+                        ? AppTheme.surfaceElevated
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(40),
                     boxShadow: i == selected
                         ? [
                             BoxShadow(
@@ -414,7 +416,7 @@ class _Segmented extends StatelessWidget {
                     labels[i],
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: i == selected
                           ? AppTheme.obsidianHeadings
                           : AppTheme.slateMuted,
@@ -437,21 +439,21 @@ class _RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: AppTheme.surfaceElevated,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8E8EC)),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.borderLight),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
                   width: 68,
                   height: 68,
@@ -482,9 +484,9 @@ class _RoleCard extends StatelessWidget {
                       role.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -494,7 +496,7 @@ class _RoleCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         height: 1.35,
                         color: Color(0xFF4A4A55),
                       ),
@@ -507,15 +509,15 @@ class _RoleCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: role.color.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         role.needsReview
                             ? 'Reviewed by organisers'
                             : 'Active instantly',
                         style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
                           color: role.color,
                         ),
                       ),

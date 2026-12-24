@@ -51,6 +51,13 @@ class _FadeSlideInState extends State<FadeSlideIn>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // "Remove animations" in the phone's settings: show the content straight away.
+    if (MediaQuery.disableAnimationsOf(context)) _controller.value = 1;
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

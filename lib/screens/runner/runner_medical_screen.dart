@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/tourism.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/registration_kit.dart';
@@ -18,12 +20,16 @@ class RunnerMedicalScreen extends StatefulWidget {
 }
 
 class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
+  static const _select = 'Select';
+  static const _notesMax = 500;
   static const _relations = [
     'Parent',
     'Spouse',
     'Sibling',
-    'Relative',
+    'Child',
     'Friend',
+    'Relative',
+    'Colleague',
     'Coach',
     'Other',
   ];
@@ -32,15 +38,36 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
   late final _name = TextEditingController(text: _reg.emergencyName);
   late final _phone = TextEditingController(text: _reg.emergencyPhone);
   late final _notes = TextEditingController(text: _reg.medicalNotes ?? '');
-  late String _relation = _relations.contains(_reg.emergencyRelation)
-      ? _reg.emergencyRelation
-      : 'Other';
-  late String _blood = AppConstants.bloodGroups.contains(_reg.bloodGroup)
+
+  // A blank or unknown value is never replaced with a guess: medics act on these details.
+  late String _relation = _reg.emergencyRelation.trim();
+  late String? _blood = AppConstants.bloodGroups.contains(_reg.bloodGroup)
       ? _reg.bloodGroup
-      : 'O+';
+      : null;
   bool _editing = false;
   bool _saving = false;
+  bool _submitted = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _notes.addListener(() {
+      if (mounted && _editing) setState(() {});
+    });
+  }
+
+  void _resetForm() {
+    _name.text = _reg.emergencyName;
+    _phone.text = _reg.emergencyPhone;
+    _notes.text = _reg.medicalNotes ?? '';
+    _relation = _reg.emergencyRelation.trim();
+    _blood = AppConstants.bloodGroups.contains(_reg.bloodGroup)
+        ? _reg.bloodGroup
+        : null;
+    _submitted = false;
+    _error = null;
+  }
 
   @override
   void dispose() {
@@ -51,8 +78,12 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
   }
 
   Future<void> _save() async {
-    setState(() => _error = null);
-    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _error = null;
+      _submitted = true;
+    });
+    final valid = _formKey.currentState!.validate();
+    if (!valid || _blood == null || _relation.isEmpty) return;
     setState(() => _saving = true);
     try {
       final updated = await ApiClient().updateRunnerMedical({
@@ -60,7 +91,7 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
         'emergencyRelation': _relation,
         'emergencyPhone': _phone.text.trim(),
         'bloodGroup': _blood,
-        if (_notes.text.trim().isNotEmpty) 'medicalNotes': _notes.text.trim(),
+        'medicalNotes': _notes.text.trim(),
       });
       if (!mounted) return;
       setState(() {
@@ -75,9 +106,13 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
         ),
       );
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _error = 'Could not save your details. Please try again.');
+      if (mounted) {
+        setState(
+          () => _error = 'Could not save your details. Please try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -92,33 +127,15 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
       },
       child: Scaffold(
         backgroundColor: AppTheme.baseCanvas,
-        appBar: AppBar(title: const Text('Medical Profile')),
+        appBar: AppBar(title: const Text('Medical & emergency')),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'Medical & Emergency Safety Profile',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.obsidianHeadings,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Vital athletic safety profile utilized by race-day medics, on-course ambulance dispatchers, and triage stations.',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppTheme.slateMuted,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 16),
             RegCard(
               color: AppTheme.crimsonSoft,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Row(
                     children: [
                       Icon(
@@ -127,11 +144,13 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
                         color: AppTheme.crimsonPrimary,
                       ),
                       SizedBox(width: 6),
-                      Text(
-                        'On-Course Medical Desk',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          'On-course medical desk',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -168,33 +187,18 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
                           'Editable Medical & Emergency Information',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      if (_reg.medicalUpdatedAt == null && !_editing)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.stupaGoldLight,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'Action Recommended',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.stupaGoldDark,
-                            ),
-                          ),
-                        ),
+                      if (!_editing) ...[
+                        const SizedBox(width: 8),
+                        _StateChip(verified: _reg.medicalUpdatedAt != null),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Verify and edit your safety details in real-time. Any updates update your digital bib pass QR and the paramedic dispatch registry immediately.',
                     style: TextStyle(
                       fontSize: 12,
@@ -223,19 +227,13 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
             width: 120,
             child: Text(
               l,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.slateMuted,
-              ),
+              style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
             ),
           ),
           Expanded(
             child: Text(
               v,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -244,12 +242,24 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        row('Blood group', _reg.bloodGroup),
+        row(
+          'Blood group',
+          _reg.bloodGroup.trim().isEmpty ? 'Not given' : _reg.bloodGroup,
+        ),
         row(
           'Emergency contact',
-          '${_reg.emergencyName} (${_reg.emergencyRelation})',
+          _reg.emergencyName.trim().isEmpty
+              ? 'Not given'
+              : _reg.emergencyRelation.trim().isEmpty
+              ? _reg.emergencyName
+              : '${_reg.emergencyName} (${_reg.emergencyRelation})',
         ),
-        row('Emergency mobile', '+91 ${_reg.emergencyPhone}'),
+        row(
+          'Emergency mobile',
+          _reg.emergencyPhone.trim().isEmpty
+              ? 'Not given'
+              : '+91 ${_reg.emergencyPhone}',
+        ),
         row(
           'Medical notes',
           (_reg.medicalNotes ?? '').trim().isEmpty
@@ -257,17 +267,21 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
               : _reg.medicalNotes!.trim(),
         ),
         const SizedBox(height: 4),
-        const Row(
+        Row(
           children: [
             Icon(
               Icons.lock_outline_rounded,
               size: 13,
               color: AppTheme.slateMuted,
             ),
-            SizedBox(width: 4),
-            Text(
-              'Shared only with race medical staff.',
-              style: TextStyle(fontSize: 11.5, color: AppTheme.slateMuted),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                (_reg.medicalUpdatedAt ?? '').isEmpty
+                    ? 'Shared only with race medical staff.'
+                    : 'Last updated ${formatInstant(_reg.medicalUpdatedAt)}. Shared only with race medical staff.',
+                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+              ),
             ),
           ],
         ),
@@ -275,7 +289,10 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () => setState(() => _editing = true),
+            onPressed: () => setState(() {
+              _resetForm();
+              _editing = true;
+            }),
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Edit details'),
           ),
@@ -303,10 +320,13 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
                 ),
             ],
           ),
+          if (_submitted && _blood == null)
+            const _FieldError('Choose your blood group.'),
           const SizedBox(height: 16),
           CustomTextField(
             controller: _name,
             label: 'Emergency contact name *',
+            inputFormatters: [LengthLimitingTextInputFormatter(64)],
             validator: (v) => (v ?? '').trim().length < 2
                 ? 'Enter at least 2 characters'
                 : null,
@@ -314,10 +334,18 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
           const SizedBox(height: 14),
           RegDropdown(
             label: 'Relationship *',
-            value: _relation,
-            items: _relations,
-            onChanged: (v) => setState(() => _relation = v),
+            value: _relation.isEmpty ? _select : _relation,
+            items: [
+              if (_relation.isEmpty)
+                _select
+              else if (!_relations.contains(_relation))
+                _relation,
+              ..._relations,
+            ],
+            onChanged: (v) => setState(() => _relation = v == _select ? '' : v),
           ),
+          if (_submitted && _relation.isEmpty)
+            const _FieldError('Choose how this person is related to you.'),
           const SizedBox(height: 14),
           CustomTextField(
             controller: _phone,
@@ -335,6 +363,12 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
             hint: 'e.g. Asthma, Penicillin allergy. Leave blank if none.',
             maxLines: 3,
             textInputAction: TextInputAction.newline,
+            inputFormatters: [LengthLimitingTextInputFormatter(_notesMax)],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${_notes.text.length}/$_notesMax. Include medicines you carry (e.g. inhaler, insulin).',
+            style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
           ),
           const SizedBox(height: 18),
           Row(
@@ -371,6 +405,41 @@ class _RunnerMedicalScreenState extends State<RunnerMedicalScreen> {
   }
 }
 
+class _FieldError extends StatelessWidget {
+  final String text;
+  const _FieldError(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(text, style: TextStyle(fontSize: 12, color: AppTheme.errorRed)),
+  );
+}
+
+class _StateChip extends StatelessWidget {
+  final bool verified;
+  const _StateChip({required this.verified});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: verified
+          ? AppTheme.successGreen.withValues(alpha: 0.1)
+          : AppTheme.stupaGoldLight,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Text(
+      verified ? 'Verified' : 'Check these',
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: verified ? AppTheme.successGreen : AppTheme.stupaGoldDark,
+      ),
+    ),
+  );
+}
+
 class _Tip extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -394,13 +463,13 @@ class _Tip extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: AppTheme.charcoalBody,
                     height: 1.4,

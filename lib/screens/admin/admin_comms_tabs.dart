@@ -1,656 +1,353 @@
 import 'package:flutter/material.dart';
 
-import '../../config/app_theme.dart';
-import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
-import '../../widgets/metric_badge.dart';
-import '../../widgets/status_card.dart';
+import 'admin_widgets.dart';
 
-/// Support Tickets & Payments Ledger tab for [AdminDashboardScreen].
-class AdminSupportPaymentsTab extends StatefulWidget {
-  const AdminSupportPaymentsTab({super.key});
+const _topics = {
+  'GENERAL': 'General',
+  'REGISTRATION': 'Registration',
+  'PAYMENT': 'Payment',
+  'KIT': 'Race kit',
+  'RESULTS': 'Results',
+  'VOLUNTEER': 'Volunteering',
+  'PARTNER': 'Partners',
+};
+const _priorities = {
+  'LOW': 'Low',
+  'NORMAL': 'Normal',
+  'HIGH': 'High',
+  'URGENT': 'Urgent',
+};
+
+/// Questions and problems people sent to the organisers.
+class AdminSupportTab extends StatefulWidget {
+  const AdminSupportTab({super.key});
 
   @override
-  State<AdminSupportPaymentsTab> createState() =>
-      _AdminSupportPaymentsTabState();
+  State<AdminSupportTab> createState() => _AdminSupportTabState();
 }
 
-class _AdminSupportPaymentsTabState extends State<AdminSupportPaymentsTab> {
-  int _sub = 0; // 0 = Support, 1 = Payments
-  bool _loading = true;
-  List<Map<String, dynamic>> _tickets = const [];
-  List<Map<String, dynamic>> _payments = const [];
+class _AdminSupportTabState extends AdminState<AdminSupportTab> {
+  static bool _open(Json r) => r['status'] != 'RESOLVED';
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  Widget build(BuildContext context) => AdminSections(
+    key: list,
+    sections: [
+      AdminSection(
+        label: 'Support',
+        load: api.getAdminSupportTickets,
+        empty: 'No support tickets',
+        searchHint: 'Name, email, ticket number or subject',
+        search: (r) => [
+          r['requesterName'],
+          r['requesterEmail'],
+          r['ticketNumber'],
+          r['subject'],
+          r['registrationNumber'],
+        ],
+        filters: {
+          'Open': _open,
+          'Urgent': (r) =>
+              _open(r) && const {'HIGH', 'URGENT'}.contains(r['priority']),
+          'Resolved': (r) => !_open(r),
+          'All': (_) => true,
+        },
+        actions: [adminAction('Add a ticket', _create, primary: true)],
+        card: _ticket,
+      ),
+    ],
+  );
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await Future.wait([
-        ApiClient().getAdminSupportTickets(),
-        ApiClient().getAdminPayments(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _tickets = res[0];
-        _payments = res[1];
-      });
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _updateTicketStatus(String id, String status) async {
-    try {
-      await ApiClient().updateAdminSupportTicket(id, {'status': status});
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  Future<void> _updatePayment(String id, String status) async {
-    try {
-      await ApiClient().updateAdminPaymentStatus(id, status);
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: ChoiceChip(
-                  label: Text('Support (${_tickets.length})'),
-                  selected: _sub == 0,
-                  selectedColor: AppTheme.crimsonSoft,
-                  onSelected: (_) => setState(() => _sub = 0),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ChoiceChip(
-                  label: Text('Payments (${_payments.length})'),
-                  selected: _sub == 1,
-                  selectedColor: AppTheme.crimsonSoft,
-                  onSelected: (_) => setState(() => _sub = 1),
-                ),
-              ),
-            ],
+  Widget _ticket(Json r) {
+    final id = '${r['id']}';
+    final status = '${r['status'] ?? 'OPEN'}';
+    final note = '${r['resolutionNote'] ?? ''}';
+    return AdminCard(
+      title: '${r['subject'] ?? 'Ticket'}',
+      status: status,
+      facts: adminFacts([
+        r['ticketNumber'],
+        _topics[r['category']] ?? adminLabel(r['category']),
+        if (r['priority'] != 'NORMAL') '${adminLabel(r['priority'])} priority',
+        r['requesterName'],
+        adminLabel(r['requesterRole']),
+        r['requesterEmail'],
+        r['registrationNumber'],
+        formatInstant(r['createdAt']),
+      ]),
+      body: [
+        '${r['message'] ?? ''}',
+        if (note.isNotEmpty) 'Answer: $note',
+      ].where((t) => t.isNotEmpty).join('\n\n'),
+      actions: [
+        if (status == 'OPEN')
+          adminAction(
+            'Start',
+            () => run(
+              () => api.updateAdminSupportTicket(id, {'status': 'IN_PROGRESS'}),
+              'Marked as in progress.',
+            ),
           ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.crimsonPrimary,
-                  ),
-                )
-              : RefreshIndicator(
-                  color: AppTheme.crimsonPrimary,
-                  onRefresh: _load,
-                  child: _sub == 0 ? _buildTickets() : _buildPayments(),
-                ),
-        ),
+        if (_open(r))
+          adminAction(
+            'Resolve',
+            () => noteRun(
+              'Resolve this ticket?',
+              'Answer, shown to the person (optional)',
+              'Resolve',
+              (answer) => api.updateAdminSupportTicket(id, {
+                'status': 'RESOLVED',
+                if (answer.isNotEmpty) 'resolutionNote': answer,
+              }),
+              'Ticket resolved.',
+              max: 500,
+              initial: note,
+            ),
+            primary: true,
+          ),
       ],
     );
   }
 
-  Widget _buildTickets() {
-    if (_tickets.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No support tickets.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _tickets.length,
-      itemBuilder: (_, i) {
-        final t = _tickets[i];
-        final status = t['status'] as String? ?? 'OPEN';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t['subject'] as String? ?? 'Ticket',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    MetricBadge(
-                      label: status,
-                      variant: status == 'OPEN'
-                          ? BadgeVariant.warning
-                          : BadgeVariant.success,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${t['topic'] ?? 'GENERAL'} • ${t['priority'] ?? 'NORMAL'}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppTheme.crimsonPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (t['message'] != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    t['message'] as String,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ],
-                if (status != 'RESOLVED' && status != 'CLOSED') ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _updateTicketStatus(
-                            t['id'] as String,
-                            'IN_PROGRESS',
-                          ),
-                          child: const Text('In Progress'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => _updateTicketStatus(
-                            t['id'] as String,
-                            'RESOLVED',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.successGreen,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Resolve'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPayments() {
-    if (_payments.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No payment records.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _payments.length,
-      itemBuilder: (_, i) {
-        final p = _payments[i];
-        final status = p['status'] as String? ?? 'PENDING';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '₹${p['amount'] ?? 0} • ${p['provider'] ?? 'RAZORPAY'}',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        p['userEmail'] as String? ??
-                            p['reference'] as String? ??
-                            '',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      MetricBadge(
-                        label: status,
-                        variant: status == 'CAPTURED'
-                            ? BadgeVariant.success
-                            : BadgeVariant.warning,
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (s) => _updatePayment(p['id'] as String, s),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'CAPTURED',
-                      child: Text('Mark Captured'),
-                    ),
-                    PopupMenuItem(
-                      value: 'PENDING',
-                      child: Text('Mark Pending'),
-                    ),
-                    PopupMenuItem(
-                      value: 'REFUNDED',
-                      child: Text('Mark Refunded'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  void _create() => form(
+    'Add a ticket',
+    AdminForm(
+      submit: 'Add ticket',
+      intro: 'For questions that came by phone, email or at the desk.',
+      fields: const [
+        AdminField('requesterName', 'Name', max: 120),
+        AdminField('requesterEmail', 'Email', max: 160, email: true),
+        AdminField.choice('category', 'Topic', _topics, initial: 'GENERAL'),
+        AdminField.choice(
+          'priority',
+          'Priority',
+          _priorities,
+          initial: 'NORMAL',
+        ),
+        AdminField('subject', 'Subject', max: 200),
+        AdminField('message', 'Message', max: 4000, lines: 3),
+      ],
+      save: api.createAdminSupportTicket,
+    ),
+    'Ticket added.',
+  );
 }
 
-/// Broadcasts, Audit Logs, and Settings tab for [AdminDashboardScreen].
-class AdminBroadcastsLogsTab extends StatefulWidget {
-  const AdminBroadcastsLogsTab({super.key});
+const _audiences = {
+  'ALL_USERS': 'Everyone',
+  'ALL_RUNNERS': 'All runners',
+  'RUNNERS_AWAITING_RACE': 'Runners who have not chosen a race',
+  'VOLUNTEERS': 'Volunteers',
+};
+
+/// Messages to many people at once.
+class AdminBroadcastsTab extends StatefulWidget {
+  const AdminBroadcastsTab({super.key});
 
   @override
-  State<AdminBroadcastsLogsTab> createState() => _AdminBroadcastsLogsTabState();
+  State<AdminBroadcastsTab> createState() => _AdminBroadcastsTabState();
 }
 
-class _AdminBroadcastsLogsTabState extends State<AdminBroadcastsLogsTab> {
-  int _sub = 0; // 0 = Broadcasts, 1 = Audit Logs, 2 = Settings
-  bool _loading = true;
-  List<Map<String, dynamic>> _campaigns = const [];
-  List<Map<String, dynamic>> _logs = const [];
-  List<Map<String, dynamic>> _settings = const [];
+class _AdminBroadcastsTabState extends AdminState<AdminBroadcastsTab> {
+  static bool _sent(Json r) => r['status'] == 'SENT';
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  Widget build(BuildContext context) => AdminSections(
+    key: list,
+    sections: [
+      AdminSection(
+        label: 'Broadcasts',
+        load: api.getAdminCampaigns,
+        empty: 'No broadcasts yet',
+        filters: {
+          'All': (_) => true,
+          'Sent': _sent,
+          'Drafts': (r) => !_sent(r),
+        },
+        actions: [adminAction('New broadcast', _create, primary: true)],
+        card: _broadcast,
+      ),
+    ],
+  );
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final res = await Future.wait([
-        ApiClient().getAdminCampaigns(),
-        ApiClient().getAdminAuditLogs(limit: 80),
-        ApiClient().getAdminSettings(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _campaigns = res[0];
-        _logs = res[1];
-        _settings = res[2];
-      });
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _createBroadcast() async {
-    final titleCtrl = TextEditingController();
-    final msgCtrl = TextEditingController();
-    String audience = 'ALL';
-    bool sendNow = true;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('New Broadcast'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                ),
-                TextField(
-                  controller: msgCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Message'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: audience,
-                  decoration: const InputDecoration(labelText: 'Audience'),
-                  items: const ['ALL', 'RUNNERS', 'VOLUNTEERS', 'PARTNERS']
-                      .map((a) => DropdownMenuItem(value: a, child: Text(a)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => audience = v);
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Send Immediately'),
-                  value: sendNow,
-                  onChanged: (v) => setDlg(() => sendNow = v),
-                ),
-              ],
-            ),
+  Widget _broadcast(Json r) => AdminCard(
+    title: '${r['title'] ?? ''}',
+    status: '${r['status'] ?? 'DRAFT'}',
+    facts: adminFacts([
+      _audiences[r['audience']] ?? adminLabel(r['audience']),
+      if (_sent(r)) '${r['recipientCount'] ?? 0} people',
+      formatInstant(r['sentAt'] ?? r['createdAt']),
+      if (r['createdByEmail'] != null) 'by ${r['createdByEmail']}',
+    ]),
+    body: '${r['message'] ?? ''}',
+    actions: [
+      if (!_sent(r))
+        adminAction(
+          'Send now',
+          () => confirmRun(
+            'Send this broadcast?',
+            'It goes to: ${_audiences[r['audience']] ?? r['audience']}. It cannot be taken back.',
+            'Send',
+            () => api.sendAdminCampaign('${r['id']}'),
+            'Sent.',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.crimsonPrimary,
-              ),
-              child: const Text('Create'),
-            ),
+          primary: true,
+        ),
+    ],
+  );
+
+  void _create() => form(
+    'New broadcast',
+    AdminForm(
+      submit: 'Save',
+      fields: const [
+        AdminField.choice(
+          'audience',
+          'Who gets it',
+          _audiences,
+          initial: 'ALL_RUNNERS',
+        ),
+        AdminField('title', 'Title', max: 160),
+        AdminField('message', 'Message', max: 2000, lines: 3),
+        AdminField.toggle(
+          'sendNow',
+          'Send now',
+          hint: 'It cannot be taken back. Leave this off to save a draft.',
+        ),
+      ],
+      save: (v) async {
+        await api.createAdminCampaign({...v, 'channel': 'IN_APP'});
+        return v['sendNow'] == true ? 'Broadcast sent.' : 'Saved as a draft.';
+      },
+    ),
+    'Saved.',
+  );
+}
+
+/// Who changed what.
+class AdminAuditTab extends StatefulWidget {
+  const AdminAuditTab({super.key});
+
+  @override
+  State<AdminAuditTab> createState() => _AdminAuditTabState();
+}
+
+class _AdminAuditTabState extends AdminState<AdminAuditTab> {
+  @override
+  Widget build(BuildContext context) => AdminSections(
+    key: list,
+    sections: [
+      AdminSection(
+        label: 'Audit log',
+        load: () => api.getAdminAuditLogs(limit: 500),
+        empty: 'Nothing recorded yet',
+        note: 'The latest changes made by staff.',
+        searchHint: 'Person, action or record',
+        search: (r) => [
+          r['summary'],
+          r['actorEmail'],
+          adminLabel(r['action']),
+          adminLabel(r['targetType']),
+        ],
+        export: (
+          name: 'audit-log',
+          header: const ['When', 'Who', 'Action', 'Record', 'Summary'],
+          row: (r) => [
+            formatInstant(r['createdAt']),
+            r['actorEmail'],
+            r['action'],
+            r['targetType'],
+            r['summary'],
           ],
         ),
+        card: (r) => AdminCard(
+          title: '${r['summary'] ?? adminLabel(r['action'])}',
+          facts: adminFacts([
+            adminLabel(r['action']),
+            r['actorEmail'],
+            formatInstant(r['createdAt']),
+          ]),
+        ),
       ),
-    );
+    ],
+  );
+}
 
-    if (ok == true) {
-      try {
-        await ApiClient().createAdminCampaign({
-          'title': titleCtrl.text.trim(),
-          'message': msgCtrl.text.trim(),
-          'audience': audience,
-          'channel': 'IN_APP',
-          'sendNow': sendNow,
-        });
-        _load();
-      } on ApiException catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(e.message)));
-        }
-      }
-    }
-    titleCtrl.dispose();
-    msgCtrl.dispose();
-  }
+/// Named values kept for the website.
+class AdminSettingsTab extends StatefulWidget {
+  const AdminSettingsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.baseCanvas,
-      floatingActionButton: _sub == 0
-          ? FloatingActionButton.extended(
-              onPressed: _createBroadcast,
-              backgroundColor: AppTheme.crimsonPrimary,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.campaign_rounded),
-              label: const Text('Broadcast'),
-            )
-          : null,
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Text('Broadcasts'),
-                    selected: _sub == 0,
-                    onSelected: (_) => setState(() => _sub = 0),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Text('Audit Logs'),
-                    selected: _sub == 1,
-                    onSelected: (_) => setState(() => _sub = 1),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Text('Settings'),
-                    selected: _sub == 2,
-                    onSelected: (_) => setState(() => _sub = 2),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                  )
-                : RefreshIndicator(
-                    color: AppTheme.crimsonPrimary,
-                    onRefresh: _load,
-                    child: _sub == 0
-                        ? _buildCampaigns()
-                        : _sub == 1
-                        ? _buildLogs()
-                        : _buildSettings(),
-                  ),
-          ),
-        ],
+  State<AdminSettingsTab> createState() => _AdminSettingsTabState();
+}
+
+class _AdminSettingsTabState extends AdminState<AdminSettingsTab> {
+  List<Json> _settings = const [];
+
+  @override
+  Widget build(BuildContext context) => AdminSections(
+    key: list,
+    sections: [
+      AdminSection(
+        label: 'Settings',
+        load: () async => _settings = await api.getAdminSettings(),
+        empty: 'No settings yet',
+        note: 'These are saved for later use. The website and app do not read them yet.',
+        searchHint: 'Name, value or group',
+        search: (r) => [r['key'], r['value'], r['category'], r['description']],
+        actions: [adminAction('Add setting', _edit, primary: true)],
+        card: (r) => AdminCard(
+          title: '${r['description'] ?? adminLabel(r['key'])}',
+          facts: adminFacts([r['key'], adminLabel(r['category'])]),
+          body: '${r['value'] ?? ''}',
+          actions: [adminAction('Change', () => _edit(r))],
+        ),
       ),
-    );
-  }
+    ],
+  );
 
-  Widget _buildCampaigns() {
-    if (_campaigns.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No broadcasts yet.')),
+  void _edit([Json? r]) => form(
+    r == null ? 'Add setting' : '${r['key']}',
+    AdminForm(
+      submit: 'Save',
+      fields: [
+        if (r == null)
+          const AdminField(
+            'key',
+            'Name',
+            max: 80,
+            pattern: r'^[a-z0-9_]+$',
+            problem: 'Use small letters, numbers and underscores',
+            hint: 'It cannot be changed later.',
           ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-      itemCount: _campaigns.length,
-      itemBuilder: (_, i) {
-        final c = _campaigns[i];
-        final status = c['status'] as String? ?? 'DRAFT';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: StatusCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c['title'] as String? ?? 'Campaign',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    MetricBadge(
-                      label: status,
-                      variant: status == 'SENT'
-                          ? BadgeVariant.success
-                          : BadgeVariant.warning,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  c['message'] as String? ?? '',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-                if (status != 'SENT') ...[
-                  const SizedBox(height: 8),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await ApiClient().sendAdminCampaign(c['id'] as String);
-                      _load();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.crimsonPrimary,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('Send Now'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
+        AdminField('value', 'Value', max: 500, lines: 2, initial: r?['value']),
+        AdminField(
+          'category',
+          'Group',
+          max: 40,
+          initial: r?['category'] ?? 'GENERAL',
+        ),
+        AdminField(
+          'description',
+          'What it is for (optional)',
+          min: 0,
+          max: 200,
+          initial: r?['description'],
+        ),
+      ],
+      save: (v) {
+        // Saving an existing name would replace its value without asking.
+        if (r == null && _settings.any((s) => s['key'] == v['key'])) {
+          throw const InputProblem('This name is already used.');
+        }
+        return api.upsertAdminSetting({
+          if (r != null) 'key': r['key'],
+          ...v,
+          'category': '${v['category']}'.toUpperCase(),
+        });
       },
-    );
-  }
-
-  Widget _buildLogs() {
-    if (_logs.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No audit logs.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _logs.length,
-      itemBuilder: (_, i) {
-        final l = _logs[i];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: StatusCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${l['action'] ?? 'ACTION'} • ${l['targetType'] ?? ''}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  l['summary'] as String? ?? l['details'] as String? ?? '',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSettings() {
-    if (_settings.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No platform settings.')),
-          ),
-        ],
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _settings.length,
-      itemBuilder: (_, i) {
-        final s = _settings[i];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: StatusCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s['key'] as String? ?? '',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        s['value'] as String? ?? '',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+    ),
+    'Setting saved.',
+  );
 }

@@ -84,7 +84,7 @@ class BibPdfGenerator {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: border, width: 1.2),
-                borderRadius: pw.BorderRadius.circular(10),
+                borderRadius: pw.BorderRadius.circular(12),
               ),
               child: pw.Column(
                 children: [
@@ -180,7 +180,7 @@ class BibPdfGenerator {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: border, width: 1.2),
-                borderRadius: pw.BorderRadius.circular(10),
+                borderRadius: pw.BorderRadius.circular(12),
               ),
               child: pw.Column(
                 children: [
