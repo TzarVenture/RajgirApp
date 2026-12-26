@@ -10,12 +10,17 @@ import '../storage/session_storage.dart';
 import 'api_endpoints.dart';
 import '../../models/user_model.dart';
 import '../../models/runner_model.dart';
+import '../../models/runner_hub_helpers.dart';
 import '../../models/community_model.dart';
 import '../../models/volunteer_model.dart';
 import '../../models/registration_models.dart';
 import '../../providers/auth_provider.dart';
 
 /// Centralized API Client targeting the NestJS backend
+/// Shown when an admin account tries to use the app.
+const kAdminNotInApp =
+    'Admin accounts manage the event from the website admin console. Please sign in on the website.';
+
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
   factory ApiClient() => _instance;
@@ -435,6 +440,11 @@ class ApiClient {
     );
     final user = ApiUser.fromJson(data['user'] as Map<String, dynamic>);
 
+    // The admin console is website-only: admin accounts cannot use the app.
+    if (user.role == ApiRole.SUPER_ADMIN) {
+      throw ApiException(message: kAdminNotInApp, code: 'ADMIN_WEB_ONLY');
+    }
+
     await SessionStorage.saveSession(
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
@@ -663,7 +673,53 @@ class ApiClient {
     }
   }
 
-  Future<RunnerRegistration> chooseRace({
+  /// Event name, race day and expo days staff set in the admin console. Updates
+  /// [RunnerEventInfo]; on any failure the built-in defaults stay.
+  Future<void> loadEventInfo() async {
+    try {
+      final data = await get(ApiEndpoints.contentEvent, requiresAuth: false);
+      if (data is Map) RunnerEventInfo.apply(data.cast<String, dynamic>());
+    } catch (_) {}
+  }
+
+  /// Race day: each paid race's location, Maps link, check-in window and arrival.
+  Future<Map<String, dynamic>> getMyRaceDay() async =>
+      ((await get(ApiEndpoints.raceDayMe)) as Map).cast<String, dynamic>();
+
+  /// GPS check-in at the race location: status ARRIVED, ALREADY, TOO_FAR or IMPRECISE.
+  Future<Map<String, dynamic>> raceDayCheckIn({
+    required String registrationId,
+    required double latitude,
+    required double longitude,
+    double? accuracyM,
+  }) async => ((await post(
+    ApiEndpoints.raceDayCheckIn,
+    body: {
+      'registrationId': registrationId,
+      'latitude': latitude,
+      'longitude': longitude,
+      if (accuracyM != null) 'accuracyM': accuracyM,
+    },
+  )) as Map).cast<String, dynamic>();
+
+  /// The race being paid for (GET runners/me/checkout). Null when nothing waits for payment.
+  /// `registrationNumber` is set once it has been paid.
+  Future<Map<String, dynamic>?> getRunnerCheckout({String? id}) async {
+    try {
+      final data = await get(
+        ApiEndpoints.runnerCheckout,
+        query: (id ?? '').isEmpty ? null : {'id': id},
+      );
+      return data == null ? null : (data as Map).cast<String, dynamic>();
+    } catch (e) {
+      if (e is ApiException && e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Saves the race to pay for. Paying creates the registration (pay-first flow), so this returns
+  /// the checkout: `checkoutId`, `distance`, `raceTitle`.
+  Future<Map<String, dynamic>> chooseRace({
     required String categoryDistance,
     List<String>? selectedAddons,
     String? couponCode,
@@ -682,9 +738,7 @@ class ApiClient {
           'estimatedFinishTime': estimatedFinishTime.trim(),
       },
     );
-    final full = await getRunnerMe();
-    if (full != null) return full;
-    return RunnerRegistration.fromJson(data as Map<String, dynamic>);
+    return (data as Map).cast<String, dynamic>();
   }
 
   /// [registrationNumber] says which race to give up when the runner has more than one.
@@ -815,6 +869,32 @@ class ApiClient {
   }
 
   /// [reason] is required by the server (10 to 500 characters).
+  Future<void> confirmVolunteerShift(String id) async =>
+      post(ApiEndpoints.volunteerShiftConfirm(id), body: {});
+
+  Future<void> declineVolunteerShift(String id, String reason) async =>
+      post(ApiEndpoints.volunteerShiftDecline(id), body: {'reason': reason});
+
+  /// Step back from volunteering (pending or approved); upcoming shifts are released.
+  Future<void> withdrawVolunteer(String reason) async =>
+      post(ApiEndpoints.volunteerWithdraw, body: {'reason': reason});
+
+  /// Ask to volunteer again after withdrawing; the application goes back to review.
+  Future<void> rejoinVolunteer() async =>
+      post(ApiEndpoints.volunteerRejoin, body: {});
+
+  /// The thread with the volunteer desk (marks it read).
+  Future<List<Map<String, dynamic>>> getVolunteerMessages() async {
+    final data = await get(ApiEndpoints.volunteerMessages);
+    return [
+      for (final m in ((data as Map)['messages'] as List? ?? const []))
+        (m as Map).cast<String, dynamic>(),
+    ];
+  }
+
+  Future<void> sendVolunteerMessage(String body) async =>
+      post(ApiEndpoints.volunteerMessages, body: {'body': body});
+
   Future<ApiVolunteer> reappealVolunteer(String reason) async {
     final data = await post(
       ApiEndpoints.volunteerReappeal,
@@ -938,13 +1018,14 @@ class ApiClient {
   }
 
   // Runner Payments (Razorpay)
+  /// [checkoutId] picks the race to pay for; the latest checkout when empty.
   Future<Map<String, dynamic>> createRunnerPaymentOrder({
-    String? registrationNumber,
+    String? checkoutId,
   }) async {
     final data = await post(
       ApiEndpoints.paymentsRunnerOrder,
       body: {},
-      query: _regQuery(registrationNumber),
+      query: (checkoutId ?? '').isEmpty ? null : {'checkout': checkoutId},
     );
     return data as Map<String, dynamic>;
   }
@@ -1390,337 +1471,6 @@ class ApiClient {
     return raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
   }
 
-  // ---------------------------------------------------------------------------
-  // Admin Console APIs (SUPER_ADMIN)
-  // ---------------------------------------------------------------------------
-
-  Future<Map<String, dynamic>> getAdminOverview() async {
-    final data = await get(ApiEndpoints.adminOverview);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<Map<String, dynamic>> getAdminAppealsSummary() async {
-    final data = await get(ApiEndpoints.adminAppealsSummary);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<({List<Map<String, dynamic>> items, int unreadCount})> getAdminFeed({
-    int limit = 40,
-  }) async {
-    final data = await get(
-      ApiEndpoints.notificationsAdminFeed,
-      query: {'limit': limit},
-    );
-    final map = (data as Map?)?.cast<String, dynamic>() ?? const {};
-    final raw = (map['items'] as List?) ?? const [];
-    return (
-      items: raw.map((e) => (e as Map).cast<String, dynamic>()).toList(),
-      unreadCount: (map['unreadCount'] as num?)?.toInt() ?? 0,
-    );
-  }
-
-  Future<void> markAdminFeedReadAll() async {
-    await patch(ApiEndpoints.notificationsAdminFeedReadAll, body: {});
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminUsers({int limit = 200}) async {
-    final data = await get(ApiEndpoints.adminUsers, query: {'limit': limit});
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<Map<String, dynamic>> createAdminUser(
-    Map<String, dynamic> payload,
-  ) async {
-    final data = await post(ApiEndpoints.adminUsers, body: payload);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<void> setAdminUserStatus(String userId, String status) async {
-    await patch(ApiEndpoints.adminUserStatus(userId), body: {'status': status});
-  }
-
-  Future<void> deleteAdminUser(String userId) async {
-    await delete(ApiEndpoints.adminUserById(userId));
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminEvents() async {
-    final data = await get(ApiEndpoints.adminEvents);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<Map<String, dynamic>> upsertAdminEvent(
-    Map<String, dynamic> payload,
-  ) async {
-    final data = await post(ApiEndpoints.adminEvents, body: payload);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<void> deleteAdminEvent(String id) async {
-    await delete(ApiEndpoints.adminEventById(id));
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminRunnerAppeals() async {
-    final data = await get(ApiEndpoints.adminRunnerAppeals);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<void> reviewAdminRunnerAppeal(
-    String id, {
-    required String decision,
-    int? hoursValid,
-    String? note,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewRunnerAppeal(id),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (hoursValid != null) 'hoursValid': hoursValid,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminVolunteerAppeals() async =>
-      _rows(await get(ApiEndpoints.adminVolunteerAppeals));
-
-  Future<void> reviewAdminVolunteerAppeal(
-    String id,
-    String decision, {
-    String? note,
-  }) async {
-    final text = note?.trim() ?? '';
-    await post(
-      '${ApiEndpoints.adminVolunteerAppeals}/$id/review',
-      body: {'decision': decision, if (text.isNotEmpty) 'note': text},
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminQuotaAppeals() async {
-    final data = await get(ApiEndpoints.adminQuotaAppeals);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<void> reviewAdminQuotaAppeal(
-    String type,
-    String id, {
-    required String decision,
-    int? approvedQuota,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewQuotaAppeal(type, id),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (approvedQuota != null) 'approvedQuota': approvedQuota,
-      },
-    );
-  }
-
-  /// Every application, with the group it came from in `type` (the server groups them by kind).
-  Future<List<Map<String, dynamic>>> getAdminApplications() async {
-    final data = await get(ApiEndpoints.adminApplications);
-    if (data is List) return _rows(data);
-    const types = {
-      'corporates': 'corporate',
-      'schools': 'school',
-      'sponsors': 'sponsor',
-      'vendors': 'vendor',
-      'tourism': 'tourism',
-      'teams': 'team',
-    };
-    return [
-      for (final e in types.entries)
-        for (final row in _rows(data, e.key)) {...row, 'type': e.value},
-    ];
-  }
-
-  Future<void> reviewAdminApplication(
-    String type,
-    String id, {
-    required String decision,
-  }) async {
-    if (type.toLowerCase() == 'influencer') {
-      await post(
-        ApiEndpoints.adminReviewInfluencer(id),
-        body: {'decision': decision.toLowerCase()},
-      );
-    } else {
-      await post(
-        ApiEndpoints.adminReviewApplication(type, id),
-        body: {'decision': decision.toLowerCase()},
-      );
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminCommunities({
-    String? filter,
-  }) async {
-    final data = await get(
-      ApiEndpoints.adminCommunities,
-      query: filter != null && filter != 'all' ? {'filter': filter} : null,
-    );
-    return _rows(data, 'communities');
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminCommunityQuotaAppeals({
-    String status = 'pending',
-  }) async {
-    final data = await get(
-      ApiEndpoints.adminCommunityQuotaAppeals,
-      query: {'status': status},
-    );
-    return _rows(data, 'appeals');
-  }
-
-  Future<void> reviewAdminCommunityQuotaAppeal(
-    String userId, {
-    required String decision,
-    int? approvedLimit,
-    String? note,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewCommunityQuotaAppeal(userId),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (approvedLimit != null) 'approvedLimit': approvedLimit,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<void> reviewAdminCommunityLimitAppeal(
-    String communityId, {
-    required String decision,
-    int? approvedLimit,
-    String? note,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewCommunityLimitAppeal(communityId),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (approvedLimit != null) 'approvedLimit': approvedLimit,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<void> setAdminCommunityFrozen(
-    String communityId,
-    bool freeze, {
-    String? reason,
-  }) async {
-    await post(
-      freeze
-          ? ApiEndpoints.adminFreezeCommunity(communityId)
-          : ApiEndpoints.adminUnfreezeCommunity(communityId),
-      body: freeze ? {'reason': reason ?? 'Frozen by admin'} : {},
-    );
-  }
-
-  Future<void> deleteAdminCommunity(
-    String communityId, {
-    String? reason,
-  }) async {
-    await post(
-      ApiEndpoints.adminDeleteCommunity(communityId),
-      body: {'reason': reason ?? 'Removed by admin'},
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminChatReports({
-    String? status,
-  }) async {
-    final data = await get(
-      ApiEndpoints.adminChatReports,
-      query: {
-        'limit': 50,
-        if (status != null && status != 'ALL') 'status': status,
-      },
-    );
-    return _rows(data, 'reports');
-  }
-
-  Future<void> resolveAdminChatReport(
-    String reportId, {
-    required String status,
-    String? actionTaken,
-    String? adminNotes,
-  }) async {
-    await patch(
-      ApiEndpoints.adminResolveChatReport(reportId),
-      body: {
-        'status': status,
-        if (actionTaken != null) 'actionTaken': actionTaken,
-        if (adminNotes != null && adminNotes.trim().isNotEmpty)
-          'adminNotes': adminNotes.trim(),
-      },
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminSupportTickets() async {
-    final data = await get(ApiEndpoints.adminSupport);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<void> updateAdminSupportTicket(
-    String id,
-    Map<String, dynamic> payload,
-  ) async {
-    await patch(ApiEndpoints.adminSupportById(id), body: payload);
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminPayments({int limit = 100}) async {
-    final data = await get(ApiEndpoints.adminPayments, query: {'limit': limit});
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<void> updateAdminPaymentStatus(String id, String status) async {
-    await patch(ApiEndpoints.adminPaymentStatus(id), body: {'status': status});
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminCampaigns() async {
-    final data = await get(ApiEndpoints.adminNotifications);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<Map<String, dynamic>> createAdminCampaign(
-    Map<String, dynamic> payload,
-  ) async {
-    final data = await post(ApiEndpoints.adminNotifications, body: payload);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<void> sendAdminCampaign(String id) async {
-    await post(ApiEndpoints.adminSendNotification(id), body: {});
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminAuditLogs({
-    int limit = 100,
-  }) async {
-    final data = await get(
-      ApiEndpoints.adminAuditLogs,
-      query: {'limit': limit},
-    );
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminSettings() async {
-    final data = await get(ApiEndpoints.adminSettings);
-    if (data is! List) return [];
-    return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-  }
-
-  Future<void> upsertAdminSetting(Map<String, dynamic> setting) async {
-    await post(ApiEndpoints.adminSettings, body: setting);
-  }
-
   // ── Sponsor Portal ────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> getSponsorSubmissions() async {
     final data = await get(ApiEndpoints.sponsorSubmissions);
@@ -1784,6 +1534,62 @@ class ApiClient {
     final items = (data as Map?)?['orders'] as List? ?? const [];
     return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
   }
+
+  // Sponsor deal: terms, checklist, messages and payment requests (partners/sponsor/deal).
+  Future<Map<String, dynamic>> getSponsorDeal() async =>
+      ((await get('partners/sponsor/deal')) as Map).cast<String, dynamic>();
+
+  Future<void> sendSponsorMessage(String body) async =>
+      post('partners/sponsor/deal/messages', body: {'body': body});
+
+  Future<void> acceptSponsorTerms(String termsId, {String? note}) async => post(
+    'partners/sponsor/deal/terms/$termsId/accept',
+    body: {if ((note ?? '').trim().isNotEmpty) 'note': note!.trim()},
+  );
+
+  Future<void> requestSponsorTermsChanges(String termsId, String note) async =>
+      post(
+        'partners/sponsor/deal/terms/$termsId/request-changes',
+        body: {'note': note},
+      );
+
+  Future<void> updateSponsorDeliverable(
+    String id, {
+    String? status,
+    String? proofUrl,
+    String? version,
+  }) async => patch(
+    'partners/sponsor/deal/deliverables/$id',
+    body: {
+      if (status != null) 'status': status,
+      if (proofUrl != null) 'proofUrl': proofUrl,
+      if (version != null) 'version': version,
+    },
+  );
+
+  /// Appeal a rejected offer / giveaway, or ask to change an approved one. [kind] is offer or giveaway.
+  Future<void> appealSponsorItem(String kind, String id, String reason) async =>
+      post('partners/sponsor/items/$kind/$id/appeal', body: {'reason': reason});
+
+  Future<Map<String, dynamic>> createSponsorPaymentOrder(
+    String paymentId,
+  ) async => ((await post(
+    'payments/sponsor/order',
+    body: {'paymentId': paymentId},
+  )) as Map).cast<String, dynamic>();
+
+  Future<Map<String, dynamic>> verifySponsorPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async => ((await post(
+    'payments/sponsor/verify',
+    body: {
+      'razorpay_order_id': orderId,
+      'razorpay_payment_id': paymentId,
+      'razorpay_signature': signature,
+    },
+  )) as Map).cast<String, dynamic>();
 
   Future<Map<String, dynamic>> createVendorStallOrder(String stallId) async {
     final data = await post(
@@ -1878,7 +1684,10 @@ class ApiClient {
   Future<Map<String, dynamic>> getTourismPartnerReviews() async =>
       _map(await get(ApiEndpoints.tourismPartnerReviews));
 
-  /// An empty [reply] removes the reply.
+  /// Owner reports a guest review to the organisers (tourism/reviews/:id/report).
+  Future<void> reportTourismReview(String id, String reason) async =>
+      post('tourism/reviews/$id/report', body: {'reason': reason});
+
   Future<void> replyTourismReview(String id, String reply) async {
     await post(
       '${ApiEndpoints.tourismPartnerReviews}/$id/reply',
@@ -2014,108 +1823,6 @@ class ApiClient {
   }
 
   // ── Admin: Sponsors, Stalls & Tourism ─────────────────────────────────────
-  Future<Map<String, dynamic>> getAdminSponsorSubmissions() async {
-    final data = await get(ApiEndpoints.adminSponsorSubmissions);
-    return (data as Map?)?.cast<String, dynamic>() ?? const {};
-  }
-
-  Future<void> reviewAdminSponsorOffer(
-    String id,
-    String decision, {
-    String? note,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewSponsorOffer(id),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<void> reviewAdminSponsorGiveaway(
-    String id,
-    String decision, {
-    String? note,
-    bool? isActive,
-  }) async {
-    await post(
-      ApiEndpoints.adminReviewSponsorGiveaway(id),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-        if (isActive != null) 'isActive': isActive,
-      },
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminStalls() async {
-    final data = await get(ApiEndpoints.adminStalls);
-    if (data is List) {
-      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-    }
-    return const [];
-  }
-
-  Future<void> releaseAdminStalls(Map<String, dynamic> payload) async {
-    await post(ApiEndpoints.adminStallsRelease, body: payload);
-  }
-
-  Future<void> setAdminStallStatus(String id, String status) async {
-    await patch(ApiEndpoints.adminStallStatus(id), body: {'status': status});
-  }
-
-  Future<void> setAdminVendorCompliance(
-    String vendorId,
-    bool verified, {
-    String? note,
-  }) async {
-    await patch(
-      ApiEndpoints.adminVendorCompliance(vendorId),
-      body: {
-        'verified': verified,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminTourismPackages() async {
-    final data = await get(ApiEndpoints.adminTourismPackages);
-    if (data is List) {
-      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-    }
-    return const [];
-  }
-
-  Future<void> reviewAdminTourismPackage(
-    String id,
-    String decision, {
-    String? note,
-  }) async {
-    await post(
-      ApiEndpoints.adminTourismPackageReview(id),
-      body: {
-        'decision': decision.toLowerCase(),
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      },
-    );
-  }
-
-  Future<void> featureAdminTourismPackage(String id, bool featured) async {
-    await post(
-      ApiEndpoints.adminTourismPackageFeature(id),
-      body: {'featured': featured},
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getAdminTourismBookings() async {
-    final data = await get(ApiEndpoints.adminTourismBookings);
-    if (data is List) {
-      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
-    }
-    return const [];
-  }
-
   // Public media (albums, videos, press) - same data as the website /media page
   Future<Map<String, dynamic>> _publicMap(
     String path, [

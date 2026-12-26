@@ -23,6 +23,10 @@ class ApiEndpoints {
   static const String runnerRegister = 'runners/register';
   static const String runnerMe = 'runners/me';
   static const String runnerChooseRace = 'runners/me/race';
+  static const String runnerCheckout = 'runners/me/checkout';
+  static const String contentEvent = 'content/event';
+  static const String raceDayMe = 'race-day/me';
+  static const String raceDayCheckIn = 'race-day/me/check-in';
   static const String runnerRevokeRace = 'runners/me/revoke-race';
   static const String runnerMyAppeals = 'runners/me/appeals';
   static const String runnerUpdateMedical = 'runners/me/medical';
@@ -38,6 +42,13 @@ class ApiEndpoints {
   static const String volunteerChecklist = 'volunteers/me/checklist';
   static const String volunteerIncidents = 'volunteers/me/incidents';
   static const String volunteerReappeal = 'volunteers/me/reappeal';
+  static const String volunteerWithdraw = 'volunteers/me/withdraw';
+  static const String volunteerRejoin = 'volunteers/me/rejoin';
+  static const String volunteerMessages = 'volunteers/me/messages';
+  static String volunteerShiftConfirm(String id) =>
+      'volunteers/me/shifts/$id/confirm';
+  static String volunteerShiftDecline(String id) =>
+      'volunteers/me/shifts/$id/decline';
 
   // Influencers
   static const String influencerRegister = 'influencers/register';
@@ -110,55 +121,6 @@ class ApiEndpoints {
   static const String notificationsMe = 'notifications/me';
   static const String notificationsReadAll = 'notifications/read-all';
   static String notificationRead(String id) => 'notifications/$id/read';
-  static const String notificationsAdminFeed = 'notifications/admin-feed';
-  static const String notificationsAdminFeedReadAll =
-      'notifications/admin-feed/read-all';
-
-  // Admin Console (/admin/*)
-  static const String adminOverview = 'admin/overview';
-  static const String adminUsers = 'admin/users';
-  static String adminUserById(String id) => 'admin/users/$id';
-  static String adminUserStatus(String id) => 'admin/users/$id/status';
-  static const String adminEvents = 'admin/events';
-  static String adminEventById(String id) => 'admin/events/$id';
-  static const String adminAppealsSummary = 'admin/appeals/summary';
-  static const String adminRunnerAppeals = 'admin/runner-appeals';
-  static String adminReviewRunnerAppeal(String id) =>
-      'admin/runner-appeals/$id/review';
-  static const String adminVolunteerAppeals = 'admin/volunteer-appeals';
-  static const String adminQuotaAppeals = 'admin/quota-appeals';
-  static String adminReviewQuotaAppeal(String type, String id) =>
-      'admin/quota-appeals/$type/$id/review';
-  static const String adminApplications = 'admin/applications';
-  static String adminReviewApplication(String type, String id) =>
-      'admin/applications/$type/$id/review';
-  static String adminReviewInfluencer(String id) =>
-      'admin/influencers/$id/review';
-  static const String adminPayments = 'admin/payments';
-  static String adminPaymentStatus(String id) => 'admin/payments/$id/status';
-  static const String adminSupport = 'admin/support';
-  static String adminSupportById(String id) => 'admin/support/$id';
-  static const String adminNotifications = 'admin/notifications';
-  static String adminSendNotification(String id) =>
-      'admin/notifications/$id/send';
-  static const String adminAuditLogs = 'admin/audit-logs';
-  static const String adminSettings = 'admin/settings';
-  static const String adminCommunities = 'admin/communities';
-  static const String adminCommunityQuotaAppeals =
-      'admin/communities/quota-appeals';
-  static String adminReviewCommunityQuotaAppeal(String userId) =>
-      'admin/communities/quota-appeals/$userId/review';
-  static String adminReviewCommunityLimitAppeal(String id) =>
-      'admin/communities/$id/limit-appeal/review';
-  static String adminFreezeCommunity(String id) =>
-      'admin/communities/$id/freeze';
-  static String adminUnfreezeCommunity(String id) =>
-      'admin/communities/$id/unfreeze';
-  static String adminDeleteCommunity(String id) =>
-      'admin/communities/$id/delete';
-  static const String adminChatReports = 'admin/chat-reports';
-  static String adminResolveChatReport(String id) =>
-      'admin/chat-reports/$id/resolve';
 
   // User Profile Photo (Cloudflare R2)
   static const String userAvatar = 'users/me/avatar';
@@ -234,32 +196,4 @@ class ApiEndpoints {
       'tourism/partner/bookings/$id/no-show';
   static String tourismPartnerBookingCancel(String id) =>
       'tourism/partner/bookings/$id/cancel';
-
-  // Admin: Sponsors, Vendors/Stalls, Tourism
-  static const String adminSponsorSubmissions = 'admin/sponsor-submissions';
-  static String adminReviewSponsorOffer(String id) =>
-      'admin/sponsor-offers/$id/review';
-  static String adminReviewSponsorGiveaway(String id) =>
-      'admin/sponsor-giveaways/$id/review';
-  static const String adminStalls = 'admin/stalls';
-  static const String adminStallsRelease = 'admin/stalls/release';
-  static String adminStallStatus(String id) => 'admin/stalls/$id/status';
-  static String adminStallUnassign(String id) => 'admin/stalls/$id/unassign';
-  static String adminStallById(String id) => 'admin/stalls/$id';
-  static const String adminStallOrders = 'admin/stall-orders';
-  static String adminStallOrderRefund(String id) =>
-      'admin/stall-orders/$id/refund';
-  static String adminVendorStall(String id) => 'admin/vendors/$id/stall';
-  static String adminVendorCompliance(String id) =>
-      'admin/vendors/$id/compliance';
-  static const String adminTourismPackages = 'admin/tourism/packages';
-  static String adminTourismPackageReview(String id) =>
-      'admin/tourism/packages/$id/review';
-  static String adminTourismPackageFeature(String id) =>
-      'admin/tourism/packages/$id/feature';
-  static const String adminTourismBookings = 'admin/tourism/bookings';
-  static String adminTourismBookingCancel(String id) =>
-      'admin/tourism/bookings/$id/cancel';
-  static String adminTourismBookingRefunded(String id) =>
-      'admin/tourism/bookings/$id/refunded';
 }

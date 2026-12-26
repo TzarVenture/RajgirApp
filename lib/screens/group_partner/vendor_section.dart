@@ -189,7 +189,10 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const TabIntro('Food safety', subtitle: 'FSSAI details and certificate for food stalls.'),
+          const TabIntro(
+            'Food safety',
+            subtitle: 'FSSAI details and certificate for food stalls.',
+          ),
           VendorComplianceCard(
             profile: _p,
             onChanged: widget.onChanged,
@@ -204,11 +207,17 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: switch (widget.section) {
         'stall' => [
-          const TabIntro('Your stall', subtitle: 'Book a released stall and see your move-in details.'),
+          const TabIntro(
+            'Your stall',
+            subtitle: 'Book a released stall and see your move-in details.',
+          ),
           ..._stallView(),
         ],
         'payments' => [
-          const TabIntro('Payments & receipts', subtitle: 'Stall payments, refunds and GST receipts.'),
+          const TabIntro(
+            'Payments & receipts',
+            subtitle: 'Stall payments, refunds and GST receipts.',
+          ),
           ..._paymentsView(),
         ],
         _ => _overview(),

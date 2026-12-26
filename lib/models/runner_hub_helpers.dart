@@ -5,12 +5,14 @@ import 'runner_model.dart';
 /// Shared event constants & derived race-day helpers matching the web production dashboard
 /// (frontend/src/lib/event.ts, raceCategory.ts, training.ts).
 class RunnerEventInfo {
-  static const String eventName = 'Rajgir Marathon 2027';
-  static const String raceDateIso = '2027-11-21';
-  static const String raceDateDisplay = 'Sunday, 21 Nov 2027';
+  // Event facts staff can change in the admin console (GET content/event). These are the
+  // defaults until [apply] runs; a missing value keeps its default, as on the website.
+  static String eventName = 'Rajgir Marathon 2027';
+  static String raceDateIso = '2027-11-21';
+  static String raceDateDisplay = 'Sunday, 21 Nov 2027';
   static const String startFinishVenue = 'Vishwa Shanti Stupa, Ratnagiri Hills';
-  static const String expoVenue = 'Kund Ground, Rajgir';
-  static const List<({String date, String label, String hours})> expoDays = [
+  static String expoVenue = 'Kund Ground, Rajgir';
+  static List<({String date, String label, String hours})> expoDays = [
     (
       date: '2027-11-19',
       label: 'Fri, 19 Nov 2027',
@@ -28,6 +30,73 @@ class RunnerEventInfo {
   static const String organizerAddress = 'Rajgir, Nalanda, Bihar';
   static const String organizerState = 'Bihar';
   static const int gstRatePercent = 18;
+
+  /// Race day as a date (local midnight).
+  static DateTime get raceDay =>
+      DateTime.tryParse(raceDateIso) ?? DateTime(2027, 11, 21);
+
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static String _long(DateTime d) =>
+      '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+  static String _short(DateTime d) =>
+      '${_weekdays[d.weekday - 1].substring(0, 3)}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+
+  /// Takes the published event facts (GET content/event).
+  static void apply(Map<String, dynamic> json) {
+    final name = json['name'] as String?;
+    if (name != null && name.trim().isNotEmpty) eventName = name.trim();
+    final race = DateTime.tryParse('${json['raceDate'] ?? ''}');
+    if (race != null) {
+      raceDateIso = json['raceDate'] as String;
+      raceDateDisplay = _long(race);
+    }
+    final expo = (json['expo'] as Map?)?.cast<String, dynamic>();
+    final venue = expo?['venue'] as String?;
+    if (venue != null && venue.trim().isNotEmpty) expoVenue = venue.trim();
+    final days = expo?['days'];
+    if (days is List) {
+      expoDays = [
+        for (var i = 0; i < expoDays.length; i++)
+          () {
+            final d = i < days.length
+                ? (days[i] as Map?)?.cast<String, dynamic>()
+                : null;
+            final date = DateTime.tryParse('${d?['date'] ?? ''}');
+            final hours = (d?['hours'] as String?)?.trim();
+            return (
+              date: date != null ? d!['date'] as String : expoDays[i].date,
+              label: date != null ? _short(date) : expoDays[i].label,
+              hours: hours != null && hours.isNotEmpty
+                  ? hours
+                  : expoDays[i].hours,
+            );
+          }(),
+      ];
+    }
+  }
 }
 
 class CheckpointSpec {
@@ -322,7 +391,7 @@ class TrainingPlanSummary {
   factory TrainingPlanSummary.build(RunnerCategoryOps ops, {DateTime? now}) {
     final current = now ?? DateTime.now();
     final n = ops.planWeeks;
-    final raceDay = DateTime(2027, 11, 21);
+    final raceDay = RunnerEventInfo.raceDay;
     final planStart = raceDay.subtract(Duration(days: n * 7 - 1));
     final buildWeeks = (n - 3) < 1 ? 1 : n - 3;
 

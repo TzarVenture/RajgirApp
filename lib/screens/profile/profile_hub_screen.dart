@@ -240,7 +240,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                           Text(
                             _user!.email,
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.slateMuted,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           Wrap(
@@ -257,8 +260,10 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
                               MetricBadge(
                                 label: switch (_user!.status) {
                                   AccountStatus.ACTIVE => 'Active',
-                                  AccountStatus.PENDING_APPROVAL => 'Waiting for approval',
-                                  AccountStatus.PENDING_ONBOARDING => 'Registration not finished',
+                                  AccountStatus.PENDING_APPROVAL =>
+                                    'Waiting for approval',
+                                  AccountStatus.PENDING_ONBOARDING =>
+                                    'Registration not finished',
                                   AccountStatus.SUSPENDED => 'Suspended',
                                 },
                                 variant: _user!.status == AccountStatus.ACTIVE

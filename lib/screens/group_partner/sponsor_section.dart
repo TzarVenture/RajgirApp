@@ -158,7 +158,10 @@ class _SponsorPortalSectionState extends State<SponsorPortalSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TabIntro('Offers & giveaways', subtitle: 'Everything you send is reviewed by the organisers first.'),
+        const TabIntro(
+          'Offers & giveaways',
+          subtitle: 'Everything you send is reviewed by the organisers first.',
+        ),
         SectionHeader(
           title: 'Offers',
           actionLabel: 'Add offer',
@@ -317,6 +320,35 @@ class _SponsorPortalSectionState extends State<SponsorPortalSection> {
                   )
                 else
                   const SizedBox(height: 8),
+                if (status == 'REJECTED' || approved)
+                  TextButton(
+                    onPressed: () async {
+                      final reason = await askText(
+                        context,
+                        title: status == 'REJECTED'
+                            ? 'Appeal this decision'
+                            : 'Ask for a change',
+                        label: status == 'REJECTED'
+                            ? 'Why should the organisers reconsider?'
+                            : 'What should change?',
+                        submit: 'Send',
+                        min: 5,
+                        max: 1000,
+                      );
+                      if (reason == null) return;
+                      await _do(
+                        () => _api.appealSponsorItem(
+                          offer ? 'offer' : 'giveaway',
+                          '${item['id']}',
+                          reason,
+                        ),
+                        'Sent to the organisers.',
+                      );
+                    },
+                    child: Text(
+                      status == 'REJECTED' ? 'Appeal' : 'Ask for a change',
+                    ),
+                  ),
               ],
             ),
           ],

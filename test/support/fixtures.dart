@@ -207,6 +207,23 @@ const _giveaway = {
 
 const fixtures = <String, Object>{
   'events': races,
+  'runners/me/checkout': {
+    'checkoutId': 'c0ffee00-0000-4000-8000-000000000001',
+    'distance': '42.2 KM',
+    'raceTitle': 'Full Heritage Marathon through the five hills of Rajgir',
+    'baseFee': 1800,
+    'selectedAddons': [
+      {
+        'id': 'hoodie',
+        'title': 'Finisher hoodie with an extra long name',
+        'price': 900,
+      },
+    ],
+    'discountAmount': 0,
+    'couponCode': null,
+    'netAmount': 2700,
+    'registrationNumber': null,
+  },
   'runners/me': {
     ...registration,
     'registrations': [registration],

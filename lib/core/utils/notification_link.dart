@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../models/community_model.dart';
 import '../../models/user_model.dart';
-import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/communities/communities_screen.dart';
 import '../../screens/communities/community_detail_screen.dart';
 import '../../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../../screens/influencer/influencer_dashboard_screen.dart';
 import '../../screens/main_shell.dart';
 import '../../screens/runner/runner_choose_race_screen.dart';
+import '../../screens/runner/race_day_check_in_screen.dart';
+import '../../screens/runner/runner_payment_screen.dart';
 import '../../screens/runner/runner_dashboard_screen.dart';
 import '../../screens/runner/runner_module_launcher.dart';
 import '../../screens/support/support_tickets_screen.dart';
@@ -47,9 +48,8 @@ Widget? notificationTarget(String? href, String? category, ApiRole? role) {
     case 'community':
       return _community(at(1));
     case 'admin':
-      return role == ApiRole.SUPER_ADMIN
-          ? AdminDashboardScreen(section: adminSectionForLink(path))
-          : null;
+      // The admin console is website-only.
+      return null;
     case 'dashboard':
       break;
     default:
@@ -92,6 +92,8 @@ Widget? notificationTarget(String? href, String? category, ApiRole? role) {
 
 Widget _runner(String page) => switch (page) {
   'race' => const RunnerChooseRaceScreen(),
+  'check-in' => const RaceDayCheckInScreen(),
+  'pay' => const RunnerPaymentScreen(),
   'splits' => const RunnerModuleLauncher(module: RunnerModule.splits),
   'bib' => const RunnerModuleLauncher(module: RunnerModule.bib),
   'medical' => const RunnerModuleLauncher(module: RunnerModule.medical),

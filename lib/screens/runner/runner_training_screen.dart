@@ -56,7 +56,11 @@ class RunnerTrainingScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StatusPill(race, color: const Color(0xFFF2C46A), icon: Icons.flag_rounded),
+                StatusPill(
+                  race,
+                  color: const Color(0xFFF2C46A),
+                  icon: Icons.flag_rounded,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   finished
@@ -64,12 +68,21 @@ class RunnerTrainingScreen extends StatelessWidget {
                       : notStarted
                       ? 'Starts soon'
                       : 'Week ${plan.currentWeek}',
-                  style: const TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w600, letterSpacing: -1, color: Colors.white),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -1,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'of a ${plan.totalWeeks}-week plan for the ${registration.distance}',
-                  style: const TextStyle(fontSize: 13, color: Color(0xB3FFFFFF)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xB3FFFFFF),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ClipRRect(
@@ -77,7 +90,9 @@ class RunnerTrainingScreen extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: plan.totalWeeks == 0
                         ? 0
-                        : ((plan.currentWeek - 1).clamp(0, plan.totalWeeks) / plan.totalWeeks).toDouble(),
+                        : ((plan.currentWeek - 1).clamp(0, plan.totalWeeks) /
+                                  plan.totalWeeks)
+                              .toDouble(),
                     minHeight: 8,
                     backgroundColor: Colors.white.withValues(alpha: 0.15),
                     valueColor: const AlwaysStoppedAnimation(Color(0xFFFF4047)),

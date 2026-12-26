@@ -32,14 +32,19 @@ class _ShareSheetState extends State<_ShareSheet> {
 
   RaceResult? get _finish {
     final r = widget.reg.result;
-    return r != null && r.status == 'FINISHED' && r.netTimeSeconds != null ? r : null;
+    return r != null && r.status == 'FINISHED' && r.netTimeSeconds != null
+        ? r
+        : null;
   }
 
   Future<void> _share() async {
     setState(() => _busy = true);
     try {
-      final boundary = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1080 / boundary.size.width);
+      final boundary =
+          _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final image = await boundary.toImage(
+        pixelRatio: 1080 / boundary.size.width,
+      );
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       if (png == null) throw Exception('No image');
       final reg = widget.reg;
@@ -58,7 +63,13 @@ class _ShareSheetState extends State<_ShareSheet> {
         ),
       );
     } catch (_) {
-      if (mounted) showSnack(context, 'Could not share the card. Please try again.', error: true);
+      if (mounted) {
+        showSnack(
+          context,
+          'Could not share the card. Please try again.',
+          error: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,7 +84,11 @@ class _ShareSheetState extends State<_ShareSheet> {
       children: [
         Text(
           'Share your race',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppTheme.obsidianHeadings),
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.obsidianHeadings,
+          ),
         ),
         const SizedBox(height: 14),
         Flexible(
@@ -97,7 +112,10 @@ class _ShareSheetState extends State<_ShareSheet> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : const Icon(Icons.ios_share_rounded),
           label: Text(_busy ? 'Preparing…' : 'Share'),
@@ -135,7 +153,11 @@ class ShareCardArt extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xCCE31B23), Color(0xE69E0F15), Color(0xF51A0507)],
+                colors: [
+                  Color(0xCCE31B23),
+                  Color(0xE69E0F15),
+                  Color(0xF51A0507),
+                ],
               ),
             ),
             child: Column(
@@ -143,7 +165,12 @@ class ShareCardArt extends StatelessWidget {
               children: [
                 Text(
                   'RAJGIR MARATHON 2027',
-                  style: TextStyle(fontSize: 4 * u, letterSpacing: 0.5 * u, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: TextStyle(
+                    fontSize: 4 * u,
+                    letterSpacing: 0.5 * u,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
                 Text(
                   'Run Through History · 21 Nov',
@@ -152,14 +179,25 @@ class ShareCardArt extends StatelessWidget {
                 const Spacer(),
                 Text(
                   finish != null ? 'I FINISHED' : 'I\'M RUNNING',
-                  style: TextStyle(fontSize: 5 * u, letterSpacing: 0.4 * u, fontWeight: FontWeight.w600, color: const Color(0xFFF2C46A)),
+                  style: TextStyle(
+                    fontSize: 5 * u,
+                    letterSpacing: 0.4 * u,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFF2C46A),
+                  ),
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     reg.distance,
-                    style: TextStyle(fontSize: 20 * u, height: 1, fontWeight: FontWeight.w600, letterSpacing: -0.6 * u, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 20 * u,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.6 * u,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 SizedBox(height: 1.5 * u),
@@ -177,13 +215,19 @@ class ShareCardArt extends StatelessWidget {
                     Expanded(
                       child: _fact(
                         u,
-                        finish != null ? finish!.formatSeconds(finish!.netTimeSeconds) : ops.formattedStartTime,
+                        finish != null
+                            ? finish!.formatSeconds(finish!.netTimeSeconds)
+                            : ops.formattedStartTime,
                         finish != null ? 'Finish time' : 'Gun time',
                       ),
                     ),
-                    Expanded(child: _fact(u, bib != null ? '#$bib' : '—', 'Bib')),
+                    Expanded(
+                      child: _fact(u, bib != null ? '#$bib' : '—', 'Bib'),
+                    ),
                     if (finish?.overallRank != null)
-                      Expanded(child: _fact(u, '#${finish!.overallRank}', 'Overall'))
+                      Expanded(
+                        child: _fact(u, '#${finish!.overallRank}', 'Overall'),
+                      )
                     else
                       Expanded(child: _fact(u, 'Rajgir', 'Bihar')),
                   ],
@@ -193,7 +237,11 @@ class ShareCardArt extends StatelessWidget {
                   '${reg.firstName.isEmpty ? 'Runner' : reg.firstName} · #RajgirMarathon',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 3.6 * u, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: TextStyle(
+                    fontSize: 3.6 * u,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -211,10 +259,17 @@ class ShareCardArt extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           value,
-          style: TextStyle(fontSize: 6 * u, fontWeight: FontWeight.w600, color: Colors.white),
+          style: TextStyle(
+            fontSize: 6 * u,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
         ),
       ),
-      Text(label, style: TextStyle(fontSize: 3.2 * u, color: const Color(0xB3FFFFFF))),
+      Text(
+        label,
+        style: TextStyle(fontSize: 3.2 * u, color: const Color(0xB3FFFFFF)),
+      ),
     ],
   );
 }

@@ -44,18 +44,31 @@ class RunnerInvoiceScreen extends StatelessWidget {
                 children: [
                   StatusPill(
                     isPaid ? 'Paid' : 'Payment pending',
-                    color: isPaid ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
-                    icon: isPaid ? Icons.verified_rounded : Icons.schedule_rounded,
+                    color: isPaid
+                        ? const Color(0xFF4ADE80)
+                        : const Color(0xFFFBBF24),
+                    icon: isPaid
+                        ? Icons.verified_rounded
+                        : Icons.schedule_rounded,
                   ),
                   const SizedBox(height: 14),
                   Text(
                     '₹${registration.netAmount}',
-                    style: const TextStyle(fontSize: 38, height: 1.05, fontWeight: FontWeight.w600, letterSpacing: -1, color: Colors.white),
+                    style: const TextStyle(
+                      fontSize: 38,
+                      height: 1.05,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -1,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${registration.distance} ${registration.raceTitle} · Reg #${registration.registrationNumber}',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xB3FFFFFF)),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xB3FFFFFF),
+                    ),
                   ),
                 ],
               ),

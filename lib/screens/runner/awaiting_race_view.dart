@@ -16,7 +16,11 @@ class AwaitingRaceView extends StatelessWidget {
   final List<Appeal> appeals;
   final VoidCallback onChoose, onProfile, onMedical;
 
+  /// Shown first: a race chosen but not paid yet (pay-first flow).
+  final Widget? header;
+
   const AwaitingRaceView({
+    this.header,
     super.key,
     required this.draft,
     required this.races,
@@ -73,6 +77,7 @@ class AwaitingRaceView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
+        if (header != null) ...[header!, const SizedBox(height: 16)],
         Text(
           'Welcome, ${(d?.firstName ?? '').isEmpty ? 'runner' : d!.firstName}',
           style: TextStyle(

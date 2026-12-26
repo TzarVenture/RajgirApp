@@ -138,20 +138,33 @@ class _CreatorDeliverablesState extends State<CreatorDeliverables> {
               children: [
                 const Text(
                   'CAMPAIGN POSTS',
-                  style: TextStyle(fontSize: 12, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xFFF2C46A)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.3,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFF2C46A),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _tickets == null
                       ? 'Your campaign posts'
                       : '$sent of ${_deliverables.length} post links sent',
-                  style: const TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w600, letterSpacing: -0.8, color: Colors.white),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.8,
+                    color: Colors.white,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: _deliverables.isEmpty ? 0 : sent / _deliverables.length,
+                    value: _deliverables.isEmpty
+                        ? 0
+                        : sent / _deliverables.length,
                     minHeight: 8,
                     backgroundColor: Colors.white.withValues(alpha: 0.15),
                     valueColor: const AlwaysStoppedAnimation(Color(0xFFFF4047)),
@@ -162,7 +175,11 @@ class _CreatorDeliverablesState extends State<CreatorDeliverables> {
                   _error == null
                       ? 'Send the public link after you publish. The PR desk replies here.'
                       : 'Could not check which links were sent. Pull down to try again.',
-                  style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xB3FFFFFF)),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: Color(0xB3FFFFFF),
+                  ),
                 ),
               ],
             ),

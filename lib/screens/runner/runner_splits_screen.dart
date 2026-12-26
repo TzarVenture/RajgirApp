@@ -93,7 +93,9 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                         child: StatusPill(
                           ops.isTimed ? 'RFID chip timed' : 'Open fun run',
                           color: Colors.white,
-                          icon: ops.isTimed ? Icons.sensors_rounded : Icons.directions_walk_rounded,
+                          icon: ops.isTimed
+                              ? Icons.sensors_rounded
+                              : Icons.directions_walk_rounded,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -103,7 +105,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.right,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xB3FFFFFF)),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xB3FFFFFF),
+                          ),
                         ),
                       ),
                     ],
@@ -113,20 +119,35 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                     reg.raceTitle.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xB3FFFFFF)),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      letterSpacing: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xB3FFFFFF),
+                    ),
                   ),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
                       reg.distance,
-                      style: const TextStyle(fontSize: 44, height: 1.05, fontWeight: FontWeight.w600, letterSpacing: -1.4, color: Colors.white),
+                      style: const TextStyle(
+                        fontSize: 44,
+                        height: 1.05,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -1.4,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Gun time ${ops.formattedStartTime} IST · ${RunnerEventInfo.startFinishVenue}',
-                    style: const TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xB3FFFFFF)),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      color: Color(0xB3FFFFFF),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   _buildCountdownRow(),

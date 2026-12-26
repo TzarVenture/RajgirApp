@@ -127,9 +127,9 @@ class _RaceEntryCard extends StatelessWidget {
           const Divider(height: 24),
           _Fact('Total fee', formatInr(reg.netAmount)),
           _Fact('Race date', RunnerEventInfo.raceDateDisplay),
-          const _Fact(
+          _Fact(
             'Expo kit pickup',
-            'Fri, 19 Nov and Sat, 20 Nov, ${RunnerEventInfo.expoVenue}',
+            '${RunnerEventInfo.expoDays[0].label} and ${RunnerEventInfo.expoDays[1].label}, ${RunnerEventInfo.expoVenue}',
           ),
           _Fact('Gun time', ops.formattedStartTime),
           _Fact('Cut-off', cutoffText(ops.cutoffMinutes)),

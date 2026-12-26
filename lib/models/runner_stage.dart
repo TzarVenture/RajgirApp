@@ -47,10 +47,10 @@ class RunnerStage {
       );
     }
     if ((r.kitCollectedAt ?? '').isEmpty && expoSoon && !raceOver) {
-      return const RunnerStage(
+      return RunnerStage(
         RunnerStageKey.kit,
         'Collect your race kit',
-        'Pick up at ${RunnerEventInfo.expoVenue} on 19 Nov or 20 Nov. There is no pickup on race morning.',
+        'Pick up at ${RunnerEventInfo.expoVenue} on ${RunnerEventInfo.expoDays[0].label} or ${RunnerEventInfo.expoDays[1].label}. There is no pickup on race morning.',
         'See pickup details',
       );
     }

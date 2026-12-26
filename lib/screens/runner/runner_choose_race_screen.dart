@@ -174,7 +174,7 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
 
     setState(() => _submitting = true);
     try {
-      final reg = await _api.chooseRace(
+      final checkout = await _api.chooseRace(
         categoryDistance: race.distance,
         selectedAddons: _addons.toList(),
         couponCode: _coupon,
@@ -183,7 +183,9 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => RunnerPaymentScreen(registration: reg),
+          builder: (_) => RunnerPaymentScreen(
+            checkoutId: checkout['checkoutId'] as String?,
+          ),
         ),
       );
     } catch (e) {

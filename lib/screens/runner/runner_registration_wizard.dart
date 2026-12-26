@@ -304,7 +304,8 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
           'categoryDistance': _selectedDistance,
         'dateOfBirth': _dobController.text.trim(),
         'gender': _selectedGender,
-        'bibName': _bibNameController.text.trim().toUpperCase(),
+        if (_bibNameController.text.trim().isNotEmpty)
+          'bibName': _bibNameController.text.trim().toUpperCase(),
         'bloodGroup': _selectedBloodGroup,
         'tshirtSize': _selectedTshirtSize,
         'emergencyName': _emergencyNameController.text.trim(),
@@ -331,26 +332,24 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
       final res = await ApiClient().registerRunner(payload);
       if (!mounted) return;
 
-      if (_pickRaceLater || res['raceChosen'] == false) {
+      if (_pickRaceLater ||
+          res['raceLater'] == true ||
+          res['raceChosen'] == false) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const RunnerDashboardScreen()),
         );
         return;
       }
 
-      final paymentStatus = res['paymentStatus'] as String? ?? 'PENDING';
-
-      if (paymentStatus != 'CONFIRMED') {
-        final fullReg = await ApiClient().getRunnerMe();
-        if (!mounted) return;
-        if (fullReg != null) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => RunnerPaymentScreen(registration: fullReg),
-            ),
-          );
-          return;
-        }
+      // Pay-first: the race is saved as a checkout; paying creates the registration.
+      final checkoutId = res['checkoutId'] as String?;
+      if (checkoutId != null) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => RunnerPaymentScreen(checkoutId: checkoutId),
+          ),
+        );
+        return;
       }
 
       // Navigate to Runner Dashboard

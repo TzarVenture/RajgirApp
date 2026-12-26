@@ -49,9 +49,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _finish() async {
     await SessionStorage.setOnboarded();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => widget.next),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => widget.next));
   }
 
   @override
@@ -74,7 +73,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     image,
                     fit: BoxFit.cover,
                     cacheWidth: 1200,
-                    errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF15151B)),
+                    errorBuilder: (_, _, _) =>
+                        const ColoredBox(color: Color(0xFF15151B)),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -93,25 +93,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         alignment: Alignment.bottomLeft,
                         child: SingleChildScrollView(
                           child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 32,
-                              height: 1.15,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.9,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            text,
-                            style: const TextStyle(fontSize: 15.5, height: 1.5, color: Color(0xD9FFFFFF)),
-                          ),
-                        ],
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 32,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.9,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                text,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  height: 1.5,
+                                  color: Color(0xD9FFFFFF),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -152,7 +156,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             width: i == _page ? 22 : 7,
                             height: 7,
                             decoration: BoxDecoration(
-                              color: i == _page ? AppTheme.crimsonPrimary : const Color(0x66FFFFFF),
+                              color: i == _page
+                                  ? AppTheme.crimsonPrimary
+                                  : const Color(0x66FFFFFF),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),

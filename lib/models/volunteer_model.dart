@@ -172,11 +172,19 @@ class ApiVolunteerDashboard {
   final List<ApiIncident> incidents;
   final bool checkInOpen;
 
+  /// Shifts the volunteer desk assigned (station, race, times, status).
+  final List<Map<String, dynamic>> shifts;
+
+  /// Unread messages from the volunteer desk.
+  final int unreadMessages;
+
   ApiVolunteerDashboard({
     required this.volunteer,
     required this.attendance,
     required this.incidents,
     required this.checkInOpen,
+    this.shifts = const [],
+    this.unreadMessages = 0,
   });
 
   factory ApiVolunteerDashboard.fromJson(Map<String, dynamic> json) {
@@ -195,6 +203,11 @@ class ApiVolunteerDashboard {
               .toList() ??
           [],
       checkInOpen: json['checkInOpen'] as bool? ?? false,
+      shifts: [
+        for (final s in (json['shifts'] as List? ?? const []))
+          if (s is Map) s.cast<String, dynamic>(),
+      ],
+      unreadMessages: (json['unreadMessages'] as num?)?.toInt() ?? 0,
     );
   }
 }

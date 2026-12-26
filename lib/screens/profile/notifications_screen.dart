@@ -281,7 +281,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   label: unread ? 'Unread' : null,
                   child: IconTile(
                     icon,
-                    color: unread ? AppTheme.crimsonPrimary : AppTheme.slateMuted,
+                    color: unread
+                        ? AppTheme.crimsonPrimary
+                        : AppTheme.slateMuted,
                     size: 38,
                   ),
                 ),

@@ -21,6 +21,10 @@ import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
 import 'report_incident_screen.dart';
+import 'volunteer_desk_screen.dart';
+
+import 'package:intl/intl.dart';
+
 import 'sos_sheet.dart';
 import 'volunteer_registration_screen.dart';
 import '../../models/volunteer_ops_content.dart';
@@ -232,6 +236,21 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       appBar: AppBar(
         title: const Text('My Shift'),
         actions: [
+          IconButton(
+            tooltip: 'Volunteer desk',
+            onPressed: () => Navigator.of(context)
+                .push(
+                  MaterialPageRoute(
+                    builder: (_) => const VolunteerDeskScreen(),
+                  ),
+                )
+                .then((_) => mounted ? _fetchDashboard() : null),
+            icon: Badge(
+              isLabelVisible: (_dashboard?.unreadMessages ?? 0) > 0,
+              label: Text('${_dashboard?.unreadMessages ?? 0}'),
+              child: const Icon(Icons.forum_outlined),
+            ),
+          ),
           const NotificationsBellButton(),
           IconButton(
             tooltip: 'Support',
@@ -482,7 +501,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                           child: StatusPill(
                             isApproved
                                 ? dutyText
-                                : (isRejected ? 'Not approved' : 'Under review'),
+                                : (isRejected
+                                      ? 'Not approved'
+                                      : 'Under review'),
                             color: onDuty
                                 ? const Color(0xFF4ADE80)
                                 : const Color(0xFFFBBF24),
@@ -763,7 +784,15 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(isApproved, isRejected),
-          const TabIntro('Your shift', subtitle: 'Check in and out at your station and set your duty status.'),
+          const TabIntro(
+            'Your shift',
+            subtitle:
+                'Check in and out at your station and set your duty status.',
+          ),
+          if (_dashboard!.shifts.isNotEmpty) ...[
+            _shiftsCard(),
+            const SizedBox(height: 14),
+          ],
           if (!isApproved)
             StatusCard(
               child: Column(
@@ -1233,7 +1262,11 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(isApproved, isRejected),
-          const TabIntro('Incident desk', subtitle: 'Report problems on your course and track what you raised.'),
+          const TabIntro(
+            'Incident desk',
+            subtitle:
+                'Report problems on your course and track what you raised.',
+          ),
           Row(
             children: [
               Expanded(
@@ -1423,7 +1456,10 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
         padding: const EdgeInsets.all(16),
         children: [
           _pendingBanner(statusLower == 'approved', statusLower == 'rejected'),
-          TabIntro('Station checklist', subtitle: 'For your role: $role. Ticks save automatically.'),
+          TabIntro(
+            'Station checklist',
+            subtitle: 'For your role: $role. Ticks save automatically.',
+          ),
           StatusCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1546,7 +1582,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
       children: [
         TabIntro(
           'Field manual',
-          subtitle: 'Read all ${kSopSections.length} modules before your briefing. Ask your station supervisor if anything is unclear.',
+          subtitle:
+              'Read all ${kSopSections.length} modules before your briefing. Ask your station supervisor if anything is unclear.',
         ),
         for (var i = 0; i < kSopSections.length; i++)
           Card(
@@ -1656,6 +1693,172 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
   }
 
   // ---------------------------------------------------------------- application (website /volunteer/application)
+
+  Future<void> _withdraw() async {
+    final reason = await askText(
+      context,
+      title: 'Withdraw from volunteering?',
+      message: 'Your upcoming shifts are released and the organisers are told. You can ask to rejoin later.',
+      label: 'Reason',
+      submit: 'Withdraw',
+      min: 3,
+      max: 300,
+    );
+    if (reason == null || !mounted) return;
+    if (await runWithSnack(
+      context,
+      () => ApiClient().withdrawVolunteer(reason),
+      success: 'You have withdrawn.',
+    )) {
+      await _fetchDashboard();
+    }
+  }
+
+  Future<void> _rejoin() async {
+    if (await runWithSnack(
+      context,
+      () => ApiClient().rejoinVolunteer(),
+      success: 'Sent. The organisers will review it.',
+    )) {
+      await _fetchDashboard();
+    }
+  }
+
+  Future<void> _confirmShift(String id) async {
+    if (await runWithSnack(
+      context,
+      () => ApiClient().confirmVolunteerShift(id),
+      success: 'Shift confirmed.',
+    )) {
+      await _fetchDashboard();
+    }
+  }
+
+  Future<void> _declineShift(String id) async {
+    final reason = await askText(
+      context,
+      title: 'Decline this shift?',
+      message: 'The volunteer desk will find someone else. Tell them why.',
+      label: 'Reason',
+      submit: 'Decline',
+      min: 3,
+      max: 300,
+    );
+    if (reason == null || !mounted) return;
+    if (await runWithSnack(
+      context,
+      () => ApiClient().declineVolunteerShift(id, reason),
+      success: 'Shift declined.',
+    )) {
+      await _fetchDashboard();
+    }
+  }
+
+  /// Shifts the volunteer desk assigned, with Confirm / Decline while they are open.
+  Widget _shiftsCard() {
+    String when(Object? a, Object? b) {
+      final s = DateTime.tryParse('${a ?? ''}')?.toLocal();
+      final e = DateTime.tryParse('${b ?? ''}')?.toLocal();
+      if (s == null) return '';
+      final day = DateFormat('EEE d MMM').format(s);
+      return '$day, ${DateFormat('h:mm a').format(s)}${e == null ? '' : ' to ${DateFormat('h:mm a').format(e)}'}';
+    }
+
+    final now = DateTime.now();
+    return StatusCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('My shifts', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (final sh in _dashboard!.shifts) ...[
+            Builder(
+              builder: (_) {
+                final station =
+                    (sh['station'] as Map?)?.cast<String, dynamic>() ??
+                    const {};
+                final race = (sh['raceCategory'] as Map?)
+                    ?.cast<String, dynamic>();
+                final status = '${sh['status'] ?? ''}';
+                final ends = DateTime.tryParse('${sh['endsAt'] ?? ''}');
+                final starts = DateTime.tryParse('${sh['startsAt'] ?? ''}');
+                final open = ends == null || ends.isAfter(now);
+                final color = switch (status) {
+                  'CONFIRMED' => AppTheme.successGreen,
+                  'ASSIGNED' => AppTheme.warningOrange,
+                  _ => AppTheme.slateMuted,
+                };
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${station['name'] ?? 'Station'} · ${sh['role'] ?? station['role'] ?? ''}',
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: StatusPill(switch (status) {
+                              'ASSIGNED' => 'Please confirm',
+                              'CONFIRMED' => 'Confirmed',
+                              'DECLINED' => 'Declined',
+                              'CANCELLED' => 'Cancelled',
+                              'NO_SHOW' => 'No-show',
+                              _ => status,
+                            }, color: color),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          when(sh['startsAt'], sh['endsAt']),
+                          race == null ? 'All races' : '${race['distance']}',
+                          if (station['kmMark'] != null)
+                            'km ${station['kmMark']}',
+                        ].where((t) => t.isNotEmpty).join(' · '),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.slateMuted,
+                        ),
+                      ),
+                      if (open &&
+                          (status == 'ASSIGNED' || status == 'CONFIRMED')) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            if (status == 'ASSIGNED')
+                              FilledButton(
+                                onPressed: () => _confirmShift('${sh['id']}'),
+                                child: const Text('Confirm'),
+                              ),
+                            if (status == 'ASSIGNED') const SizedBox(width: 8),
+                            if (starts == null || starts.isAfter(now))
+                              TextButton(
+                                onPressed: () => _declineShift('${sh['id']}'),
+                                child: const Text('Decline'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _buildApplicationTab() {
     final v = _dashboard!.volunteer;
@@ -1877,6 +2080,36 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        if (status == 'withdrawn')
+          StatusCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'You withdrew from volunteering',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Changed your mind? Ask to rejoin and the organisers will review your application again.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: _rejoin,
+                  child: const Text('Ask to rejoin'),
+                ),
+              ],
+            ),
+          )
+        else if (status == 'pending' || status == 'approved')
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: AppTheme.errorRed),
+            onPressed: _withdraw,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Withdraw from volunteering'),
+          ),
       ],
     );
   }

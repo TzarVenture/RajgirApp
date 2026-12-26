@@ -114,15 +114,24 @@ class _TourismPartnerPortalSectionState
         if (_busy) const LinearProgressIndicator(minHeight: 2),
         ...switch (widget.section) {
           'packages' => [
-            const TabIntro('Packages', subtitle: 'Stays, tours and transfers you offer to runners.'),
+            const TabIntro(
+              'Packages',
+              subtitle: 'Stays, tours and transfers you offer to runners.',
+            ),
             ..._packagesView(),
           ],
           'bookings' => [
-            const TabIntro('Bookings', subtitle: 'Reply to requests and track confirmed guests.'),
+            const TabIntro(
+              'Bookings',
+              subtitle: 'Reply to requests and track confirmed guests.',
+            ),
             ..._bookingsView(),
           ],
           'reviews' => [
-            const TabIntro('Reviews', subtitle: 'What guests said about their stay.'),
+            const TabIntro(
+              'Reviews',
+              subtitle: 'What guests said about their stay.',
+            ),
             ..._reviewsView(),
           ],
           _ => _overview(),
@@ -925,9 +934,27 @@ class _TourismPartnerPortalSectionState
               reply.isEmpty ? 'Reply' : 'Edit reply',
               () => _reply(r),
             ),
+            _textAction('Report to organisers', () => _report(r)),
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _report(Json r) async {
+    final reason = await askText(
+      context,
+      title: 'Report this review',
+      message: 'The organisers check reported reviews and hide ones that break the rules.',
+      label: 'What is wrong with it?',
+      submit: 'Report',
+      min: 5,
+      max: 500,
+    );
+    if (reason == null) return;
+    await _do(
+      () => _api.reportTourismReview('${r['id']}', reason),
+      'Reported to the organisers.',
     );
   }
 

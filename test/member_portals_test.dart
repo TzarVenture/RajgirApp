@@ -14,7 +14,6 @@ import 'package:rajgir_marathon/models/user_model.dart';
 import 'package:rajgir_marathon/models/volunteer_duty.dart';
 import 'package:rajgir_marathon/models/volunteer_model.dart';
 import 'package:rajgir_marathon/providers/unread_provider.dart';
-import 'package:rajgir_marathon/screens/admin/admin_dashboard_screen.dart';
 import 'package:rajgir_marathon/screens/home/how_it_works_screen.dart';
 import 'package:rajgir_marathon/screens/influencer/creator_sections.dart';
 import 'package:rajgir_marathon/screens/influencer/influencer_dashboard_screen.dart';
@@ -148,11 +147,8 @@ void main() {
       );
     });
 
-    test('admin pages open for admins only, unknown addresses not at all', () {
-      expect(
-        go('/admin/support', ApiRole.SUPER_ADMIN),
-        isA<AdminDashboardScreen>(),
-      );
+    test('admin pages never open in the app, unknown addresses not at all', () {
+      expect(go('/admin/support', ApiRole.SUPER_ADMIN), isNull);
       expect(go('/admin/support'), isNull);
       expect(go(null), isNull);
       expect(go('/nowhere'), isNull);

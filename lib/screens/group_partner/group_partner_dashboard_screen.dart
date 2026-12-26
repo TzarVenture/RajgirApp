@@ -20,6 +20,7 @@ import '../support/support_tickets_screen.dart';
 import 'bulk_runner_upload_sheet.dart';
 import 'partner_role_modules.dart';
 import 'portal_parts.dart';
+import 'sponsor_deal_section.dart';
 import 'portal_profile_screen.dart';
 import '../../widgets/portal_overview_widgets.dart';
 import '../../widgets/modern_kit.dart';
@@ -51,6 +52,8 @@ const _sections = {
   },
   ApiRole.SPONSOR: {
     'overview': 'Overview',
+    'deal': 'Deal',
+    'payments': 'Payments',
     'deliverables': 'Offers and giveaways',
   },
   ApiRole.VENDOR: {
@@ -507,6 +510,11 @@ class _GroupPartnerDashboardScreenState
   }
 
   Widget _partnerSection() => switch (_role) {
+    ApiRole.SPONSOR when _section == 'deal' || _section == 'payments' =>
+      SponsorDealSection(
+        key: ValueKey('deal$_version$_section'),
+        section: _section,
+      ),
     ApiRole.SPONSOR => SponsorPortalSection(
       section: _section,
       profile: _profile,
@@ -574,14 +582,16 @@ class _GroupPartnerDashboardScreenState
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: StatusPill(
-                label,
-                color: ok
-                    ? const Color(0xFF4ADE80)
-                    : (bad ? const Color(0xFFFCA5A5) : const Color(0xFFFBBF24)),
-                icon: ok
-                    ? Icons.verified_rounded
-                    : (bad ? Icons.block_rounded : Icons.schedule_rounded),
-              ),
+                    label,
+                    color: ok
+                        ? const Color(0xFF4ADE80)
+                        : (bad
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFFFBBF24)),
+                    icon: ok
+                        ? Icons.verified_rounded
+                        : (bad ? Icons.block_rounded : Icons.schedule_rounded),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -856,7 +866,10 @@ class _GroupPartnerDashboardScreenState
   }
 
   List<Widget> _billing() => [
-    const TabIntro('GST & billing', subtitle: 'Used on your company tax invoices.'),
+    const TabIntro(
+      'GST & billing',
+      subtitle: 'Used on your company tax invoices.',
+    ),
     FactsCard(
       title: 'Registered billing information',
       subtitle: 'Used for corporate tax invoices.',
@@ -884,7 +897,10 @@ class _GroupPartnerDashboardScreenState
     final p = _profile;
     final agreed = p['parentalConsentAgreed'] == true;
     return [
-      const TabIntro('Consent', subtitle: 'Guardian consent for student runners.'),
+      const TabIntro(
+        'Consent',
+        subtitle: 'Guardian consent for student runners.',
+      ),
       if (agreed)
         NoticeCard(
           tone: NoticeTone.success,
@@ -943,7 +959,9 @@ class _GroupPartnerDashboardScreenState
             decoration: InputDecoration(
               hintText: 'Search name, email, phone or bib',
               prefixIcon: const Icon(Icons.search_rounded),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(40)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(40),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(40),
                 borderSide: BorderSide(color: AppTheme.borderLight),
@@ -960,8 +978,13 @@ class _GroupPartnerDashboardScreenState
       for (final r in _runners.where(
         (r) =>
             _query.isEmpty ||
-            [r['fullName'], r['email'], r['phone'], r['bibNumber'], r['bibName']]
-                .any((v) => '${v ?? ''}'.toLowerCase().contains(_query)),
+            [
+              r['fullName'],
+              r['email'],
+              r['phone'],
+              r['bibNumber'],
+              r['bibName'],
+            ].any((v) => '${v ?? ''}'.toLowerCase().contains(_query)),
       ))
         _RunnerCard(
           key: ValueKey(r['userId']),

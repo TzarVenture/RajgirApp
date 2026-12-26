@@ -11,11 +11,18 @@ Future<void> updateRaceWidget(RunnerRegistration reg) async {
   if (!Platform.isAndroid) return;
   try {
     final ops = RunnerCategoryOps.fromRegistration(reg);
-    await HomeWidget.saveWidgetData<String>('race_distance', '${reg.distance} · ${reg.raceTitle}');
+    await HomeWidget.saveWidgetData<String>(
+      'race_distance',
+      '${reg.distance} · ${reg.raceTitle}',
+    );
     await HomeWidget.saveWidgetData<String>('race_bib', reg.bibNumber ?? '');
-    await HomeWidget.saveWidgetData<String>('race_start', 'Gun ${ops.formattedStartTime}');
+    await HomeWidget.saveWidgetData<String>(
+      'race_start',
+      'Gun ${ops.formattedStartTime}',
+    );
     await HomeWidget.updateWidget(
-      qualifiedAndroidName: 'com.rajgirmarathon.rajgir_marathon.RaceCountdownWidget',
+      qualifiedAndroidName:
+          'com.rajgirmarathon.rajgir_marathon.RaceCountdownWidget',
     );
   } catch (_) {
     // No widget support on this device or in tests: nothing to update.

@@ -10,10 +10,18 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
 import 'runner_pass_view.dart';
+import 'runner_choose_race_screen.dart';
+import '../../widgets/ui.dart';
 
+/// Pays for a saved race (a checkout). The registration only exists once the payment is
+/// confirmed (pay-first), so this screen reads GET runners/me/checkout and shows the pass after.
 class RunnerPaymentScreen extends StatefulWidget {
-  final RunnerRegistration registration;
-  const RunnerPaymentScreen({super.key, required this.registration});
+  /// The checkout to pay; the latest one when null.
+  final String? checkoutId;
+
+  /// Kept for older call sites: only used as a fallback for what to show while loading.
+  final RunnerRegistration? registration;
+  const RunnerPaymentScreen({super.key, this.checkoutId, this.registration});
 
   @override
   State<RunnerPaymentScreen> createState() => _RunnerPaymentScreenState();
@@ -33,6 +41,14 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
   /// Set once the payment is confirmed: shows the runner pass.
   RunnerRegistration? _confirmed;
 
+  /// What is being paid for, read from the checkout.
+  RunnerRegistration? _view;
+  String? _checkoutId;
+  String? _paidRegNo;
+  bool _loading = true;
+  bool _nothing = false;
+  String? _loadError;
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +56,41 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    _loadCheckout();
+  }
+
+  Future<void> _loadCheckout() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final c = await _api.getRunnerCheckout(id: widget.checkoutId);
+      if (!mounted) return;
+      if (c == null) {
+        setState(() {
+          _nothing = true;
+          _loading = false;
+        });
+        return;
+      }
+      _checkoutId = c['checkoutId'] as String?;
+      _paidRegNo = c['registrationNumber'] as String?;
+      setState(() {
+        _view = RunnerRegistration.fromJson(c);
+        _loading = false;
+      });
+      if (_paidRegNo != null) await _showIfPaid();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = e is ApiException
+              ? e.message
+              : 'Could not load your race. Please try again.';
+        });
+      }
+    }
   }
 
   @override
@@ -48,16 +99,17 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     super.dispose();
   }
 
-  /// Reads the registration again. Shows the pass and returns true when it is paid.
+  /// Shows the pass and returns true once the race is paid (the registration then exists).
   Future<bool> _showIfPaid() async {
-    final fresh = await _api.getRunnerMe(
-      registrationNumber: widget.registration.registrationNumber,
-    );
-    if (fresh == null ||
-        fresh.registrationNumber != widget.registration.registrationNumber ||
-        fresh.paymentStatus != 'CONFIRMED') {
-      return false;
+    var regNo = _paidRegNo;
+    if (regNo == null) {
+      final c = await _api.getRunnerCheckout(id: _checkoutId);
+      regNo = c?['registrationNumber'] as String?;
     }
+    if (regNo == null) return false;
+    _paidRegNo = regNo;
+    final fresh = await _api.getRunnerMe(registrationNumber: regNo);
+    if (fresh == null || fresh.paymentStatus != 'CONFIRMED') return false;
     if (mounted) {
       setState(() {
         _confirmed = fresh;
@@ -103,9 +155,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     });
 
     try {
-      final raw = await _api.createRunnerPaymentOrder(
-        registrationNumber: widget.registration.registrationNumber,
-      );
+      final raw = await _api.createRunnerPaymentOrder(checkoutId: _checkoutId);
       final order = RunnerOrderResponse.fromJson(raw);
 
       if (order.keyId.isEmpty || order.orderId.isEmpty) {
@@ -119,8 +169,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
         'amount': order.amountPaise,
         'currency': order.currency,
         'name': 'Rajgir Marathon 2027',
-        'description':
-            '${widget.registration.raceTitle} (${widget.registration.registrationNumber})',
+        'description': '${_view!.distance} ${_view!.raceTitle}',
         'order_id': order.orderId,
         'prefill': {
           'name': order.prefill.name,
@@ -167,11 +216,12 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
       final paymentId = response.paymentId ?? '';
       final signature = response.signature ?? '';
 
-      await _api.verifyRunnerPayment(
+      final verified = await _api.verifyRunnerPayment(
         razorpayOrderId: orderId,
         razorpayPaymentId: paymentId,
         razorpaySignature: signature,
       );
+      _paidRegNo = verified['registrationNumber'] as String? ?? _paidRegNo;
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -186,10 +236,11 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
     try {
       if (await _showIfPaid()) return;
     } catch (_) {}
+    // Paid, but the pass could not be read yet: say so and let them check again.
     if (mounted) {
       setState(() {
         _isProcessing = false;
-        _confirmed = widget.registration;
+        _unconfirmed = true;
       });
     }
   }
@@ -217,7 +268,35 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final reg = widget.registration;
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Payment')),
+        body: const SkeletonList(count: 3, height: 120),
+      );
+    }
+    if (_nothing || _loadError != null || _view == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Payment')),
+        body: Center(
+          child: SingleChildScrollView(
+            child: _loadError != null
+                ? ErrorState(message: _loadError!, onRetry: _loadCheckout)
+                : EmptyState(
+                    icon: Icons.flag_outlined,
+                    title: 'Nothing waiting for payment',
+                    message: 'Choose a race first. You pay for it right after, and your registration is confirmed once the payment goes through.',
+                    actionLabel: 'Choose a race',
+                    onAction: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (_) => const RunnerChooseRaceScreen(),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+    final reg = _view!;
     final gstAmount = RunnerOrderResponse.gstShareOfInclusive(reg.netAmount);
     final taxableAmount = reg.netAmount - gstAmount;
 
@@ -273,7 +352,7 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Your registration ${reg.registrationNumber} is saved. It is confirmed as soon as the payment goes through.',
+                      'Your race is saved. Your registration is confirmed as soon as the payment goes through.',
                       style: const TextStyle(
                         fontSize: 13,
                         color: Colors.white70,
@@ -284,21 +363,30 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          'TOTAL PAYABLE',
-                          style: TextStyle(
-                            color: AppTheme.stupaGold,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1.5,
+                        Expanded(
+                          child: Text(
+                            'TOTAL PAYABLE',
+                            style: TextStyle(
+                              color: AppTheme.stupaGold,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.5,
+                            ),
                           ),
                         ),
-                        Text(
-                          '₹${reg.netAmount}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '₹${reg.netAmount}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                       ],

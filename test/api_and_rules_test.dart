@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rajgir_marathon/core/api/api_client.dart';
+import 'package:rajgir_marathon/core/errors/api_exception.dart';
 import 'package:rajgir_marathon/core/utils/tourism.dart';
 import 'package:rajgir_marathon/models/user_model.dart';
 import 'package:rajgir_marathon/widgets/home_sections.dart';
@@ -17,19 +18,11 @@ void main() {
   final api = ApiClient();
 
   group('Server answers', () {
-    setUp(() => signIn(ApiRole.SUPER_ADMIN));
+    setUp(() => signIn(ApiRole.TOURISM_PARTNER));
 
     test('lists inside an envelope are read', () async {
       expect((await api.listCommunities()).communities, hasLength(1));
       expect(await api.getTourismPartnerPackages(), hasLength(1));
-      expect(await api.getAdminCommunities(), hasLength(1));
-      expect(await api.getAdminCommunityQuotaAppeals(), hasLength(1));
-      expect(await api.getAdminChatReports(), hasLength(1));
-    });
-
-    test('applications keep the kind they came from', () async {
-      final rows = await api.getAdminApplications();
-      expect(rows.map((r) => r['type']), ['vendor', 'team']);
     });
 
     test('chat messages come oldest first', () async {
@@ -65,36 +58,27 @@ void main() {
           : http.Response('{"code":"SESSION_EXPIRED"}', 401);
     });
     await Future.wait([
-      api.getAdminUsers(),
-      api.getAdminEvents(),
-      api.getAdminPayments(),
+      api.getTourismPartnerBookings(),
+      api.getMyTourismBookings(),
+      api.getTourismPartnerPackages(),
     ]);
     expect(refreshes, 1);
   });
 
-  group('Admin decisions', () {
-    late http.Request sent;
-    setUp(() {
-      signIn(ApiRole.SUPER_ADMIN);
-      api.httpClient = MockClient((req) async {
-        sent = req;
-        return http.Response('{}', 200);
-      });
-    });
-    Map<String, dynamic> body() =>
-        jsonDecode(sent.body) as Map<String, dynamic>;
-
-    test('are sent in the words the server accepts', () async {
-      await api.reviewAdminApplication('vendor', 'n1', decision: 'APPROVE');
-      expect(sent.url.path, endsWith('admin/applications/vendor/n1/review'));
-      expect(body(), {'decision': 'approve'});
-    });
-
-    test('a volunteer re-appeal goes to its own address', () async {
-      await api.reviewAdminVolunteerAppeal('w1', 'reject', note: ' Full ');
-      expect(sent.url.path, endsWith('admin/volunteer-appeals/w1/review'));
-      expect(body(), {'decision': 'reject', 'note': 'Full'});
-    });
+  test('admin accounts cannot sign in to the app', () async {
+    api.httpClient = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'session': {'accessToken': 'a', 'refreshToken': 'r', 'expiresAt': 0},
+          'user': testUser(ApiRole.SUPER_ADMIN).toJson(),
+        }),
+        200,
+      ),
+    );
+    await expectLater(
+      api.login(identifier: 'admin@example.com', password: 'x'),
+      throwsA(isA<ApiException>()),
+    );
   });
 
   group('Tourism prices', () {

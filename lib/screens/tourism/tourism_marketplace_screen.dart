@@ -358,7 +358,10 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
             image: const DecorationImage(
               image: AssetImage('assets/images/tile-valley.jpg'),
               fit: BoxFit.cover,
-              colorFilter: ColorFilter.mode(Color(0x99100A0C), BlendMode.darken),
+              colorFilter: ColorFilter.mode(
+                Color(0x99100A0C),
+                BlendMode.darken,
+              ),
             ),
           ),
           child: Column(
@@ -367,7 +370,12 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
             children: [
               const Text(
                 'Stay in Rajgir',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.5,
+                  color: Colors.white,
+                ),
               ),
               Text(
                 '${all.length} stays, tours and transfers for race weekend',

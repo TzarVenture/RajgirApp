@@ -7,7 +7,6 @@ import '../../core/utils/registration_guard.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/modern_kit.dart';
-import '../admin/admin_dashboard_screen.dart';
 import '../auth/login_screen.dart';
 import '../auth/role_chooser_screen.dart';
 import '../auth/signup_screen.dart';
@@ -388,8 +387,7 @@ class _MeScreenState extends State<MeScreen> {
     final red = AppTheme.crimsonPrimary, gold = AppTheme.stupaGold;
     const blue = Color(0xFF1D4ED8),
         green = Color(0xFF15803D),
-        violet = Color(0xFF7C3AED),
-        teal = Color(0xFF0F766E);
+        violet = Color(0xFF7C3AED);
     final tiles = switch (role) {
       ApiRole.RUNNER => [
         t(
@@ -492,62 +490,6 @@ class _MeScreenState extends State<MeScreen> {
           'Brand kit',
           violet,
           () => _push(const InfluencerDashboardScreen(initialTab: 3)),
-        ),
-      ],
-      ApiRole.SUPER_ADMIN => [
-        t(
-          Icons.directions_run_rounded,
-          'Runners & kits',
-          red,
-          () => _push(const AdminDashboardScreen(section: 'runners')),
-        ),
-        t(
-          Icons.sensors_rounded,
-          'Live race',
-          red,
-          () => _push(const AdminDashboardScreen(section: 'live')),
-        ),
-        t(
-          Icons.how_to_reg_outlined,
-          'Applications',
-          blue,
-          () => _push(const AdminDashboardScreen(section: 'applications')),
-        ),
-        t(
-          Icons.storefront_outlined,
-          'Vendors',
-          gold,
-          () => _push(const AdminDashboardScreen(section: 'vendors')),
-        ),
-        t(
-          Icons.hotel_outlined,
-          'Tourism',
-          teal,
-          () => _push(const AdminDashboardScreen(section: 'tourism')),
-        ),
-        t(
-          Icons.currency_rupee_rounded,
-          'Revenue',
-          green,
-          () => _push(const AdminDashboardScreen(section: 'revenue')),
-        ),
-        t(
-          Icons.emoji_events_outlined,
-          'Results',
-          gold,
-          () => _push(const AdminDashboardScreen(section: 'results')),
-        ),
-        t(
-          Icons.support_agent_rounded,
-          'Support',
-          green,
-          () => _push(const AdminDashboardScreen(section: 'support')),
-        ),
-        t(
-          Icons.group_outlined,
-          'Users & roles',
-          violet,
-          () => _push(const AdminDashboardScreen(section: 'users')),
         ),
       ],
       _ => [

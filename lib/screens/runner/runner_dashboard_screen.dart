@@ -21,6 +21,7 @@ import 'awaiting_race_view.dart';
 import 'digital_bib_screen.dart';
 import 'runner_choose_race_screen.dart';
 import 'share_card.dart';
+import 'race_day_check_in_screen.dart';
 import '../../core/utils/race_widget.dart';
 import 'runner_invoice_screen.dart';
 import 'runner_medical_screen.dart';
@@ -51,6 +52,9 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   List<RaceCategory> _categories = const [];
   bool _racesLoaded = false;
   List<Appeal> _myAppeals = const [];
+
+  /// A race chosen but not paid yet. Paying creates the registration (pay-first).
+  Map<String, dynamic>? _pendingCheckout;
 
   @override
   void initState() {
@@ -86,6 +90,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           }
         } catch (_) {}
       }
+      Map<String, dynamic>? pending;
+      try {
+        final c = await ApiClient().getRunnerCheckout();
+        if (c != null && c['registrationNumber'] == null) pending = c;
+      } catch (_) {}
       if (mounted) {
         final prevRegNo = _registration?.registrationNumber;
         final regs = status.registrations;
@@ -103,6 +112,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           _racesLoaded = racesLoaded;
           _myAppeals = appeals;
           _draft = draft;
+          _pendingCheckout = pending;
         });
         final shown = _registration;
         if (shown != null) updateRaceWidget(shown);
@@ -149,6 +159,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               color: AppTheme.crimsonPrimary,
               onRefresh: _fetchRunnerProfile,
               child: AwaitingRaceView(
+                header: _pendingCheckout == null ? null : _payPendingCard(),
                 draft: _draft,
                 races: _categories,
                 racesLoaded: _racesLoaded,
@@ -336,6 +347,47 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     );
   }
 
+  /// "Finish paying for the race": the checkout is held until it is paid.
+  Widget _payPendingCard() {
+    final c = _pendingCheckout!;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.warningSoft,
+        borderRadius: BorderRadius.circular(AppTheme.rLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Finish paying for ${c['distance'] ?? 'your race'}',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.obsidianHeadings,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Your race is saved but not booked yet. Your place and registration number are confirmed once you pay.',
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: AppTheme.charcoalBody,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => _openAndRefresh(
+              RunnerPaymentScreen(checkoutId: c['checkoutId'] as String?),
+            ),
+            child: Text('Pay ₹${c['netAmount'] ?? ''}'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNotRegisteredView() {
     return Center(
       child: Padding(
@@ -397,13 +449,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
     final ops = RunnerCategoryOps.fromRegistration(reg);
     final isPaid = reg.paymentStatus == 'CONFIRMED';
     final regs = _allRegistrations.isNotEmpty ? _allRegistrations : [reg];
-    final daysToRace = DateTime.utc(
-      2027,
-      11,
-      20,
-      23,
-      30,
-    ).difference(DateTime.now().toUtc()).inDays.clamp(0, 9999);
+    final daysToRace = RunnerEventInfo.raceDay
+        .difference(DateTime.now())
+        .inDays
+        .clamp(0, 9999);
     final hasBib = reg.bibNumber != null && reg.bibNumber!.isNotEmpty;
     final hasKit = reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
     final hasResult = reg.result != null;
@@ -433,12 +482,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.cloud_off_rounded, size: 18, color: AppTheme.warningOrange),
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 18,
+                    color: AppTheme.warningOrange,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'You are offline. Showing your saved race pass. Pull down to refresh.',
-                      style: TextStyle(fontSize: 12.5, height: 1.35, color: AppTheme.charcoalBody),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: AppTheme.charcoalBody,
+                      ),
                     ),
                   ),
                 ],
@@ -494,6 +551,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _nextStepCard(reg, ops),
         ),
+        if (_pendingCheckout != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: _payPendingCard(),
+          ),
 
         // Journey tracker.
         const GroupLabel('Race journey'),
@@ -617,7 +679,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             v,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
           ),
           Text(l, style: const TextStyle(fontSize: 11.5, color: white70)),
         ],
@@ -635,7 +701,9 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: StatusPill(
-                    daysToRace == 0 ? 'Race day' : 'Race week · $daysToRace days to go',
+                    daysToRace == 0
+                        ? 'Race day'
+                        : 'Race week · $daysToRace days to go',
                     color: const Color(0xFFFF4047),
                     icon: Icons.local_fire_department_rounded,
                   ),
@@ -644,7 +712,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
               const SizedBox(width: 8),
               Text(
                 reg.distance,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
             ],
           ),
@@ -672,7 +744,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                           child: Text(
                             'Your QR appears here once the payment is confirmed.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF45454F)),
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: Color(0xFF45454F),
+                            ),
                           ),
                         ),
                       ),
@@ -705,6 +781,21 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             RunnerEventInfo.startFinishVenue,
             style: const TextStyle(fontSize: 12, color: white70),
           ),
+          if (isPaid) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF15151B),
+                ),
+                onPressed: () => _openAndRefresh(const RaceDayCheckInScreen()),
+                icon: const Icon(Icons.my_location_rounded),
+                label: const Text('Start location & check-in'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -840,7 +931,13 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             children: [
               stat(hasBib ? '#${reg.bibNumber}' : 'Pending', 'Bib'),
               stat(ops.formattedStartTime, 'Gun time'),
-              stat('21 Nov', 'Race day'),
+              stat(
+                RunnerEventInfo.raceDateDisplay
+                    .split(', ')
+                    .last
+                    .replaceAll(RegExp(r' \d{4}$'), ''),
+                'Race day',
+              ),
             ],
           ),
         ],

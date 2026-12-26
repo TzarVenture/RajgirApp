@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../models/user_model.dart';
-import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../../screens/group_partner/group_partner_registration_screen.dart';
@@ -48,7 +47,6 @@ class RegistrationGuard {
   /// if the user has not completed role onboarding yet.
   static Widget? dashboardForRole(ApiRole? role) {
     if (role == null) return null;
-    if (role == ApiRole.SUPER_ADMIN) return const AdminDashboardScreen();
     if (role == ApiRole.RUNNER) return const RunnerDashboardScreen();
     if (role == ApiRole.VOLUNTEER) return const VolunteerDashboardScreen();
     if (role == ApiRole.INFLUENCER) return const InfluencerDashboardScreen();

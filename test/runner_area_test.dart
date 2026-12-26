@@ -147,6 +147,20 @@ final mine = <String, Object>{
 
 /// What the app sent, and answers given per path.
 final sent = <(String, String, Object?)>[];
+
+/// GET runners/me/checkout: the race being paid for; [registrationNumber] is set once paid.
+Map<String, Object?> checkout(Object? registrationNumber) => {
+  'checkoutId': 'c0ffee00-0000-4000-8000-000000000001',
+  'distance': registration['distance'],
+  'raceTitle': registration['raceTitle'],
+  'baseFee': registration['baseFee'],
+  'selectedAddons': const <Object>[],
+  'discountAmount': 0,
+  'couponCode': null,
+  'netAmount': 1800,
+  'registrationNumber': registrationNumber,
+};
+
 void answer(Object? Function(String method, String path) reply) {
   sent.clear();
   ApiClient().httpClient = MockClient((req) async {
@@ -463,17 +477,15 @@ void main() {
       (method, path) => switch (path) {
         'payments/runner/order' => order,
         'payments/runner/verify' => (500, {'message': 'Gateway timeout'}),
-        'runners/me' =>
-          paid
-              ? registration
-              : copy(registration, {'paymentStatus': 'PENDING'}),
+        // Pay-first: the registration exists only once the checkout is paid.
+        'runners/me/checkout' => checkout(
+          paid ? registration['registrationNumber'] : null,
+        ),
+        'runners/me' => paid ? registration : null,
         _ => null,
       },
     );
-    await show(
-      tester,
-      RunnerPaymentScreen(registration: reg({'paymentStatus': 'PENDING'})),
-    );
+    await show(tester, const RunnerPaymentScreen());
     await tap(tester, find.textContaining('with Razorpay'));
     expect(find.text('We could not confirm your payment yet'), findsOneWidget);
     await tap(tester, find.text('Check payment status'));
@@ -488,20 +500,22 @@ void main() {
     tester,
   ) async {
     signIn(runner);
+    var reads = 0;
     answer(
       (method, path) => switch (path) {
         'payments/runner/order' => (
           409,
-          {'message': 'This registration is already paid.'},
+          {'message': 'You are already registered for 42.2 KM.'},
+        ),
+        // Unpaid when the screen opens, paid by the time Pay is tapped.
+        'runners/me/checkout' => checkout(
+          reads++ == 0 ? null : registration['registrationNumber'],
         ),
         'runners/me' => registration,
         _ => null,
       },
     );
-    await show(
-      tester,
-      RunnerPaymentScreen(registration: reg({'paymentStatus': 'PENDING'})),
-    );
+    await show(tester, const RunnerPaymentScreen());
     await tap(tester, find.textContaining('with Razorpay'));
     expect(find.text('Registration confirmed'), findsOneWidget);
     await close(tester);

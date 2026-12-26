@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
+import '../core/api/api_client.dart';
 import '../core/storage/session_storage.dart';
 import '../core/utils/registration_guard.dart';
 import '../models/user_model.dart';
@@ -72,6 +73,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     super.initState();
     _user = AuthProvider().currentUser;
     AuthProvider().addListener(_onAuthChanged);
+    ApiClient().loadEventInfo().then((_) {
+      if (mounted) setState(() {});
+    });
     if (_user == null) {
       SessionStorage.getCachedUser().then((u) {
         if (mounted && _user == null && u != null) setState(() => _user = u);
@@ -190,11 +194,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
         'Studio',
         Icons.videocam_outlined,
         Icons.videocam_rounded,
-      ),
-      ApiRole.SUPER_ADMIN => (
-        'Admin',
-        Icons.space_dashboard_outlined,
-        Icons.space_dashboard_rounded,
       ),
       _ => (
         'Portal',

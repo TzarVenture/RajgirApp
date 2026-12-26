@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../core/storage/session_storage.dart';
 import '../providers/auth_provider.dart';
+import '../core/api/api_client.dart';
+import '../models/user_model.dart';
 import 'auth/login_screen.dart';
 import 'main_shell.dart';
 import 'onboarding/onboarding_screen.dart';
@@ -46,6 +48,10 @@ class _SplashScreenState extends State<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 500));
 
     await AuthProvider().restoreSession();
+    // Admin accounts use the website console only: sign out a saved admin session.
+    if (AuthProvider().currentUser?.role == ApiRole.SUPER_ADMIN) {
+      await ApiClient().logout();
+    }
     final token = await SessionStorage.getAccessToken();
     final hasSession =
         AuthProvider().isAuthenticated && token != null && token.isNotEmpty;
@@ -53,7 +59,9 @@ class _SplashScreenState extends State<SplashScreen>
 
     final onboarded = await SessionStorage.isOnboarded();
     if (!mounted) return;
-    final Widget next = hasSession ? const MainShellScreen() : const LoginScreen();
+    final Widget next = hasSession
+        ? const MainShellScreen()
+        : const LoginScreen();
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

@@ -292,7 +292,10 @@ class ShortcutGrid extends StatelessWidget {
       // Height grows with the phone's text size: padding + icon + gap + two label lines.
       final line = MediaQuery.textScalerOf(context).scale(12) * 1.25;
       final cell = (c.maxWidth - padding.horizontal - 10 * (cols - 1)) / cols;
-      final extent = (24 + 40 + 8 + line * 2 + 6).clamp(cell * 0.95, double.infinity);
+      final extent = (24 + 40 + 8 + line * 2 + 6).clamp(
+        cell * 0.95,
+        double.infinity,
+      );
       return GridView(
         shrinkWrap: true,
         padding: padding,
@@ -413,7 +416,11 @@ class TabIntro extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle!,
-            style: TextStyle(fontSize: 13.5, height: 1.4, color: AppTheme.slateMuted),
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              color: AppTheme.slateMuted,
+            ),
           ),
         ],
       ],
