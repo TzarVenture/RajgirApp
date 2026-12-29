@@ -178,6 +178,9 @@ class ApiVolunteerDashboard {
   /// Unread messages from the volunteer desk.
   final int unreadMessages;
 
+  /// Signed code for the badge QR that staff scanners verify; null until the server has a secret.
+  final String? badgeCode;
+
   ApiVolunteerDashboard({
     required this.volunteer,
     required this.attendance,
@@ -185,6 +188,7 @@ class ApiVolunteerDashboard {
     required this.checkInOpen,
     this.shifts = const [],
     this.unreadMessages = 0,
+    this.badgeCode,
   });
 
   factory ApiVolunteerDashboard.fromJson(Map<String, dynamic> json) {
@@ -208,6 +212,7 @@ class ApiVolunteerDashboard {
           if (s is Map) s.cast<String, dynamic>(),
       ],
       unreadMessages: (json['unreadMessages'] as num?)?.toInt() ?? 0,
+      badgeCode: json['badgeCode'] as String?,
     );
   }
 }

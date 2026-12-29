@@ -4,6 +4,7 @@ import '../../models/community_model.dart';
 import '../../models/user_model.dart';
 import '../../screens/communities/communities_screen.dart';
 import '../../screens/communities/community_detail_screen.dart';
+import '../../screens/feed/feed_screen.dart';
 import '../../screens/group_partner/group_partner_dashboard_screen.dart';
 import '../../screens/influencer/influencer_dashboard_screen.dart';
 import '../../screens/main_shell.dart';
@@ -14,7 +15,9 @@ import '../../screens/runner/runner_dashboard_screen.dart';
 import '../../screens/runner/runner_module_launcher.dart';
 import '../../screens/support/support_tickets_screen.dart';
 import '../../screens/tourism/tourism_marketplace_screen.dart';
+import '../../screens/volunteer/volunteer_attendance_screen.dart';
 import '../../screens/volunteer/volunteer_dashboard_screen.dart';
+import '../../screens/volunteer/volunteer_desk_screen.dart';
 import '../../widgets/ui.dart';
 import '../api/api_client.dart';
 import 'registration_guard.dart';
@@ -33,6 +36,10 @@ Widget? notificationTarget(String? href, String? category, ApiRole? role) {
     return const MainShellScreen(initialIndex: 2);
   }
   switch (at(0)) {
+    case 'feed':
+      return at(1).isEmpty
+          ? const FeedScreen()
+          : FeedPostLinkScreen(postId: at(1));
     case 'chat':
       return const MainShellScreen(initialIndex: 2);
     case 'training':
@@ -66,12 +73,32 @@ Widget? notificationTarget(String? href, String? category, ApiRole? role) {
     'notifications' => null,
     'communities' => _community(at(2)),
     'runner' => _runner(at(2)),
-    'volunteer' => VolunteerDashboardScreen(
-      initialSection: switch (at(2)) {
-        'shift' => 'duty',
-        'sop' => 'sops',
-        final s => s,
+    'volunteer' => switch (at(2)) {
+      'attendance' => const VolunteerAttendanceScreen(),
+      'messages' => const VolunteerDeskScreen(),
+      final page => VolunteerDashboardScreen(
+        initialSection: switch (page) {
+          'shift' => 'duty',
+          'sop' => 'sops',
+          final s => s,
+        },
+      ),
+    },
+    'vendor' when at(2) == 'messages' => VolunteerDeskScreen(
+      title: 'Expo desk',
+      mineRole: 'VENDOR',
+      emptyMessage: 'Ask the expo desk about your products, stall or payment.',
+      load: () async {
+        final d = await ApiClient().getVendorMessages();
+        return [
+          for (final m in (d['messages'] as List? ?? const []))
+            (m as Map).cast<String, dynamic>(),
+        ];
       },
+      send: ApiClient().sendVendorMessage,
+    ),
+    'sponsor' when at(2) == 'checklist' => const GroupPartnerDashboardScreen(
+      initialSection: 'deal',
     ),
     'influencer' => switch (at(2)) {
       'application' => const InfluencerApplicationScreen(),

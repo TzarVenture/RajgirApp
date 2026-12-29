@@ -14,6 +14,7 @@ import '../../models/runner_model.dart';
 import '../../models/runner_stage.dart';
 import '../../models/user_model.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/role_end_drawer.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../support/support_tickets_screen.dart';
@@ -132,6 +133,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
+      endDrawer: const RoleEndDrawer(
+        role: ApiRole.RUNNER,
+        activeSection: 'overview',
+      ),
       appBar: AppBar(
         title: _registration != null && !_raceNotChosen && !_isLoading
             ? null
@@ -149,6 +154,7 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
             icon: const Icon(Icons.support_agent_rounded),
             onPressed: _openSupport,
           ),
+          const RoleDrawerButton(),
           const SizedBox(width: 4),
         ],
       ),

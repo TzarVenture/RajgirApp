@@ -196,4 +196,18 @@ class ApiEndpoints {
       'tourism/partner/bookings/$id/no-show';
   static String tourismPartnerBookingCancel(String id) =>
       'tourism/partner/bookings/$id/cancel';
+
+  // Member Feed (GET/POST/PATCH/DELETE feed)
+  static const String feed = 'feed';
+  static const String feedMedia = 'feed/media';
+  static String feedMediaById(String id) => 'feed/media/$id';
+  static String feedPost(String id) => 'feed/$id';
+  static String feedLike(String id) => 'feed/$id/like';
+  static String feedSave(String id) => 'feed/$id/save';
+  static String feedShare(String id) => 'feed/$id/share';
+  static String feedComments(String id) => 'feed/$id/comments';
+  static String feedReplies(String postId, String commentId) =>
+      'feed/$postId/comments/$commentId/replies';
+  static String feedCommentById(String commentId) => 'feed/comments/$commentId';
+  static String feedReport(String id) => 'feed/$id/report';
 }

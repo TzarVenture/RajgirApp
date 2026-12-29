@@ -115,6 +115,7 @@ const _stall = {
   'expoZone': 'Main expo hall',
   'stallSize': 'Outdoor Food Kiosk Space',
   'fee': 125000,
+  'powerFee': 0,
   'eligible': true,
   'matchesRequestedSize': true,
   'notes': 'Includes one table, two chairs and a 220V socket.',
@@ -670,6 +671,7 @@ void main() {
         }),
         'partners/vendor/stalls': _stalls(),
         'partners/vendor/orders': _orders,
+        'partners/vendor/products': {'canPay': true, 'items': const []},
         'POST payments/vendor/stall-order': {
           'keyId': 'rzp_test',
           'orderId': 'order_1',
@@ -831,12 +833,30 @@ void main() {
 
   testWidgets('vendor registration starts with power ticked and explains the '
       'FSSAI rule', (tester) async {
-    await _show(
-      tester,
-      ApiRole.VENDOR,
-      {},
-      const GroupPartnerRegistrationScreen(initialTrack: 'vendor'),
+    signIn(null);
+    final me = testUser(null).toJson();
+    ApiClient().httpClient = MockClient((req) async {
+      final path = req.url.path.replaceFirst('/api/v1/', '');
+      if (path == 'auth/me') {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'user': me, ...me})),
+          200,
+        );
+      }
+      return http.Response('{"message":"Not found"}', 404);
+    });
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(420, 3200);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        builder: (_, child) => AppFrame(child: child!),
+        home: const GroupPartnerRegistrationScreen(initialTrack: 'vendor'),
+      ),
     );
+    await _wait(tester);
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
     expect(find.textContaining('Only needed if you serve'), findsOneWidget);
     await _tap(tester, 'Running Apparel & Footwear');

@@ -13,6 +13,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/labeled_dropdown.dart';
 import '../../widgets/notifications_bell_button.dart';
+import '../../widgets/role_end_drawer.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../profile/profile_hub_screen.dart';
@@ -21,6 +22,7 @@ import 'bulk_runner_upload_sheet.dart';
 import 'partner_role_modules.dart';
 import 'portal_parts.dart';
 import 'sponsor_deal_section.dart';
+import 'vendor_products_section.dart';
 import 'portal_profile_screen.dart';
 import '../../widgets/portal_overview_widgets.dart';
 import '../../widgets/modern_kit.dart';
@@ -58,6 +60,7 @@ const _sections = {
   },
   ApiRole.VENDOR: {
     'overview': 'Overview',
+    'products': 'Products',
     'stall': 'Stall',
     'payments': 'Payments',
     'compliance': 'Food safety',
@@ -241,6 +244,11 @@ class _GroupPartnerDashboardScreenState
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppTheme.baseCanvas,
+    endDrawer: RoleEndDrawer(
+      role: _role,
+      activeSection: _tabs == null ? 'overview' : _section,
+      onSelectSection: _open,
+    ),
     appBar: AppBar(
       title: Text(switch (_role) {
         ApiRole.TEAM_CAPTAIN => 'My Club',
@@ -258,6 +266,8 @@ class _GroupPartnerDashboardScreenState
           icon: const Icon(Icons.support_agent_rounded),
           onPressed: _support,
         ),
+        const RoleDrawerButton(),
+        const SizedBox(width: 4),
       ],
       bottom: _tabs == null || _error != null
           ? null
@@ -510,6 +520,11 @@ class _GroupPartnerDashboardScreenState
   }
 
   Widget _partnerSection() => switch (_role) {
+    ApiRole.VENDOR when _section == 'products' => VendorProductsSection(
+      key: ValueKey('products$_version'),
+      onOpen: _open,
+      onChanged: _load,
+    ),
     ApiRole.SPONSOR when _section == 'deal' || _section == 'payments' =>
       SponsorDealSection(
         key: ValueKey('deal$_version$_section'),

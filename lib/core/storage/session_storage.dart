@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/user_model.dart';
 import '../../config/app_constants.dart';
+import '../utils/race_widget.dart';
 
 /// Local persistence manager for user session and credentials
 class SessionStorage {
@@ -60,6 +61,7 @@ class SessionStorage {
     await prefs.remove(_keyRefreshToken);
     await prefs.remove(_keyUserJson);
     await prefs.remove(_keyRunnerCache);
+    await clearRaceWidget();
   }
 
   /// Last runner overview from the server, so the race pass opens without signal.

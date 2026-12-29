@@ -81,6 +81,22 @@ void main() {
     );
   });
 
+  test('organizer (staff) accounts cannot sign in to the app', () async {
+    api.httpClient = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'session': {'accessToken': 'a', 'refreshToken': 'r', 'expiresAt': 0},
+          'user': {...testUser(ApiRole.RUNNER).toJson(), 'role': 'ORGANIZER'},
+        }),
+        200,
+      ),
+    );
+    await expectLater(
+      api.login(identifier: 'staff@example.com', password: 'x'),
+      throwsA(isA<ApiException>()),
+    );
+  });
+
   group('Tourism prices', () {
     final pkg = {...tourismPackage};
     PriceEstimate stay(String from, String to, {int units = 1, int? guests}) =>

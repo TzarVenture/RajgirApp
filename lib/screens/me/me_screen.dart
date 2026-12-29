@@ -11,6 +11,7 @@ import '../auth/login_screen.dart';
 import '../auth/role_chooser_screen.dart';
 import '../auth/signup_screen.dart';
 import '../chat/person_avatar.dart';
+import '../feed/feed_screen.dart';
 import '../home/how_it_works_screen.dart';
 import '../influencer/influencer_dashboard_screen.dart';
 import '../media/media_screen.dart';
@@ -21,7 +22,9 @@ import '../runner/runner_choose_race_screen.dart';
 import '../runner/runner_module_launcher.dart';
 import '../support/support_tickets_screen.dart';
 import '../tourism/tourism_marketplace_screen.dart';
+import '../volunteer/volunteer_attendance_screen.dart';
 import '../volunteer/volunteer_dashboard_screen.dart';
+import '../volunteer/volunteer_desk_screen.dart';
 
 /// "Me" tab: profile, the role's shortcuts, explore links, account and support.
 /// Replaces the old side drawer so everything has one predictable home.
@@ -107,6 +110,14 @@ class _MeScreenState extends State<MeScreen> {
             const GroupLabel('Explore'),
             GroupCard(
               children: [
+                if (user != null)
+                  NavRow(
+                    icon: Icons.newspaper_outlined,
+                    color: AppTheme.crimsonPrimary,
+                    title: 'Feed',
+                    subtitle: 'All posts and saved updates',
+                    onTap: () => _push(const FeedScreen()),
+                  ),
                 NavRow(
                   icon: Icons.emoji_events_outlined,
                   color: AppTheme.stupaGold,
@@ -430,10 +441,28 @@ class _MeScreenState extends State<MeScreen> {
       ],
       ApiRole.VOLUNTEER => [
         t(
+          Icons.dashboard_outlined,
+          'Overview',
+          red,
+          () => _push(const VolunteerDashboardScreen()),
+        ),
+        t(
           Icons.schedule_rounded,
-          'Shift',
+          'Shifts & check-in',
           red,
           () => _push(const VolunteerDashboardScreen(initialSection: 'duty')),
+        ),
+        t(
+          Icons.calendar_month_outlined,
+          'My attendance',
+          blue,
+          () => _push(const VolunteerAttendanceScreen()),
+        ),
+        t(
+          Icons.forum_outlined,
+          'Messages',
+          green,
+          () => _push(const VolunteerDeskScreen()),
         ),
         t(
           Icons.qr_code_2_rounded,
@@ -451,7 +480,7 @@ class _MeScreenState extends State<MeScreen> {
         ),
         t(
           Icons.report_gmailerrorred_rounded,
-          'Incidents',
+          'Incident desk',
           red,
           () => _push(
             const VolunteerDashboardScreen(initialSection: 'incidents'),
@@ -464,8 +493,20 @@ class _MeScreenState extends State<MeScreen> {
           () => _push(const VolunteerDashboardScreen(initialSection: 'sops')),
         ),
         t(
+          Icons.event_available_outlined,
+          'My bookings',
+          const Color(0xFF0F766E),
+          () => _push(const TourismMarketplaceScreen(initialTab: 1)),
+        ),
+        t(
+          Icons.payments_outlined,
+          'Booking payments',
+          gold,
+          () => _push(const TourismMarketplaceScreen(initialTab: 1)),
+        ),
+        t(
           Icons.assignment_outlined,
-          'Application',
+          'My application',
           violet,
           () => _push(
             const VolunteerDashboardScreen(initialSection: 'application'),

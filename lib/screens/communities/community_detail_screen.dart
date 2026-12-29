@@ -15,6 +15,7 @@ import '../chat/chat_live.dart';
 import '../chat/person_avatar.dart';
 import 'community_chat_screen.dart';
 import 'community_forms.dart';
+import 'community_training.dart';
 
 /// The website, for links people share (the site's own public address).
 const _siteUrl = 'https://rajgirmarathon.com';
@@ -317,6 +318,12 @@ class _CommunityDetailScreenState extends State<CommunityDetailScreen> {
                   const SizedBox(height: 16),
                   _requestsCard(),
                 ],
+                if (_c.isMember)
+                  TrainingCard(
+                    key: ValueKey('training${_c.id}'),
+                    communityId: _c.id,
+                    canManage: _c.canManage && !_c.frozen,
+                  ),
                 if (_c.isMember) ...[
                   const SizedBox(height: 16),
                   _membersCard(),

@@ -922,7 +922,7 @@ class _TourismPartnerPortalSectionState
               const SizedBox(height: 8),
               Text('${r['comment']}'),
             ],
-            if (reply.isNotEmpty) ...[
+            if (reply.isNotEmpty && rowsOf(r['replies']).isEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 'Your reply${r['partnerRepliedAt'] == null ? '' : ', ${formatInstant(r['partnerRepliedAt'])}'}',
@@ -930,10 +930,8 @@ class _TourismPartnerPortalSectionState
               ),
               Text(reply),
             ],
-            _textAction(
-              reply.isEmpty ? 'Reply' : 'Edit reply',
-              () => _reply(r),
-            ),
+            for (final m in rowsOf(r['replies'])) _replyTile(m),
+            _textAction('Reply', () => _reply(r)),
             _textAction('Report to organisers', () => _report(r)),
           ],
         ),
@@ -958,20 +956,105 @@ class _TourismPartnerPortalSectionState
     );
   }
 
+  /// One message in the conversation under a review.
+  Widget _replyTile(Json m) {
+    final mine = m['authorRole'] == 'OWNER';
+    final role = switch ('${m['authorRole']}') {
+      'OWNER' => 'You',
+      'ADMIN' => 'Organisers',
+      _ => 'Guest',
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      decoration: BoxDecoration(
+        color: mine ? AppTheme.crimsonSoft : AppTheme.inputFill,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${m['authorName'] ?? role} · $role · ${formatInstant(m['createdAt'])}${m['editedAt'] == null ? '' : ' · edited'}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 2),
+          Text('${m['body'] ?? ''}'),
+          Wrap(
+            children: mine
+                ? [
+                    _textAction('Edit', () => _editReply(m)),
+                    _textAction('Delete', () => _deleteReply(m)),
+                  ]
+                : [_textAction('Report', () => _reportReply(m))],
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _reply(Json r) async {
     final reply = await askText(
       context,
       title: 'Reply to ${r['authorName'] ?? 'the guest'}',
-      message: 'Everyone can see it. Leave it empty to remove your reply.',
+      message: 'Everyone can see it.',
       label: 'Your reply',
-      submit: 'Save',
+      submit: 'Send',
+      min: 1,
       max: 1000,
-      initial: '${r['partnerReply'] ?? ''}',
     );
     if (reply == null) return;
     await _do(
       () => _api.replyTourismReview('${r['id']}', reply),
-      reply.isEmpty ? 'Reply removed.' : 'Reply saved.',
+      'Reply posted.',
+    );
+  }
+
+  Future<void> _editReply(Json m) async {
+    final body = await askText(
+      context,
+      title: 'Edit your reply',
+      label: 'Your reply',
+      submit: 'Save',
+      min: 1,
+      max: 1000,
+      initial: '${m['body'] ?? ''}',
+    );
+    if (body == null) return;
+    await _do(
+      () => _api.editTourismReviewReply('${m['id']}', body),
+      'Reply saved.',
+    );
+  }
+
+  Future<void> _deleteReply(Json m) async {
+    if (!await confirmDialog(
+      context,
+      title: 'Delete your reply?',
+      message: 'It is removed from the conversation.',
+      confirm: 'Delete',
+    )) {
+      return;
+    }
+    await _do(
+      () => _api.deleteTourismReviewReply('${m['id']}'),
+      'Reply deleted.',
+    );
+  }
+
+  Future<void> _reportReply(Json m) async {
+    final reason = await askText(
+      context,
+      title: 'Report this reply',
+      label: 'What is wrong with it?',
+      submit: 'Report',
+      min: 5,
+      max: 500,
+    );
+    if (reason == null) return;
+    await _do(
+      () => _api.reportTourismReviewReply('${m['id']}', reason),
+      'Reported to the organisers.',
     );
   }
 }

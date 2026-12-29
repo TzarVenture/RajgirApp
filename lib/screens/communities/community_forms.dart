@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
+import '../../core/utils/device_location.dart';
 import '../../models/community_model.dart';
 import '../../widgets/ui.dart';
 
@@ -33,6 +34,10 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
   late final _note = TextEditingController(text: _c?.ground?.meetingNote);
   late bool _private = _c?.visibility == 'PRIVATE';
   late bool _adminsOnly = _c?.adminsOnlyPost ?? false;
+  late double? _lat = _c?.ground?.latitude;
+  late double? _lng = _c?.ground?.longitude;
+  late int _radius = _c?.ground?.radiusM ?? 150;
+  bool _locating = false;
   Set<String> _members = {};
   List<RosterRunner>? _roster;
   bool _saving = false;
@@ -94,6 +99,9 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
       mapUrl: _map.text,
       schedule: _schedule.text,
       meetingNote: _note.text,
+      latitude: _lat,
+      longitude: _lng,
+      radiusM: _lat == null ? null : _radius,
     );
     final visibility = _private ? 'PRIVATE' : 'PUBLIC';
     try {
@@ -129,6 +137,73 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
       }
     }
   }
+
+  /// Stand at the ground and save the spot: training check-in works only within the radius.
+  Future<void> _useHere() async {
+    setState(() => _locating = true);
+    final fix = await currentFix(const Duration(seconds: 15));
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (fix != null) {
+        _lat = double.parse(fix.latitude.toStringAsFixed(6));
+        _lng = double.parse(fix.longitude.toStringAsFixed(6));
+      }
+    });
+    if (fix == null) {
+      showSnack(
+        context,
+        'Turn on location and allow it for the app, then try again.',
+        error: true,
+      );
+    } else if (fix.accuracy > 50) {
+      showSnack(
+        context,
+        'Saved, but the signal was weak (±${fix.accuracy.round()} m). Try again in the open.',
+      );
+    }
+  }
+
+  Widget _checkInPoint(TextTheme text) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Training check-in point', style: text.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          _lat == null
+              ? 'Not set. Members can check in to training only after you set it.'
+              : 'Set at ${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)}',
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _locating ? null : _useHere,
+          icon: const Icon(Icons.my_location_rounded, size: 18),
+          label: Text(
+            _locating
+                ? 'Finding you…'
+                : (_lat == null
+                      ? 'Use my current location'
+                      : 'Update to my location'),
+          ),
+        ),
+        if (_lat != null) ...[
+          const SizedBox(height: 8),
+          Text('Check-in radius: $_radius m', style: text.bodyMedium),
+          Slider(
+            value: _radius.toDouble().clamp(50, 1000),
+            min: 50,
+            max: 1000,
+            divisions: 19,
+            label: '$_radius m',
+            onChanged: (v) => setState(() => _radius = v.round()),
+          ),
+        ],
+      ],
+    ),
+  );
 
   Widget _field(
     TextEditingController ctrl,
@@ -223,6 +298,7 @@ class _CommunityFormScreenState extends State<CommunityFormScreen> {
                   _mapsUrl.hasMatch(t) ? null : 'Paste a Google Maps link',
             ),
             _field(_note, 'Meeting point (optional)', max: 200),
+            _checkInPoint(text),
             if (_ownerSettings) ...[
               const SizedBox(height: 8),
               Text('Who can join and post', style: text.titleMedium),

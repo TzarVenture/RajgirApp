@@ -295,13 +295,17 @@ class _BulkRunnerUploadSheetState extends State<BulkRunnerUploadSheet> {
       }
       if (mounted) Navigator.pop(context, added);
     } on ApiException catch (e) {
-      setState(
-        () => _error = added > 0
-            ? 'Added $added, then stopped: ${e.message}'
-            : e.message,
-      );
+      if (mounted) {
+        setState(
+          () => _error = added > 0
+              ? 'Added $added, then stopped: ${e.message}'
+              : e.message,
+        );
+      }
     } catch (_) {
-      setState(() => _error = 'Bulk upload failed. Please try again.');
+      if (mounted) {
+        setState(() => _error = 'Bulk upload failed. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

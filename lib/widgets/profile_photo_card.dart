@@ -88,18 +88,19 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
     }
     await _run(() async {
       final url = await ApiClient().uploadUserAvatar(bytes, file.name);
-      setState(() => _url = url);
+      if (mounted) setState(() => _url = url);
       widget.onChanged?.call(url);
     }, 'Profile photo updated.');
   }
 
   Future<void> _remove() => _run(() async {
     await ApiClient().deleteUserAvatar();
-    setState(() => _url = null);
+    if (mounted) setState(() => _url = null);
     widget.onChanged?.call(null);
   }, 'Profile photo removed.');
 
   Future<void> _run(Future<void> Function() action, String ok) async {
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await action();
@@ -180,8 +181,13 @@ class _ProfilePhotoCardState extends State<ProfilePhotoCard> {
               CircleAvatar(
                 radius: 32,
                 backgroundColor: AppTheme.crimsonSoft,
-                backgroundImage: _url != null ? NetworkImage(_url!) : null,
-                child: _url == null
+                backgroundImage: (_url != null && _url!.isNotEmpty)
+                    ? NetworkImage(_url!)
+                    : null,
+                onBackgroundImageError: (_url != null && _url!.isNotEmpty)
+                    ? (_, _) {}
+                    : null,
+                child: (_url == null || _url!.isEmpty)
                     ? Text(
                         _initials,
                         style: TextStyle(

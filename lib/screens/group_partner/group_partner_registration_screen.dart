@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
+import '../../core/utils/registration_guard.dart';
 import '../../core/utils/vendors.dart';
 import '../../models/registration_models.dart';
 import '../../models/user_model.dart';
@@ -493,6 +494,36 @@ class _GroupPartnerRegistrationScreenState
     final i = _tracks.indexWhere((t) => t.type == widget.initialTrack);
     if (i >= 0) _index = i;
     _initFields();
+    _loadAccount();
+  }
+
+  ApiRole _roleForTrack(String type) => switch (type) {
+    'team' => ApiRole.TEAM_CAPTAIN,
+    'corporate' => ApiRole.CORPORATE_MANAGER,
+    'school' => ApiRole.SCHOOL_COORDINATOR,
+    'sponsor' => ApiRole.SPONSOR,
+    'vendor' => ApiRole.VENDOR,
+    _ => ApiRole.TOURISM_PARTNER,
+  };
+
+  Future<void> _loadAccount() async {
+    final targetRole = _locked ? _roleForTrack(_track.type) : null;
+    final blocked = await RegistrationGuard.enforceScreenAccess(
+      context,
+      matchesTarget: (r) => targetRole != null
+          ? r == targetRole
+          : const {
+              ApiRole.TEAM_CAPTAIN,
+              ApiRole.CORPORATE_MANAGER,
+              ApiRole.SCHOOL_COORDINATOR,
+              ApiRole.SPONSOR,
+              ApiRole.VENDOR,
+              ApiRole.TOURISM_PARTNER,
+            }.contains(r),
+      attemptedRoleLabel: _locked ? _track.title : 'Partner',
+      dashboardBuilder: (_) => const GroupPartnerDashboardScreen(),
+    );
+    if (blocked || !mounted) return;
     loadRegistrationUser((u) {
       if (!mounted) return;
       setState(() => _user = u);

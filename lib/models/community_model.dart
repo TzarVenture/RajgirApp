@@ -6,13 +6,23 @@ class CommunityGround {
   final String? schedule;
   final String? meetingNote;
 
+  /// Where members must be to check in to training, and how close (metres).
+  final double? latitude;
+  final double? longitude;
+  final int? radiusM;
+
   const CommunityGround({
     required this.name,
     this.area,
     this.mapUrl,
     this.schedule,
     this.meetingNote,
+    this.latitude,
+    this.longitude,
+    this.radiusM,
   });
+
+  bool get hasPoint => latitude != null && longitude != null;
 
   static CommunityGround? fromJson(dynamic json) {
     if (json is! Map) return null;
@@ -24,6 +34,9 @@ class CommunityGround {
       mapUrl: json['mapUrl'] as String?,
       schedule: json['schedule'] as String?,
       meetingNote: json['meetingNote'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      radiusM: (json['radiusM'] as num?)?.toInt(),
     );
   }
 
@@ -34,6 +47,9 @@ class CommunityGround {
     if ((schedule ?? '').trim().isNotEmpty) 'schedule': schedule!.trim(),
     if ((meetingNote ?? '').trim().isNotEmpty)
       'meetingNote': meetingNote!.trim(),
+    if (hasPoint) 'latitude': latitude,
+    if (hasPoint) 'longitude': longitude,
+    if (radiusM != null) 'radiusM': radiusM,
   };
 }
 

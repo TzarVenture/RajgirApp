@@ -15,6 +15,7 @@ import '../../models/volunteer_duty.dart';
 import '../../models/volunteer_model.dart';
 import '../../widgets/contact.dart';
 import '../../widgets/notifications_bell_button.dart';
+import '../../widgets/role_end_drawer.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/metric_badge.dart';
@@ -22,6 +23,8 @@ import '../../widgets/status_card.dart';
 import '../support/support_tickets_screen.dart';
 import 'report_incident_screen.dart';
 import 'volunteer_desk_screen.dart';
+import 'volunteer_attendance_screen.dart';
+import 'volunteer_tasks_card.dart';
 
 import 'package:intl/intl.dart';
 
@@ -148,6 +151,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
           attendance: d.attendance,
           incidents: incidents,
           checkInOpen: d.checkInOpen,
+          shifts: d.shifts,
+          unreadMessages: d.unreadMessages,
+          badgeCode: d.badgeCode,
         ),
       );
     } catch (_) {
@@ -164,13 +170,31 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _handleCheckIn() => _act(() async {
-    final at = await currentPosition();
-    await ApiClient().volunteerCheckIn(
-      latitude: at?.latitude,
-      longitude: at?.longitude,
+  /// Check-in is checked against the station's location (geofence), so wait for a proper fix
+  /// and send its accuracy. The server explains when the phone is too far away.
+  Future<void> _handleCheckIn() async {
+    if (_busy) return;
+    showSnack(context, 'Finding your location…');
+    final fix = await currentFix(const Duration(seconds: 15));
+    if (!mounted) return;
+    if (fix == null) {
+      final go = await confirmDialog(
+        context,
+        title: 'Location is off',
+        message: 'Your station checks where you are. Turn on location and allow it for this app, then try again. Check in without location anyway?',
+        confirm: 'Try without',
+      );
+      if (!go) return;
+    }
+    await _act(
+      () => ApiClient().volunteerCheckIn(
+        latitude: fix?.latitude,
+        longitude: fix?.longitude,
+        accuracyM: fix?.accuracy,
+      ),
+      'You are checked in.',
     );
-  }, 'You are checked in.');
+  }
 
   Future<void> _handleCheckOut() async {
     final sure = await confirmDialog(
@@ -231,8 +255,24 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final activeVolSection = switch (_tabCtrl.index) {
+      1 => 'duty',
+      2 => 'badge',
+      3 => 'checklist',
+      4 => 'incidents',
+      5 => 'sops',
+      6 => 'application',
+      7 => 'profile',
+      _ => 'overview',
+    };
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
+      endDrawer: RoleEndDrawer(
+        role: ApiRole.VOLUNTEER,
+        activeSection: activeVolSection,
+        unreadMessages: _dashboard?.unreadMessages ?? 0,
+        onSelectSection: (s) => _tabCtrl.animateTo(_tabIndexFor(s)),
+      ),
       appBar: AppBar(
         title: const Text('My Shift'),
         actions: [
@@ -266,6 +306,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
               );
             },
           ),
+          const RoleDrawerButton(),
           const SizedBox(width: 4),
         ],
         bottom: TabBar(
@@ -793,6 +834,25 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             _shiftsCard(),
             const SizedBox(height: 14),
           ],
+          if (isApproved) ...[
+            GroupCard(
+              margin: EdgeInsets.zero,
+              children: [
+                NavRow(
+                  icon: Icons.calendar_month_rounded,
+                  title: 'My attendance',
+                  subtitle: 'Hours, late or missed shifts, and corrections',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const VolunteerAttendanceScreen(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
           if (!isApproved)
             StatusCard(
               child: Column(
@@ -816,7 +876,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Race-day check-in and live duty status unlock once your application is approved and race week begins.',
+                    'Shift check-in and live duty status unlock once your application is approved and the volunteer desk assigns you a shift.',
                     style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
                   ),
                   const SizedBox(height: 12),
@@ -901,8 +961,8 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             const SizedBox(height: 8),
             Text(
               checkInOpen
-                  ? 'Your location is recorded at check-in if you allow it.'
-                  : 'Check-in opens during race week (expo, setup and race day). Your location is recorded at check-in if you allow it.',
+                  ? 'Be at your station with location on: check-in only works within the station area.'
+                  : 'Check-in opens 2 hours before your next shift starts. Be at your station with location turned on.',
               style: text.bodySmall,
             ),
           ] else ...[
@@ -1063,7 +1123,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                       child: isApproved
                           ? Center(
                               child: QrImageView(
-                                data: 'RAJGIR-VOLUNTEER:${v.id}',
+                                data:
+                                    _dashboard!.badgeCode ??
+                                    'RAJGIR-VOLUNTEER:${v.id}',
                                 size: 80,
                               ),
                             )
@@ -1460,6 +1522,7 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
             'Station checklist',
             subtitle: 'For your role: $role. Ticks save automatically.',
           ),
+          if (statusLower == 'approved') const VolunteerTasksCard(),
           StatusCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2392,10 +2455,9 @@ class _ShiftClock extends StatefulWidget {
 }
 
 class _ShiftClockState extends State<_ShiftClock> {
-  late final Timer _timer = Timer.periodic(
-    const Duration(seconds: 1),
-    (_) => setState(() {}),
-  );
+  late final Timer _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    if (mounted) setState(() {});
+  });
 
   @override
   void initState() {

@@ -7,7 +7,21 @@ import '../../widgets/ui.dart';
 
 /// Messages with the volunteer desk (website /dashboard/volunteer/messages).
 class VolunteerDeskScreen extends StatefulWidget {
-  const VolunteerDeskScreen({super.key});
+  /// Defaults to the volunteer desk; vendors pass their expo-desk thread.
+  final String title;
+  final String mineRole;
+  final String emptyMessage;
+  final Future<List<Map<String, dynamic>>> Function()? load;
+  final Future<void> Function(String body)? send;
+  const VolunteerDeskScreen({
+    super.key,
+    this.title = 'Volunteer desk',
+    this.mineRole = 'VOLUNTEER',
+    this.emptyMessage =
+        'Ask the volunteer desk about your shift, station or kit.',
+    this.load,
+    this.send,
+  });
 
   @override
   State<VolunteerDeskScreen> createState() => _VolunteerDeskScreenState();
@@ -34,7 +48,7 @@ class _VolunteerDeskScreenState extends State<VolunteerDeskScreen> {
 
   Future<void> _load() async {
     try {
-      final m = await _api.getVolunteerMessages();
+      final m = await (widget.load ?? _api.getVolunteerMessages)();
       if (mounted) {
         setState(() {
           _messages = m;
@@ -52,7 +66,7 @@ class _VolunteerDeskScreenState extends State<VolunteerDeskScreen> {
     setState(() => _sending = true);
     final ok = await runWithSnack(
       context,
-      () => _api.sendVolunteerMessage(text),
+      () => (widget.send ?? _api.sendVolunteerMessage)(text),
     );
     if (ok) {
       _ctrl.clear();
@@ -65,7 +79,7 @@ class _VolunteerDeskScreenState extends State<VolunteerDeskScreen> {
   Widget build(BuildContext context) {
     final list = _messages;
     return Scaffold(
-      appBar: AppBar(title: const Text('Volunteer desk')),
+      appBar: AppBar(title: Text(widget.title)),
       body: Column(
         children: [
           Expanded(
@@ -81,11 +95,11 @@ class _VolunteerDeskScreenState extends State<VolunteerDeskScreen> {
                         : const SkeletonList(count: 4, height: 70))
                   : list.isEmpty
                   ? ListView(
-                      children: const [
+                      children: [
                         EmptyState(
                           icon: Icons.forum_outlined,
                           title: 'No messages yet',
-                          message: 'Ask the volunteer desk about your shift, station or kit.',
+                          message: widget.emptyMessage,
                         ),
                       ],
                     )
@@ -136,7 +150,7 @@ class _VolunteerDeskScreenState extends State<VolunteerDeskScreen> {
 
   Widget _bubble(Map<String, dynamic> m) {
     final role = '${m['authorRole'] ?? ''}';
-    final mine = role == 'VOLUNTEER';
+    final mine = role == widget.mineRole;
     final system = role == 'SYSTEM';
     final when = DateTime.tryParse('${m['createdAt'] ?? ''}')?.toLocal();
     final time = when == null ? '' : DateFormat('d MMM, h:mm a').format(when);

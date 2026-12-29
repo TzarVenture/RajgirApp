@@ -21,6 +21,10 @@ import '../../providers/auth_provider.dart';
 const kAdminNotInApp =
     'Admin accounts manage the event from the website admin console. Please sign in on the website.';
 
+/// Staff roles (website console only). ORGANIZER is not an app role, so it is checked by name.
+bool isStaffRoleName(Object? role) =>
+    role == 'SUPER_ADMIN' || role == 'ORGANIZER';
+
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
   factory ApiClient() => _instance;
@@ -116,6 +120,15 @@ class ApiClient {
           code: 'SESSION_REFRESHED',
         );
       }
+      // The refresh could not reach a verdict (offline, timeout, sign-in service busy):
+      // keep the session so the next try can succeed.
+      if (_refreshTransient) {
+        throw ApiException(
+          message: 'Could not confirm your sign-in. Check your connection and try again.',
+          statusCode: 503,
+          code: 'AUTH_UNAVAILABLE',
+        );
+      }
     }
 
     // Extract error message
@@ -144,6 +157,16 @@ class ApiClient {
       }
     }
 
+    // Rate limit (NestJS throttler): say it plainly, with the wait when the server gives one.
+    // A 429 with its own code (e.g. ACCOUNT_LOCKED) already explains itself; keep that message.
+    if (response.statusCode == 429 && code == null) {
+      final wait = int.tryParse(response.headers['retry-after'] ?? '');
+      errorMessage = wait != null && wait > 0 && wait <= 120
+          ? 'Too many tries. Please wait $wait seconds and try again.'
+          : 'Too many tries. Please wait a minute and try again.';
+      code ??= 'TOO_MANY_REQUESTS';
+    }
+
     throw ApiException(
       message: errorMessage,
       statusCode: response.statusCode,
@@ -154,12 +177,16 @@ class ApiClient {
 
   Future<bool>? _refreshing;
 
+  /// Whether the last refresh failed for a reason other than an expired or revoked token.
+  bool _refreshTransient = false;
+
   /// The server rotates refresh tokens, so requests that fail together must share one refresh:
   /// a second call with the already used token would end the session.
   Future<bool> _attemptTokenRefresh() =>
       _refreshing ??= _refreshTokens().whenComplete(() => _refreshing = null);
 
   Future<bool> _refreshTokens() async {
+    _refreshTransient = false;
     try {
       final refreshToken = await SessionStorage.getRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) return false;
@@ -185,8 +212,11 @@ class ApiClient {
         );
         return true;
       }
+      // 400/401: the refresh token is spent or revoked. Anything else (5xx) is temporary.
+      _refreshTransient = res.statusCode >= 500;
     } catch (_) {
-      // Failed to refresh
+      // Offline or timed out.
+      _refreshTransient = true;
     }
     return false;
   }
@@ -440,8 +470,15 @@ class ApiClient {
     );
     final user = ApiUser.fromJson(data['user'] as Map<String, dynamic>);
 
-    // The admin console is website-only: admin accounts cannot use the app.
-    if (user.role == ApiRole.SUPER_ADMIN) {
+    // The admin console is website-only: staff accounts cannot use the app.
+    if (isStaffRoleName((data['user'] as Map)['role'])) {
+      // End the server session that login just opened.
+      try {
+        await _httpClient.post(
+          await _buildUri(ApiEndpoints.authLogout),
+          headers: {'Authorization': 'Bearer ${session.accessToken}'},
+        );
+      } catch (_) {}
       throw ApiException(message: kAdminNotInApp, code: 'ADMIN_WEB_ONLY');
     }
 
@@ -515,7 +552,11 @@ class ApiClient {
 
   Future<ApiUser> getMe() async {
     final data = await get(ApiEndpoints.authMe);
-    final user = ApiUser.fromJson(data as Map<String, dynamic>);
+    if (isStaffRoleName((data as Map)['role'])) {
+      await logout();
+      throw ApiException(message: kAdminNotInApp, code: 'ADMIN_WEB_ONLY');
+    }
+    final user = ApiUser.fromJson(data.cast<String, dynamic>());
     await SessionStorage.saveUser(user);
     AuthProvider().syncUser(user);
     return user;
@@ -568,6 +609,10 @@ class ApiClient {
     Map<String, dynamic> runnerData,
   ) async {
     final data = await post(ApiEndpoints.runnerRegister, body: runnerData);
+    // The account is now a runner: refresh the cached role so the runner tabs appear.
+    try {
+      await getMe();
+    } catch (_) {}
     return data as Map<String, dynamic>;
   }
 
@@ -815,12 +860,14 @@ class ApiClient {
   Future<ApiAttendance> volunteerCheckIn({
     double? latitude,
     double? longitude,
+    double? accuracyM,
   }) async {
     final data = await post(
       ApiEndpoints.volunteerCheckIn,
       body: {
         if (latitude != null) 'latitude': latitude,
         if (longitude != null) 'longitude': longitude,
+        if (accuracyM != null) 'accuracyM': accuracyM,
       },
     );
     return ApiAttendance.fromJson(data as Map<String, dynamic>);
@@ -869,6 +916,129 @@ class ApiClient {
   }
 
   /// [reason] is required by the server (10 to 500 characters).
+  // ---- Community training attendance (communities/:id/training)
+
+  Future<Map<String, dynamic>> getTraining(String communityId) async =>
+      _map(await get('communities/$communityId/training'));
+
+  Future<Map<String, dynamic>> trainingCheckIn(
+    String communityId, {
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+  }) async => _map(
+    await post(
+      'communities/$communityId/training/check-in',
+      body: {
+        'latitude': latitude,
+        'longitude': longitude,
+        'accuracy': accuracy,
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> getTrainingReport(
+    String communityId, {
+    int days = 30,
+  }) async => _map(
+    await get(
+      'communities/$communityId/training/report',
+      query: {'days': '$days'},
+    ),
+  );
+
+  /// Replaces the weekly slots: each {weekday 0=Sun, start 'HH:mm', end, opensBeforeMin?, closesBeforeEndMin?}.
+  Future<void> setTrainingSchedule(
+    String communityId,
+    List<Map<String, dynamic>> slots,
+  ) async =>
+      put('communities/$communityId/training/schedule', body: {'slots': slots});
+
+  /// A one-off session: {date 'YYYY-MM-DD', start, end}. With [sessionId] it edits one.
+  Future<void> saveTrainingSession(
+    String communityId,
+    Map<String, dynamic> body, {
+    String? sessionId,
+  }) async => sessionId == null
+      ? post('communities/$communityId/training/sessions', body: body)
+      : put(
+          'communities/$communityId/training/sessions/$sessionId',
+          body: body,
+        );
+
+  Future<void> cancelTrainingSession(
+    String communityId,
+    String sessionId,
+    bool cancelled,
+  ) async => patch(
+    'communities/$communityId/training/sessions/$sessionId',
+    body: {'cancelled': cancelled},
+  );
+
+  Future<void> deleteTrainingSession(
+    String communityId,
+    String sessionId,
+  ) async => delete('communities/$communityId/training/sessions/$sessionId');
+
+  Future<void> markTrainingAttendance(
+    String communityId,
+    String sessionId,
+    String userId, {
+    required bool present,
+    required String reason,
+  }) async => put(
+    'communities/$communityId/training/sessions/$sessionId/members/$userId',
+    body: {'present': present, 'reason': reason.trim()},
+  );
+
+  /// Tasks given to me, my station or my shifts (website: on the checklist page).
+  Future<List<Map<String, dynamic>>> getVolunteerTasks() async {
+    final data = await get('volunteers/me/tasks');
+    return [
+      for (final t in (data as List? ?? const []))
+        (t as Map).cast<String, dynamic>(),
+    ];
+  }
+
+  Future<void> setVolunteerTaskDone(
+    String taskId,
+    bool done, {
+    String? note,
+  }) async => patch(
+    'volunteers/me/tasks/$taskId',
+    body: {
+      'done': done,
+      if ((note ?? '').trim().isNotEmpty) 'note': note!.trim(),
+    },
+  );
+
+  /// My shifts and check-ins for a month (YYYY-MM), with my correction requests.
+  Future<Map<String, dynamic>> getVolunteerAttendance({String? month}) async =>
+      ((await get(
+        'volunteers/me/attendance',
+        query: month == null ? null : {'month': month},
+      )) as Map).cast<String, dynamic>();
+
+  /// Ask the desk to fix a missed check-in ([shiftId]) or a check-in's times ([attendanceId]).
+  Future<void> requestAttendanceCorrection({
+    String? shiftId,
+    String? attendanceId,
+    required DateTime checkInAt,
+    required DateTime checkOutAt,
+    required String reason,
+  }) async => post(
+    'volunteers/me/attendance/requests',
+    body: {
+      if (attendanceId != null)
+        'attendanceId': attendanceId
+      else if (shiftId != null)
+        'shiftId': shiftId,
+      'checkInAt': checkInAt.toUtc().toIso8601String(),
+      'checkOutAt': checkOutAt.toUtc().toIso8601String(),
+      'reason': reason.trim(),
+    },
+  );
+
   Future<void> confirmVolunteerShift(String id) async =>
       post(ApiEndpoints.volunteerShiftConfirm(id), body: {});
 
@@ -1591,6 +1761,33 @@ class ApiClient {
     },
   )) as Map).cast<String, dynamic>();
 
+  // Vendor product list (must be approved before a stall can be paid for) and expo-desk messages.
+  Future<Map<String, dynamic>> getVendorProducts() async =>
+      ((await get('partners/vendor/products')) as Map).cast<String, dynamic>();
+
+  Future<void> createVendorProduct(Map<String, dynamic> product) async =>
+      post('partners/vendor/products', body: product);
+
+  Future<void> updateVendorProduct(
+    String id,
+    Map<String, dynamic> product,
+  ) async => patch('partners/vendor/products/$id', body: product);
+
+  Future<void> deleteVendorProduct(String id) async =>
+      delete('partners/vendor/products/$id');
+
+  /// Sends the product list for review; [stallId] optionally reserves a stall meanwhile.
+  Future<void> submitVendorProducts({String? stallId}) async => post(
+    'partners/vendor/products/submit',
+    body: {if (stallId != null) 'stallId': stallId},
+  );
+
+  Future<Map<String, dynamic>> getVendorMessages() async =>
+      ((await get('partners/vendor/messages')) as Map).cast<String, dynamic>();
+
+  Future<void> sendVendorMessage(String body) async =>
+      post('partners/vendor/messages', body: {'body': body});
+
   Future<Map<String, dynamic>> createVendorStallOrder(String stallId) async {
     final data = await post(
       ApiEndpoints.paymentsVendorStallOrder,
@@ -1688,12 +1885,24 @@ class ApiClient {
   Future<void> reportTourismReview(String id, String reason) async =>
       post('tourism/reviews/$id/report', body: {'reason': reason});
 
-  Future<void> replyTourismReview(String id, String reply) async {
-    await post(
-      '${ApiEndpoints.tourismPartnerReviews}/$id/reply',
-      body: {'reply': reply.trim()},
-    );
-  }
+  /// Adds a message to the conversation under a review (owner, guest or staff).
+  /// The guest deletes their own review, with its replies.
+  Future<void> deleteTourismReview(String id) async =>
+      delete('tourism/reviews/$id');
+
+  Future<void> replyTourismReview(String id, String body) async =>
+      post('tourism/reviews/$id/replies', body: {'body': body.trim()});
+
+  /// Edits your own reply (shown as "edited").
+  Future<void> editTourismReviewReply(String replyId, String body) async =>
+      patch('tourism/replies/$replyId', body: {'body': body.trim()});
+
+  Future<void> deleteTourismReviewReply(String replyId) async =>
+      delete('tourism/replies/$replyId');
+
+  /// Owner reports a reply to the organisers.
+  Future<void> reportTourismReviewReply(String replyId, String reason) async =>
+      post('tourism/replies/$replyId/report', body: {'reason': reason});
 
   /// The saved package: editing a live one can send it back to review.
   Future<Map<String, dynamic>> updateTourismPartnerPackage(
@@ -1928,5 +2137,130 @@ class ApiClient {
       body: {'runners': runners},
     );
     return data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
+  }
+
+  // ---------------------------------------------------------------------------
+  // Member Feed
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getFeed({
+    String? filter,
+    String? cursor,
+    String? authorId,
+  }) async {
+    final query = <String, dynamic>{
+      if (filter != null && filter.isNotEmpty) 'filter': filter,
+      if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      if (authorId != null && authorId.isNotEmpty) 'authorId': authorId,
+    };
+    return _map(await get(ApiEndpoints.feed, query: query));
+  }
+
+  Future<Map<String, dynamic>> getFeedPost(String id) async =>
+      _map(await get(ApiEndpoints.feedPost(id)));
+
+  Future<Map<String, dynamic>> createFeedPost({
+    String? body,
+    List<String>? mediaIds,
+    String? videoUrl,
+  }) async => _map(
+    await post(
+      ApiEndpoints.feed,
+      body: {
+        if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
+        if (mediaIds != null && mediaIds.isNotEmpty) 'mediaIds': mediaIds,
+        if (videoUrl != null && videoUrl.trim().isNotEmpty)
+          'videoUrl': videoUrl.trim(),
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> uploadFeedMedia(
+    List<int> bytes,
+    String filename, {
+    int? width,
+    int? height,
+  }) => uploadFile(
+    ApiEndpoints.feedMedia,
+    bytes,
+    filename,
+    fields: {
+      if (width != null) 'width': '$width',
+      if (height != null) 'height': '$height',
+    },
+  );
+
+  Future<void> discardFeedMedia(String id) async =>
+      delete(ApiEndpoints.feedMediaById(id));
+
+  Future<Map<String, dynamic>> updateFeedPost(String id, String body) async =>
+      _map(await patch(ApiEndpoints.feedPost(id), body: {'body': body}));
+
+  Future<void> deleteFeedPost(String id) async =>
+      delete(ApiEndpoints.feedPost(id));
+
+  Future<Map<String, dynamic>> setFeedLike(String id, bool liked) async => _map(
+    liked
+        ? await put(ApiEndpoints.feedLike(id))
+        : await delete(ApiEndpoints.feedLike(id)),
+  );
+
+  Future<Map<String, dynamic>> setFeedSave(String id, bool saved) async => _map(
+    saved
+        ? await put(ApiEndpoints.feedSave(id))
+        : await delete(ApiEndpoints.feedSave(id)),
+  );
+
+  Future<Map<String, dynamic>> shareFeedPost(String id) async =>
+      _map(await post(ApiEndpoints.feedShare(id)));
+
+  Future<Map<String, dynamic>> getFeedComments(
+    String postId, {
+    String? cursor,
+  }) async => _map(
+    await get(
+      ApiEndpoints.feedComments(postId),
+      query: {if (cursor != null && cursor.isNotEmpty) 'cursor': cursor},
+    ),
+  );
+
+  Future<Map<String, dynamic>> getFeedReplies(
+    String postId,
+    String commentId, {
+    String? cursor,
+  }) async => _map(
+    await get(
+      ApiEndpoints.feedReplies(postId, commentId),
+      query: {if (cursor != null && cursor.isNotEmpty) 'cursor': cursor},
+    ),
+  );
+
+  Future<Map<String, dynamic>> addFeedComment(
+    String postId,
+    String body, {
+    String? parentId,
+  }) async => _map(
+    await post(
+      ApiEndpoints.feedComments(postId),
+      body: {'body': body, if (parentId != null) 'parentId': parentId},
+    ),
+  );
+
+  Future<Map<String, dynamic>> deleteFeedComment(String commentId) async =>
+      _map(await delete(ApiEndpoints.feedCommentById(commentId)));
+
+  Future<void> reportFeedPost(
+    String postId, {
+    required String reason,
+    String? details,
+  }) async {
+    await post(
+      ApiEndpoints.feedReport(postId),
+      body: {
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty)
+          'details': details.trim(),
+      },
+    );
   }
 }

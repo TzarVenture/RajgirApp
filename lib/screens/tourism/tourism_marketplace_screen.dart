@@ -155,14 +155,13 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
       });
     } catch (e) {
       if (mounted) {
+        setState(() => _busy = false);
         showSnack(
           context,
           errorText(e, 'Could not start the payment.'),
           error: true,
         );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -194,11 +193,15 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
       }
     }
     if (refund != null && mounted) await _tell(refund.title, refund.text);
-    if (mounted) await _loadBookings();
+    if (mounted) {
+      setState(() => _busy = false);
+      await _loadBookings();
+    }
   }
 
   void _onPayError(PaymentFailureResponse res) {
     if (!mounted) return;
+    setState(() => _busy = false);
     showSnack(
       context,
       res.code == Razorpay.PAYMENT_CANCELLED
@@ -672,10 +675,61 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
               'Removed by the organisers.${hiddenReason.isEmpty ? '' : ' Reason: $hiddenReason'}',
               style: small,
             ),
-          if (reply.isNotEmpty)
+          if (reply.isNotEmpty &&
+              (review['replies'] as List? ?? const []).isEmpty)
             Text(
               '${b['partnerName'] ?? 'Partner'} replied: $reply',
               style: small,
+            ),
+          ReviewReplies(review: review),
+          if (review['hidden'] != true && review['id'] != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  final text = await askText(
+                    context,
+                    title: 'Reply in this conversation',
+                    label: 'Your reply',
+                    submit: 'Send',
+                    min: 1,
+                    max: 1000,
+                  );
+                  if (text == null || !mounted) return;
+                  if (await runWithSnack(
+                    context,
+                    () => _api.replyTourismReview('${review['id']}', text),
+                    success: 'Reply posted.',
+                  )) {
+                    _loadBookings();
+                  }
+                },
+                child: const Text('Reply'),
+              ),
+            ),
+          if (review['id'] != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppTheme.errorRed),
+                onPressed: () async {
+                  final ok = await confirmDialog(
+                    context,
+                    title: 'Delete your review?',
+                    message: 'Your rating, comment and the replies to it will be removed.',
+                    confirm: 'Delete',
+                  );
+                  if (!ok || !mounted) return;
+                  if (await runWithSnack(
+                    context,
+                    () => _api.deleteTourismReview('${review['id']}'),
+                    success: 'Review deleted.',
+                  )) {
+                    _loadBookings();
+                  }
+                },
+                child: const Text('Delete review'),
+              ),
             ),
         ],
       ),

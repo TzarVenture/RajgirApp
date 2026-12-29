@@ -43,6 +43,11 @@ class VendorPortalSection extends StatefulWidget {
 class _VendorPortalSectionState extends State<VendorPortalSection> {
   final _api = ApiClient();
   late final Razorpay _razorpay;
+
+  /// GET partners/vendor/products: the list must be approved before a stall can be paid for.
+  Json? _products;
+  bool get _canPay => _products == null || _products!['canPay'] == true;
+  bool get _needsPower => _p['electricPowerRequired'] == true;
   bool _loading = true;
   bool _paying = false;
   String? _error;
@@ -85,10 +90,15 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
         _api.getVendorStalls(),
         _api.getVendorOrders(),
       ]);
+      Json? products;
+      try {
+        products = await _api.getVendorProducts();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _data = r[0] as Json;
         _orders = r[1] as List<Json>;
+        _products = products;
         _error = null;
       });
     } catch (e) {
@@ -483,6 +493,18 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
     );
     return [
       if (_result != null) _result!,
+      if (!_canPay)
+        NoticeCard(
+          title: 'Get your product list approved first',
+          message:
+              '${switch ('${_products?['status'] ?? 'DRAFT'}') {
+                'SUBMITTED' => 'Your products are in review.',
+                'CHANGES_REQUESTED' => 'The organisers asked for changes to your products.',
+                _ => 'Add what you will sell and send it for review.',
+              }} You can pay for a stall once it is approved.',
+          actionLabel: 'Open products',
+          onAction: () => widget.onOpen('products'),
+        ),
       if (_needsFssai)
         NoticeCard(
           title: 'FSSAI number needed first',
@@ -558,10 +580,18 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      formatInr((s['fee'] as num?) ?? 0),
+                      formatInr(
+                        ((s['fee'] as num?) ?? 0) +
+                            (_needsPower ? ((s['powerFee'] as num?) ?? 0) : 0),
+                      ),
                       style: text.titleMedium,
                     ),
-                    Text('incl. GST', style: text.bodySmall),
+                    Text(
+                      _needsPower && s['powerFee'] != null
+                          ? 'incl. power & GST'
+                          : 'incl. GST',
+                      style: text.bodySmall,
+                    ),
                   ],
                 ),
               ],
@@ -577,10 +607,25 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
             if ('${s['notes'] ?? ''}'.isNotEmpty) Text('${s['notes']}'),
             if (s['matchesRequestedSize'] == true)
               const Text('This is the size you asked for.'),
+            if (_needsPower && s['powerFee'] == null)
+              Text(
+                'No power point at this stall. Pick one with power, or untick "Electricity needed" on your profile.',
+                style: TextStyle(color: AppTheme.warningOrange),
+              )
+            else if (s['powerFee'] != null)
+              Text(
+                'Power point available (+${formatInr(s['powerFee'] as num)})',
+              ),
             if (eligible) ...[
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: _needsFssai || _paying ? null : () => _buy(s),
+                onPressed:
+                    _needsFssai ||
+                        _paying ||
+                        !_canPay ||
+                        (_needsPower && s['powerFee'] == null)
+                    ? null
+                    : () => _buy(s),
                 child: Text(
                   s['heldByMe'] == true ? 'Finish payment' : 'Pay and book',
                 ),

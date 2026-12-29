@@ -28,3 +28,17 @@ Future<void> updateRaceWidget(RunnerRegistration reg) async {
     // No widget support on this device or in tests: nothing to update.
   }
 }
+
+/// Empties the home-screen widget when the runner signs out, so the next person never sees their bib.
+Future<void> clearRaceWidget() async {
+  if (!Platform.isAndroid) return;
+  try {
+    for (final key in ['race_distance', 'race_bib', 'race_start']) {
+      await HomeWidget.saveWidgetData<String>(key, null);
+    }
+    await HomeWidget.updateWidget(
+      qualifiedAndroidName:
+          'com.rajgirmarathon.rajgir_marathon.RaceCountdownWidget',
+    );
+  } catch (_) {}
+}

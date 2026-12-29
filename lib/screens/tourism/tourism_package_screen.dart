@@ -526,11 +526,61 @@ class ReviewTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text('${review['comment']}'),
           ],
-          if (reply.isNotEmpty) ...[
+          if (reply.isNotEmpty &&
+              (review['replies'] as List? ?? const []).isEmpty) ...[
             const SizedBox(height: 4),
             Text('Reply from the partner: $reply', style: small),
           ],
+          ReviewReplies(review: review),
           if (action != null) action!,
+        ],
+      ),
+    );
+  }
+}
+
+/// The conversation under a review: owner, organiser and guest replies, oldest first.
+class ReviewReplies extends StatelessWidget {
+  final Map review;
+  const ReviewReplies({super.key, required this.review});
+
+  @override
+  Widget build(BuildContext context) {
+    final replies = [
+      for (final r in (review['replies'] as List? ?? const []))
+        if (r is Map) r,
+    ];
+    if (replies.isEmpty) return const SizedBox.shrink();
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final r in replies)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text:
+                          '${r['authorName'] ?? ''}${switch ('${r['authorRole']}') {
+                            'OWNER' => ' (host)',
+                            'ADMIN' => ' (organisers)',
+                            _ => '',
+                          }}: ',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    TextSpan(
+                      text:
+                          '${r['body'] ?? ''}${r['editedAt'] == null ? '' : ' (edited)'}',
+                    ),
+                  ],
+                ),
+                style: small,
+              ),
+            ),
         ],
       ),
     );

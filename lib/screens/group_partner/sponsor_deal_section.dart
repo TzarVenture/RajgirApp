@@ -229,7 +229,7 @@ class _SponsorDealSectionState extends State<SponsorDealSection> {
                     if (p['dueDate'] != null && p['status'] == 'REQUESTED')
                       'Due ${p['dueDate']}',
                     if (p['paidAt'] != null)
-                      'Paid ${'${p['paidAt']}'.substring(0, 10)}',
+                      'Paid ${'${p['paidAt']}'.length >= 10 ? '${p['paidAt']}'.substring(0, 10) : '${p['paidAt']}'}',
                   ].where((t) => t.isNotEmpty).join(' · '),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

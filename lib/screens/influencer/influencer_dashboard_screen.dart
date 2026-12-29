@@ -21,6 +21,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/contact.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/notifications_bell_button.dart';
+import '../../widgets/role_end_drawer.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../support/support_tickets_screen.dart';
@@ -183,6 +184,21 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
+      endDrawer: RoleEndDrawer(
+        role: ApiRole.INFLUENCER,
+        activeSection: switch (_tabCtrl.index) {
+          1 => 'pass',
+          2 => 'deliverables',
+          3 => 'brand',
+          _ => 'overview',
+        },
+        onSelectSection: (s) => _tabCtrl.animateTo(switch (s) {
+          'pass' => 1,
+          'deliverables' => 2,
+          'brand' => 3,
+          _ => 0,
+        }),
+      ),
       appBar: AppBar(
         title: const Text('Creator Studio'),
         actions: [
@@ -198,6 +214,7 @@ class _InfluencerDashboardScreenState extends State<InfluencerDashboardScreen>
               );
             },
           ),
+          const RoleDrawerButton(),
           const SizedBox(width: 4),
         ],
         bottom: TabBar(
