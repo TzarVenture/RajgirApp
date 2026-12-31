@@ -10,6 +10,7 @@ import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../tourism/tourism_package_screen.dart';
 import 'portal_parts.dart';
+import 'tourism_partner_payments.dart';
 
 /// The tourism partner's tools: verification, packages, guest bookings and reviews.
 class TourismPartnerPortalSection extends StatefulWidget {
@@ -127,6 +128,7 @@ class _TourismPartnerPortalSectionState
             ),
             ..._bookingsView(),
           ],
+          'payments' => [TourismPartnerPaymentsView(bookings: _bookings)],
           'reviews' => [
             const TabIntro(
               'Reviews',

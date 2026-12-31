@@ -317,11 +317,82 @@ class ErrorState extends StatelessWidget {
   );
 }
 
-/// Grey placeholder cards shown while a list loads.
+/// Smooth pulsing shimmer effect for skeleton loading placeholders.
+class SkeletonShimmer extends StatefulWidget {
+  final Widget child;
+  const SkeletonShimmer({super.key, required this.child});
+
+  @override
+  State<SkeletonShimmer> createState() => _SkeletonShimmerState();
+}
+
+class _SkeletonShimmerState extends State<SkeletonShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1150),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = AppTheme.borderLight;
+    final highlight = AppTheme.surfaceElevated;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (_, child) {
+        final t = _controller.value;
+        final slide = -1.0 + 3.0 * t;
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(slide - 1.0, 0),
+            end: Alignment(slide + 1.0, 0),
+            colors: [base, highlight.withValues(alpha: 0.72), base],
+            stops: const [0.2, 0.5, 0.8],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// A single shimmer placeholder bar or box.
+class SkeletonBox extends StatelessWidget {
+  final double? width;
+  final double height;
+  final double radius;
+  const SkeletonBox({super.key, this.width, this.height = 12, this.radius = 6});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: AppTheme.borderLight,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+}
+
+/// Animated shimmer placeholder cards shown while backend data loads.
 class SkeletonList extends StatelessWidget {
   final int count;
   final double height;
-  const SkeletonList({super.key, this.count = 4, this.height = 96});
+  final EdgeInsetsGeometry padding;
+  const SkeletonList({
+    super.key,
+    this.count = 4,
+    this.height = 96,
+    this.padding = const EdgeInsets.all(16),
+  });
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -329,21 +400,28 @@ class SkeletonList extends StatelessWidget {
     child: ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       itemCount: count,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (_, __) => Container(
         height: height,
         padding: EdgeInsets.all(height >= 72 ? 16 : 12),
         decoration: AppTheme.cardDecoration,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _bar(0.55, 14),
-            const SizedBox(height: 12),
-            _bar(0.9, 10),
-            if (height >= 90) ...[const SizedBox(height: 8), _bar(0.7, 10)],
-          ],
+        child: SkeletonShimmer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _bar(0.55, 14),
+              const SizedBox(height: 10),
+              _bar(0.9, 10),
+              if (height >= 90) ...[const SizedBox(height: 8), _bar(0.7, 10)],
+              if (height >= 140) ...[
+                const SizedBox(height: 12),
+                _bar(0.42, 10),
+              ],
+            ],
+          ),
         ),
       ),
     ),
@@ -351,13 +429,7 @@ class SkeletonList extends StatelessWidget {
 
   Widget _bar(double width, double height) => FractionallySizedBox(
     widthFactor: width,
-    child: Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: AppTheme.borderLight,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    ),
+    child: SkeletonBox(height: height, radius: 4),
   );
 }
 

@@ -1234,9 +1234,7 @@ class _InfluencerApplicationScreenState
         ],
       ),
       body: _loading
-          ? Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
+          ? const SkeletonList(count: 3, height: 110)
           : _error == null && _registration?.profile == null
           ? _creatorNotRegistered(context, _load)
           : _error != null

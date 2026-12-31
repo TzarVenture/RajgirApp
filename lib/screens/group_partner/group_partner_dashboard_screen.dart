@@ -19,6 +19,7 @@ import '../../widgets/ui.dart';
 import '../profile/profile_hub_screen.dart';
 import '../support/support_tickets_screen.dart';
 import 'bulk_runner_upload_sheet.dart';
+import 'business_profile_screen.dart';
 import 'partner_role_modules.dart';
 import 'portal_parts.dart';
 import 'sponsor_deal_section.dart';
@@ -27,6 +28,7 @@ import 'portal_profile_screen.dart';
 import '../../widgets/portal_overview_widgets.dart';
 import '../../widgets/modern_kit.dart';
 import '../communities/communities_screen.dart';
+import '../volunteer/volunteer_desk_screen.dart';
 
 const _groupRoles = {
   ApiRole.TEAM_CAPTAIN,
@@ -69,6 +71,7 @@ const _sections = {
     'overview': 'Overview',
     'packages': 'Packages',
     'bookings': 'Bookings',
+    'payments': 'Payments',
     'reviews': 'Reviews',
   },
 };
@@ -227,6 +230,13 @@ class _GroupPartnerDashboardScreenState
   Future<void> _editProfile() async {
     final role = _role;
     if (role == null) return;
+    if (BusinessProfileScreen.supports(role)) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => BusinessProfileScreen(role: role)),
+      );
+      if (mounted) await _load();
+      return;
+    }
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => PortalProfileScreen(
@@ -469,6 +479,12 @@ class _GroupPartnerDashboardScreenState
       ],
       ApiRole.VENDOR => [
         (
+          Icons.inventory_2_outlined,
+          'Products',
+          'Add products & submit for review',
+          () => _open('products'),
+        ),
+        (
           Icons.storefront_outlined,
           'My Stall & Move-In',
           'Browse released stalls & pay online',
@@ -487,6 +503,24 @@ class _GroupPartnerDashboardScreenState
           () => _open('compliance'),
         ),
         (
+          Icons.chat_bubble_outline_rounded,
+          'Expo desk',
+          'Message the expo organisers',
+          () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => VolunteerDeskScreen(
+                title: 'Expo desk',
+                mineRole: 'VENDOR',
+                emptyMessage:
+                    'Write to the expo desk about your products, stall, payment or move-in.',
+                load: () async =>
+                    rowsOf((await _api.getVendorMessages())['messages']),
+                send: _api.sendVendorMessage,
+              ),
+            ),
+          ),
+        ),
+        (
           Icons.support_agent_rounded,
           'Support',
           'Check approval alerts & updates',
@@ -496,11 +530,21 @@ class _GroupPartnerDashboardScreenState
       _ => [
         for (final e in _pages.entries.skip(1))
           (
-            Icons.inventory_2_outlined,
+            switch (e.key) {
+              'packages' => Icons.hotel_outlined,
+              'bookings' => Icons.event_available_outlined,
+              'payments' => Icons.credit_card_outlined,
+              'reviews' => Icons.star_outline_rounded,
+              _ => Icons.inventory_2_outlined,
+            },
             e.value,
-            e.key == 'packages'
-                ? 'Create or update stays, tours & transfers'
-                : 'Open ${e.value.toLowerCase()}',
+            switch (e.key) {
+              'packages' => 'Create or update stays, tours & transfers',
+              'bookings' => 'Reply to requests & manage guests',
+              'payments' => 'Track revenue, refunds & export CSV',
+              'reviews' => 'Read guest feedback & ratings',
+              _ => 'Open ${e.value.toLowerCase()}',
+            },
             () => _open(e.key),
           ),
         (
@@ -637,10 +681,11 @@ class _GroupPartnerDashboardScreenState
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
+              fontFamily: AppTheme.displayFamily,
               fontSize: 25,
               height: 1.15,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.6,
+              fontWeight: FontWeight.w400,
+              letterSpacing: -0.2,
               color: Colors.white,
             ),
           ),

@@ -132,10 +132,11 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
                     child: Text(
                       reg.distance,
                       style: const TextStyle(
+                        fontFamily: AppTheme.displayFamily,
                         fontSize: 44,
                         height: 1.05,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -1.4,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: -0.2,
                         color: Colors.white,
                       ),
                     ),
@@ -328,8 +329,9 @@ class _RunnerSplitsScreenState extends State<RunnerSplitsScreen> {
           Text(
             value,
             style: const TextStyle(
+              fontFamily: AppTheme.displayFamily,
               fontSize: 22,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: Colors.white,
             ),
           ),

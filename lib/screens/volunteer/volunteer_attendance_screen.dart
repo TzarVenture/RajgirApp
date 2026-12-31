@@ -45,7 +45,8 @@ class _VolunteerAttendanceScreenState extends State<VolunteerAttendanceScreen> {
     try {
       final d = await _api.getVolunteerAttendance(month: key);
       if (!mounted || seq != _loadSeq) return;
-      final today = '${d['today'] ?? DateFormat('yyyy-MM-dd').format(_nowIst())}';
+      final today =
+          '${d['today'] ?? DateFormat('yyyy-MM-dd').format(_nowIst())}';
       final rows = (d['rows'] as List? ?? const []);
       final days = rows
           .whereType<Map>()
@@ -355,7 +356,8 @@ class _VolunteerAttendanceScreenState extends State<VolunteerAttendanceScreen> {
           const EmptyState(
             icon: Icons.event_available_outlined,
             title: 'No shifts on this day',
-            message: 'Tap a highlighted day on the calendar to inspect its shifts.',
+            message:
+                'Tap a highlighted day on the calendar to inspect its shifts.',
           )
         else
           for (final r in selectedRows) _row(r),
@@ -429,8 +431,14 @@ class _VolunteerAttendanceScreenState extends State<VolunteerAttendanceScreen> {
                   decoration: BoxDecoration(
                     color: AppTheme.inputFill.withValues(alpha: 0.35),
                     border: Border(
-                      right: BorderSide(color: AppTheme.borderLight, width: 0.5),
-                      bottom: BorderSide(color: AppTheme.borderLight, width: 0.5),
+                      right: BorderSide(
+                        color: AppTheme.borderLight,
+                        width: 0.5,
+                      ),
+                      bottom: BorderSide(
+                        color: AppTheme.borderLight,
+                        width: 0.5,
+                      ),
                     ),
                   ),
                 );

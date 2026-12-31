@@ -9,6 +9,7 @@ import 'package:rajgir_marathon/config/app_theme.dart';
 import 'package:rajgir_marathon/core/api/api_client.dart';
 import 'package:rajgir_marathon/models/user_model.dart';
 import 'package:rajgir_marathon/screens/group_partner/bulk_runner_upload_sheet.dart';
+import 'package:rajgir_marathon/screens/group_partner/business_profile_screen.dart';
 import 'package:rajgir_marathon/screens/group_partner/group_partner_dashboard_screen.dart';
 import 'package:rajgir_marathon/screens/group_partner/group_partner_registration_screen.dart';
 import 'package:rajgir_marathon/screens/group_partner/portal_profile_screen.dart';
@@ -706,7 +707,7 @@ void main() {
       isNull,
     );
     await _tap(tester, 'Add FSSAI number');
-    expect(find.byType(PortalProfileScreen), findsOneWidget);
+    expect(find.byType(BusinessProfileScreen), findsOneWidget);
   });
 
   testWidgets('a vendor whose stall was given by staff is not asked to buy', (

@@ -221,10 +221,11 @@ class _RoleChooserScreenState extends State<RoleChooserScreen> {
                   : 'Register Here',
               textAlign: TextAlign.center,
               style: TextStyle(
+                fontFamily: AppTheme.displayFamily,
                 fontSize: 26,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: AppTheme.obsidianHeadings,
-                letterSpacing: -0.4,
+                letterSpacing: -0.2,
               ),
             ),
             const SizedBox(height: 4),

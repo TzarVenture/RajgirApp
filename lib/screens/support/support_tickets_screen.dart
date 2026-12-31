@@ -13,6 +13,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/metric_badge.dart';
 import '../../widgets/status_card.dart';
+import '../../widgets/ui.dart';
 
 /// The name of a ticket topic. A few topics share an id between desks, so a topic that is not on
 /// [desk] is written out from its id.
@@ -501,9 +502,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen>
 
   Widget _buildMyTicketsTab() {
     if (_isLoadingTickets) {
-      return Center(
-        child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-      );
+      return const SkeletonList(count: 4, height: 96);
     }
 
     if (_listError != null) {

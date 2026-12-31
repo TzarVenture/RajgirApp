@@ -54,14 +54,14 @@ const _light = _Palette(
   stupaGoldDark: Color(0xFF8A5A00),
   stupaGoldLight: Color(0xFFFDF6E7),
   stupaGoldBorder: Color(0xFFF3E2BD),
-  obsidianHeadings: Color(0xFF111114),
-  charcoalBody: Color(0xFF45454F),
-  slateMuted: Color(0xFF6B6B78),
+  obsidianHeadings: Color(0xFF15120F),
+  charcoalBody: Color(0xFF47433F),
+  slateMuted: Color(0xFF6E6963),
   coolGrey: Color(0xFF9A9AA6),
-  borderLight: Color(0xFFEAEAEE),
-  inputFill: Color(0xFFF4F4F6),
-  baseCanvas: Color(0xFFF5F5F7),
-  warmHeritage: Color(0xFFF4F4F6),
+  borderLight: Color(0xFFECE7DF),
+  inputFill: Color(0xFFF4F1EC),
+  baseCanvas: Color(0xFFF8F6F2),
+  warmHeritage: Color(0xFFF3EEE6),
   surfaceElevated: Color(0xFFFFFFFF),
   darkPanel: Color(0xFF15151B),
   successGreen: Color(0xFF15803D),
@@ -86,12 +86,12 @@ const _dark = _Palette(
   charcoalBody: Color(0xFFCFCFD6),
   slateMuted: Color(0xFF9E9EAA),
   coolGrey: Color(0xFF72727E),
-  borderLight: Color(0xFF2A2A33),
-  inputFill: Color(0xFF1E1E25),
-  baseCanvas: Color(0xFF0C0C10),
-  warmHeritage: Color(0xFF1A1A20),
-  surfaceElevated: Color(0xFF17171D),
-  darkPanel: Color(0xFF22222B),
+  borderLight: Color(0xFF2C2925),
+  inputFill: Color(0xFF201D1A),
+  baseCanvas: Color(0xFF0D0C0B),
+  warmHeritage: Color(0xFF1B1916),
+  surfaceElevated: Color(0xFF181614),
+  darkPanel: Color(0xFF25221E),
   successGreen: Color(0xFF4ADE80),
   warningOrange: Color(0xFFFBBF24),
   errorRed: Color(0xFFF87171),
@@ -103,6 +103,40 @@ const _dark = _Palette(
 
 class AppTheme {
   static const String fontFamily = 'Inter';
+
+  /// Elegant display serif for page titles and headlines (DM Serif Display, OFL).
+  static const String displayFamily = 'DMSerif';
+
+  /// Headline style in the display serif. Serif reads best at regular weight with tight tracking.
+  static TextStyle display(double size, {Color? color, double height = 1.12}) =>
+      TextStyle(
+        fontFamily: displayFamily,
+        fontSize: size,
+        fontWeight: FontWeight.w400,
+        height: height,
+        letterSpacing: -0.2,
+        color: color ?? obsidianHeadings,
+      );
+
+  /// Soft two-layer elevation used by cards: a hairline contact shadow plus a wide, faint ambient one.
+  static List<BoxShadow> get softShadow => isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x0A15120F),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+          BoxShadow(
+            color: Color(0x0F15120F),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ];
+
+  /// Gold hairline for premium surfaces (hero cards, passes).
+  static Color get goldHairline =>
+      stupaGold.withValues(alpha: isDark ? 0.35 : 0.45);
 
   /// Set from the phone's brightness in the app builder; every colour token reads it.
   static bool isDark = false;
@@ -160,13 +194,15 @@ class AppTheme {
   static const LinearGradient nightGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF23232D), Color(0xFF0E0E13)],
+    colors: [Color(0xFF2A2420), Color(0xFF14110F), Color(0xFF0B0A09)],
+    stops: [0, 0.6, 1],
   );
 
   static BoxDecoration get cardDecoration => BoxDecoration(
     color: surfaceElevated,
     borderRadius: BorderRadius.circular(rLg),
     border: Border.all(color: borderLight),
+    boxShadow: softShadow,
   );
 
   static ThemeData get lightTheme => _build(_light, Brightness.light);
@@ -185,6 +221,15 @@ class AppTheme {
     color: c,
     height: height,
     letterSpacing: ls,
+  );
+
+  static TextStyle _serif(double size, Color c, double height) => TextStyle(
+    fontFamily: displayFamily,
+    fontSize: size,
+    fontWeight: FontWeight.w400,
+    height: height,
+    letterSpacing: -0.2,
+    color: c,
   );
 
   static ThemeData _build(_Palette p, Brightness b) {
@@ -208,6 +253,7 @@ class AppTheme {
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
         },
@@ -269,7 +315,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(color: p.obsidianHeadings),
-        titleTextStyle: _t(20, FontWeight.w600, p.obsidianHeadings, ls: -0.3),
+        titleTextStyle: _serif(23, p.obsidianHeadings, 1.2),
       ),
       cardTheme: CardThemeData(
         color: p.surfaceElevated,
@@ -309,7 +355,7 @@ class AppTheme {
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           shape: roundedMd,
-          textStyle: _t(15, FontWeight.w600, Colors.white),
+          textStyle: _t(15, FontWeight.w600, Colors.white, ls: 0.2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -318,7 +364,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 52),
           shape: roundedMd,
-          textStyle: _t(15, FontWeight.w600, Colors.white),
+          textStyle: _t(15, FontWeight.w600, Colors.white, ls: 0.2),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -347,27 +393,9 @@ class AppTheme {
         space: 24,
       ),
       textTheme: TextTheme(
-        displaySmall: _t(
-          34,
-          FontWeight.w600,
-          p.obsidianHeadings,
-          height: 1.1,
-          ls: -1,
-        ),
-        headlineMedium: _t(
-          28,
-          FontWeight.w600,
-          p.obsidianHeadings,
-          height: 1.15,
-          ls: -0.8,
-        ),
-        headlineSmall: _t(
-          24,
-          FontWeight.w600,
-          p.obsidianHeadings,
-          height: 1.25,
-          ls: -0.5,
-        ),
+        displaySmall: _serif(36, p.obsidianHeadings, 1.08),
+        headlineMedium: _serif(30, p.obsidianHeadings, 1.12),
+        headlineSmall: _serif(25, p.obsidianHeadings, 1.2),
         titleLarge: _t(19, FontWeight.w600, p.obsidianHeadings, ls: -0.2),
         titleMedium: _t(16, FontWeight.w600, p.obsidianHeadings),
         titleSmall: _t(14, FontWeight.w600, p.obsidianHeadings),
@@ -409,7 +437,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rXl)),
-        titleTextStyle: _t(19, FontWeight.w600, p.obsidianHeadings),
+        titleTextStyle: _serif(22, p.obsidianHeadings, 1.2),
         contentTextStyle: _t(14, FontWeight.w400, p.charcoalBody, height: 1.45),
       ),
       bottomSheetTheme: BottomSheetThemeData(

@@ -8,6 +8,7 @@ import '../../models/runner_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/notifications_bell_button.dart';
+import '../../widgets/modern_kit.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../media/media_screen.dart';
@@ -236,6 +237,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 );
               }
             },
+            assetPath: 'assets/images/icon_3d_leaders.jpg',
           ),
         ),
         const SizedBox(width: 8),
@@ -260,6 +262,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 );
               }
             },
+            assetPath: 'assets/images/icon_3d_certs.jpg',
           ),
         ),
         const SizedBox(width: 8),
@@ -279,6 +282,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 ),
               ),
             ),
+            assetPath: 'assets/images/icon_3d_media.jpg',
           ),
         ),
         const SizedBox(width: 8),
@@ -292,6 +296,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 builder: (_) => const MediaScreen(raceDay: true, initialTab: 1),
               ),
             ),
+            assetPath: 'assets/images/icon_3d_videos.jpg',
           ),
         ),
       ],
@@ -302,8 +307,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
     IconData icon,
     String label,
     Color color,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    String? assetPath,
+  }) {
     return Material(
       color: AppTheme.surfaceElevated,
       borderRadius: BorderRadius.circular(16),
@@ -319,21 +325,43 @@ class _ResultsScreenState extends State<ResultsScreen> {
           child: Column(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
+                  color: assetPath != null
+                      ? Colors.white
+                      : color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: assetPath != null
+                      ? Border.all(
+                          color: AppTheme.isDark
+                              ? Colors.white.withValues(alpha: 0.14)
+                              : AppTheme.borderLight.withValues(alpha: 0.7),
+                        )
+                      : null,
                 ),
-                child: Icon(icon, size: 17, color: color),
+                clipBehavior: Clip.antiAlias,
+                child: assetPath != null
+                    ? Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Image.asset(
+                          assetPath,
+                          fit: BoxFit.contain,
+                          cacheWidth: 160,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) =>
+                              Icon(icon, size: 20, color: color),
+                        ),
+                      )
+                    : Icon(icon, size: 20, color: color),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.obsidianHeadings,
                 ),
@@ -413,11 +441,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Widget _buildSearchResultsSection() {
     if (_searching) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-        ),
+      return const SkeletonList(
+        count: 3,
+        height: 84,
+        padding: EdgeInsets.symmetric(vertical: 8),
       );
     }
     if (_searchError != null) {
@@ -933,12 +960,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
   Widget _buildAgeBracketsGrid() {
     final brackets = [
-      _Bracket('U18', 'Junior', Icons.bolt_rounded, Color(0xFF1D4ED8)),
+      _Bracket(
+        'U18',
+        'Junior',
+        Icons.bolt_rounded,
+        Color(0xFF1D4ED8),
+        assetPath: 'assets/images/icon_3d_junior.jpg',
+      ),
       _Bracket(
         '18–34',
         'Open',
         Icons.directions_run_rounded,
         AppTheme.crimsonPrimary,
+        assetPath: 'assets/images/icon_3d_runner.jpg',
       ),
       _Bracket('35–54', 'Veterans', Icons.shield_outlined, Color(0xFF0F766E)),
       _Bracket(
@@ -946,6 +980,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
         'Seniors',
         Icons.workspace_premium_outlined,
         AppTheme.stupaGoldDark,
+        assetPath: 'assets/images/icon_3d_certs.jpg',
       ),
     ];
 
@@ -955,7 +990,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         // Room for one line of age and two of label at any text size.
-        mainAxisExtent: 22 + MediaQuery.textScalerOf(context).scale(62),
+        mainAxisExtent: 26 + MediaQuery.textScalerOf(context).scale(64),
       ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -970,15 +1005,33 @@ class _ResultsScreenState extends State<ResultsScreen> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: b.color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Icon(b.icon, size: 18, color: b.color),
-                  ),
+                  b.assetPath != null
+                      ? Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppTheme.isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : AppTheme.borderLight.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Image.asset(
+                              b.assetPath!,
+                              fit: BoxFit.contain,
+                              cacheWidth: 160,
+                              excludeFromSemantics: true,
+                              errorBuilder: (_, _, _) =>
+                                  IconTile(b.icon, color: b.color, size: 44),
+                            ),
+                          ),
+                        )
+                      : IconTile(b.icon, color: b.color, size: 44),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1091,5 +1144,12 @@ class _Bracket {
   final String label;
   final IconData icon;
   final Color color;
-  const _Bracket(this.age, this.label, this.icon, this.color);
+  final String? assetPath;
+  const _Bracket(
+    this.age,
+    this.label,
+    this.icon,
+    this.color, {
+    this.assetPath,
+  });
 }

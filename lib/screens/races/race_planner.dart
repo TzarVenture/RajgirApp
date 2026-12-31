@@ -89,8 +89,9 @@ class _RacePlannerState extends State<RacePlanner> {
           Text(
             planTime(total),
             style: TextStyle(
+              fontFamily: AppTheme.displayFamily,
               fontSize: 34,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: AppTheme.obsidianHeadings,
             ),
           ),

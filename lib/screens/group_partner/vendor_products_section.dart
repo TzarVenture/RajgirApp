@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/utils/tourism.dart' show Json;
+import '../../core/utils/tourism.dart' show Json, formatInr;
 import '../volunteer/volunteer_desk_screen.dart';
 import '../../widgets/labeled_dropdown.dart';
 import '../../widgets/modern_kit.dart';
@@ -410,8 +410,8 @@ class _ProductFormState extends State<_ProductForm> {
       'name': _name.text.trim(),
       'description': _desc.text.trim(),
       'kind': _kind,
-      'priceMin': min,
-      'priceMax': max,
+      if (min != null) 'priceMin': min,
+      if (max != null) 'priceMax': max,
     });
   }
 
@@ -506,7 +506,9 @@ class _StallPickerState extends State<_StallPicker> {
               .where(
                 (s) =>
                     s['eligible'] != false &&
-                    (!power || s['powerAvailable'] == true),
+                    (!power ||
+                        s['powerAvailable'] == true ||
+                        s['powerFee'] != null),
               )
               .toList();
           if (mounted) setState(() => _stalls = list);
@@ -531,9 +533,10 @@ class _StallPickerState extends State<_StallPicker> {
         if (_error != null)
           Text(_error!, style: TextStyle(color: AppTheme.errorRed))
         else if (stalls == null)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+          const SkeletonList(
+            count: 3,
+            height: 68,
+            padding: EdgeInsets.symmetric(vertical: 8),
           )
         else if (stalls.isEmpty)
           Text(
@@ -560,7 +563,7 @@ class _StallPickerState extends State<_StallPicker> {
                       ].where((e) => e != null && '$e'.isNotEmpty).join(' · '),
                     ),
                     trailing: Text(
-                      '₹${s['total'] ?? s['fee']}',
+                      formatInr((s['total'] ?? s['fee'] ?? 0) as num),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     onTap: () => Navigator.pop(context, '${s['id']}'),

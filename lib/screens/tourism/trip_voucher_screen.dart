@@ -145,8 +145,9 @@ class _TripVoucherScreenState extends State<TripVoucherScreen> {
                   SelectableText(
                     '${b['reference'] ?? ''}',
                     style: TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 24,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w400,
                       color: AppTheme.obsidianHeadings,
                     ),
                   ),

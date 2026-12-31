@@ -99,10 +99,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               Text(
                                 title,
                                 style: const TextStyle(
+                                  fontFamily: AppTheme.displayFamily,
                                   fontSize: 32,
                                   height: 1.15,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.9,
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: -0.2,
                                   color: Colors.white,
                                 ),
                               ),

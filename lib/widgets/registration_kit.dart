@@ -66,10 +66,11 @@ class RegHeader extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
+            fontFamily: AppTheme.displayFamily,
             fontSize: 28,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
             height: 1.15,
-            letterSpacing: -0.8,
+            letterSpacing: -0.2,
             color: AppTheme.obsidianHeadings,
           ),
         ),
@@ -529,8 +530,9 @@ class RegSuccessView extends StatelessWidget {
               'You are registered',
               textAlign: TextAlign.center,
               style: TextStyle(
+                fontFamily: AppTheme.displayFamily,
                 fontSize: 24,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: AppTheme.obsidianHeadings,
               ),
             ),

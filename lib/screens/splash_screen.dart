@@ -96,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
                 child: ScaleTransition(
                   scale: _scaleAnim,
                   child: Image.asset(
-                    'assets/images/mainLogo.png',
+                    'assets/images/rajgir_new_logo.png',
                     height: 170,
                     cacheWidth: 420,
                     errorBuilder: (_, __, ___) => Container(

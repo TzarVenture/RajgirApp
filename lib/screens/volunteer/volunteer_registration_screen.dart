@@ -365,8 +365,9 @@ class _VolunteerRegistrationScreenState
         Text(
           'Volunteer registration',
           style: TextStyle(
+            fontFamily: AppTheme.displayFamily,
             fontSize: 24,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
             height: 32 / 24,
             color: AppTheme.obsidianHeadings,
           ),

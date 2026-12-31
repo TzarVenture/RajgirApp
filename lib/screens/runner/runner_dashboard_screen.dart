@@ -138,8 +138,20 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
         activeSection: 'overview',
       ),
       appBar: AppBar(
+        titleSpacing: 20,
         title: _registration != null && !_raceNotChosen && !_isLoading
-            ? null
+            ? Image.asset(
+                'assets/images/rajgir_new_logo.png',
+                height: 36,
+                cacheWidth: 180,
+                fit: BoxFit.contain,
+                alignment: Alignment.centerLeft,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.directions_run_rounded,
+                  color: AppTheme.crimsonPrimary,
+                  size: 26,
+                ),
+              )
             : const Text('My Race'),
         actions: [
           if (_registration != null && !_raceNotChosen)
@@ -901,10 +913,11 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   child: Text(
                     reg.distance,
                     style: const TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 46,
                       height: 1,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -1.5,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
                       color: Colors.white,
                     ),
                   ),
@@ -916,9 +929,10 @@ class _RunnerDashboardScreenState extends State<RunnerDashboardScreen> {
                   Text(
                     ops.isRaceOver ? 'Done' : '$daysToRace',
                     style: const TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 34,
                       height: 1,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w400,
                       color: Colors.white,
                     ),
                   ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/utils/runner_documents.dart';
@@ -7,8 +6,10 @@ import '../../core/utils/tourism.dart' show formatInr;
 import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/wallet_pass.dart';
 
 /// Shown once a payment is confirmed: the runner pass to print, save or show at the expo
 /// (website /register/runner/success).
@@ -24,7 +25,6 @@ class RunnerPassView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = registration;
-    final hasQr = (r.qrCodeToken ?? '').isNotEmpty;
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       body: SafeArea(
@@ -42,8 +42,9 @@ class RunnerPassView extends StatelessWidget {
               'Registration confirmed',
               textAlign: TextAlign.center,
               style: TextStyle(
+                fontFamily: AppTheme.displayFamily,
                 fontSize: 22,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: AppTheme.obsidianHeadings,
               ),
             ),
@@ -58,50 +59,12 @@ class RunnerPassView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            Reveal(order: 1, child: WalletPass(registration: r)),
+            const SizedBox(height: 14),
             StatusCard(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Official digital runner pass',
-                    style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    r.registrationNumber,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                  ),
-                  const Divider(height: 24),
-                  if (hasQr) ...[
-                    Center(
-                      child: QrImageView(
-                        data: RunnerDocuments.qrPayload(r),
-                        size: 160,
-                        backgroundColor: Colors.white,
-                      ),
-                    ),
-                    Center(
-                      child: Text(
-                        'Scan at expo bib desk',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 24),
-                  ],
-                  _row('Runner name', r.fullName),
-                  _row('Race category', '${r.distance} ${r.raceTitle}'),
                   _row('Name on bib', r.bibName.toUpperCase()),
-                  _row(
-                    'Blood group and jersey',
-                    '${r.bloodGroup}, size ${r.tshirtSize}',
-                  ),
                   _row(
                     'Venue and date',
                     'Rajgir, Bihar, ${RunnerEventInfo.raceDateDisplay}',

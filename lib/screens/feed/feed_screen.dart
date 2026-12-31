@@ -119,7 +119,11 @@ class _FeedScreenState extends State<FeedScreen> {
       if (reset) {
         setState(() => _error = errorText(e, 'Could not load the feed.'));
       } else {
-        showSnack(context, errorText(e, 'Could not load more posts.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not load more posts.'),
+          error: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -147,11 +151,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final i = _posts.indexWhere((p) => '${p['id']}' == id);
     if (i < 0) return;
     setState(() {
-      _posts = [
-        ..._posts.take(i),
-        updated,
-        ..._posts.skip(i + 1),
-      ];
+      _posts = [..._posts.take(i), updated, ..._posts.skip(i + 1)];
     });
   }
 
@@ -160,11 +160,7 @@ class _FeedScreenState extends State<FeedScreen> {
     if (i < 0) return;
     final next = update(_posts[i]);
     setState(() {
-      _posts = [
-        ..._posts.take(i),
-        next,
-        ..._posts.skip(i + 1),
-      ];
+      _posts = [..._posts.take(i), next, ..._posts.skip(i + 1)];
     });
   }
 
@@ -209,11 +205,16 @@ class _FeedScreenState extends State<FeedScreen> {
       if (!mounted) return;
       final saved = res['saved'] as bool? ?? !wasSaved;
       if (_filter == 'saved' && !saved) {
-        setState(() => _posts = _posts.where((p) => '${p['id']}' != id).toList());
+        setState(
+          () => _posts = _posts.where((p) => '${p['id']}' != id).toList(),
+        );
       } else {
         _patchPost(id, (cur) => {...cur, 'saved': saved});
       }
-      showSnack(context, saved ? 'Saved to your posts.' : 'Removed from saved.');
+      showSnack(
+        context,
+        saved ? 'Saved to your posts.' : 'Removed from saved.',
+      );
     } catch (e) {
       if (!mounted) return;
       _patchPost(id, (cur) => {...cur, 'saved': wasSaved});
@@ -226,7 +227,9 @@ class _FeedScreenState extends State<FeedScreen> {
     final author = (post['author'] as Map?)?['name'] ?? 'Rajgir Marathon';
     final body = '${post['body'] ?? ''}'.trim();
     final url = 'https://rajgirmarathon.com/feed/$id';
-    final text = body.isEmpty ? '$author on Rajgir Marathon: $url' : '$author: $body\n\n$url';
+    final text = body.isEmpty
+        ? '$author on Rajgir Marathon: $url'
+        : '$author: $body\n\n$url';
     try {
       final result = await SharePlus.instance.share(ShareParams(text: text));
       if (result.status == ShareResultStatus.dismissed) return;
@@ -236,7 +239,11 @@ class _FeedScreenState extends State<FeedScreen> {
       }
     } catch (e) {
       if (mounted) {
-        showSnack(context, errorText(e, 'Could not share this post.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not share this post.'),
+          error: true,
+        );
       }
     }
   }
@@ -277,7 +284,9 @@ class _FeedScreenState extends State<FeedScreen> {
         showSnack(context, 'Post updated.');
       }
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e, 'Could not update post.'), error: true);
+      if (mounted) {
+        showSnack(context, errorText(e, 'Could not update post.'), error: true);
+      }
     }
   }
 
@@ -293,12 +302,16 @@ class _FeedScreenState extends State<FeedScreen> {
       await _api.deleteFeedPost('${post['id']}');
       if (mounted) {
         setState(
-          () => _posts = _posts.where((p) => '${p['id']}' != '${post['id']}').toList(),
+          () => _posts = _posts
+              .where((p) => '${p['id']}' != '${post['id']}')
+              .toList(),
         );
         showSnack(context, 'Post deleted.');
       }
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e, 'Could not delete post.'), error: true);
+      if (mounted) {
+        showSnack(context, errorText(e, 'Could not delete post.'), error: true);
+      }
     }
   }
 
@@ -309,7 +322,9 @@ class _FeedScreenState extends State<FeedScreen> {
     );
     if (reported == true && mounted) {
       setState(
-        () => _posts = _posts.where((p) => '${p['id']}' != '${post['id']}').toList(),
+        () => _posts = _posts
+            .where((p) => '${p['id']}' != '${post['id']}')
+            .toList(),
       );
       showSnack(context, 'Post reported. Thanks for letting us know.');
     }
@@ -385,7 +400,9 @@ class _FeedScreenState extends State<FeedScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                user.fullName.isEmpty ? user.email : user.fullName,
+                                user.fullName.isEmpty
+                                    ? user.email
+                                    : user.fullName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -470,11 +487,10 @@ class _FeedScreenState extends State<FeedScreen> {
                       itemCount: _posts.length + (_loadingMore ? 1 : 0),
                       itemBuilder: (_, i) {
                         if (i >= _posts.length) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
+                          return const SkeletonList(
+                            count: 1,
+                            height: 180,
+                            padding: EdgeInsets.symmetric(vertical: 8),
                           );
                         }
                         return _postCard(_posts[i]);
@@ -522,7 +538,8 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   Widget _postCard(_Json post) {
-    final author = (post['author'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final author =
+        (post['author'] as Map?)?.cast<String, dynamic>() ?? const {};
     final authorName = '${author['name'] ?? 'Member'}';
     final stageName = '${author['stageName'] ?? ''}'.trim();
     final roleRaw = '${author['role'] ?? ''}';
@@ -603,7 +620,10 @@ class _FeedScreenState extends State<FeedScreen> {
                   ),
                 ),
                 PopupMenuButton<String>(
-                  icon: Icon(Icons.more_horiz_rounded, color: AppTheme.slateMuted),
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    color: AppTheme.slateMuted,
+                  ),
                   onSelected: (v) {
                     if (v == 'edit') _editPost(post);
                     if (v == 'delete') _deletePost(post);
@@ -611,7 +631,10 @@ class _FeedScreenState extends State<FeedScreen> {
                   },
                   itemBuilder: (_) => [
                     if (canEdit)
-                      const PopupMenuItem(value: 'edit', child: Text('Edit post')),
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit post'),
+                      ),
                     if (canDelete)
                       const PopupMenuItem(
                         value: 'delete',
@@ -687,9 +710,7 @@ class _FeedScreenState extends State<FeedScreen> {
           Row(
             children: [
               _actionButton(
-                icon: liked
-                    ? Icons.thumb_up_rounded
-                    : Icons.thumb_up_outlined,
+                icon: liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
                 label: 'Like',
                 active: liked,
                 onTap: () => _toggleLike(post),
@@ -788,7 +809,10 @@ class _FeedScreenState extends State<FeedScreen> {
                 width: 260,
                 color: AppTheme.inputFill,
                 alignment: Alignment.center,
-                child: Icon(Icons.broken_image_outlined, color: AppTheme.coolGrey),
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: AppTheme.coolGrey,
+                ),
               ),
             ),
           );
@@ -862,7 +886,9 @@ class _FeedScreenState extends State<FeedScreen> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: active ? AppTheme.crimsonPrimary : AppTheme.charcoalBody,
+                  color: active
+                      ? AppTheme.crimsonPrimary
+                      : AppTheme.charcoalBody,
                 ),
               ),
             ),
@@ -934,7 +960,13 @@ class _CommentsSheetState extends State<_CommentsSheet> {
         });
       }
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e, 'Could not load comments.'), error: true);
+      if (mounted) {
+        showSnack(
+          context,
+          errorText(e, 'Could not load comments.'),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -976,7 +1008,13 @@ class _CommentsSheetState extends State<_CommentsSheet> {
         await _toggleReplies(parentId, forceReload: true);
       }
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e, 'Could not post comment.'), error: true);
+      if (mounted) {
+        showSnack(
+          context,
+          errorText(e, 'Could not post comment.'),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -1017,7 +1055,11 @@ class _CommentsSheetState extends State<_CommentsSheet> {
       }
     } catch (e) {
       if (mounted) {
-        showSnack(context, errorText(e, 'Could not load replies.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not load replies.'),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _loadingReplies.remove(commentId));
@@ -1034,13 +1076,23 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               .where((r) => '${r['id']}' != commentId)
               .toList();
         } else {
-          _comments = _comments.where((c) => '${c['id']}' != commentId).toList();
+          _comments = _comments
+              .where((c) => '${c['id']}' != commentId)
+              .toList();
           _replies.remove(commentId);
         }
-        _count = (res['commentCount'] as num?)?.toInt() ?? (_count - 1).clamp(0, 1 << 30);
+        _count =
+            (res['commentCount'] as num?)?.toInt() ??
+            (_count - 1).clamp(0, 1 << 30);
       });
     } catch (e) {
-      if (mounted) showSnack(context, errorText(e, 'Could not delete comment.'), error: true);
+      if (mounted) {
+        showSnack(
+          context,
+          errorText(e, 'Could not delete comment.'),
+          error: true,
+        );
+      }
     }
   }
 
@@ -1057,7 +1109,9 @@ class _CommentsSheetState extends State<_CommentsSheet> {
         minChildSize: 0.45,
         maxChildSize: 0.94,
         builder: (_, sc) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             children: [
               const SizedBox(height: 10),
@@ -1089,7 +1143,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               Divider(height: 1, color: AppTheme.borderLight),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SkeletonList(count: 4, height: 68)
                     : _comments.isEmpty
                     ? const Center(child: Text('Be the first to comment.'))
                     : ListView.builder(
@@ -1119,7 +1173,8 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                           final a =
                               (c['author'] as Map?)?.cast<String, dynamic>() ??
                               const {};
-                          final replies = (c['replyCount'] as num?)?.toInt() ?? 0;
+                          final replies =
+                              (c['replyCount'] as num?)?.toInt() ?? 0;
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Row(
@@ -1133,7 +1188,8 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '${a['name'] ?? 'Member'}',
@@ -1153,7 +1209,8 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                           InkWell(
                                             onTap: () => setState(() {
                                               _replyToId = '${c['id']}';
-                                              _replyToName = '${a['name'] ?? 'Member'}';
+                                              _replyToName =
+                                                  '${a['name'] ?? 'Member'}';
                                             }),
                                             child: Text(
                                               'Reply',
@@ -1167,17 +1224,23 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                           if (replies > 0) ...[
                                             const SizedBox(width: 14),
                                             InkWell(
-                                              onTap: () => _toggleReplies('${c['id']}'),
+                                              onTap: () =>
+                                                  _toggleReplies('${c['id']}'),
                                               child: Text(
-                                                _loadingReplies.contains('${c['id']}')
+                                                _loadingReplies.contains(
+                                                      '${c['id']}',
+                                                    )
                                                     ? 'Loading…'
-                                                    : _replies.containsKey('${c['id']}')
+                                                    : _replies.containsKey(
+                                                        '${c['id']}',
+                                                      )
                                                     ? 'Hide replies'
                                                     : 'View $replies ${replies == 1 ? 'reply' : 'replies'}',
                                                 style: TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,
-                                                  color: AppTheme.crimsonPrimary,
+                                                  color:
+                                                      AppTheme.crimsonPrimary,
                                                 ),
                                               ),
                                             ),
@@ -1185,7 +1248,8 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                           if (c['canDelete'] == true) ...[
                                             const SizedBox(width: 14),
                                             InkWell(
-                                              onTap: () => _delete('${c['id']}'),
+                                              onTap: () =>
+                                                  _delete('${c['id']}'),
                                               child: Text(
                                                 'Delete',
                                                 style: TextStyle(
@@ -1200,50 +1264,79 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                       ),
                                       if (_replies.containsKey('${c['id']}'))
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 8),
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                          ),
                                           child: Column(
                                             children: [
-                                              for (final r in _replies['${c['id']}']!)
+                                              for (final r
+                                                  in _replies['${c['id']}']!)
                                                 Padding(
-                                                  padding: const EdgeInsets.only(bottom: 8),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        bottom: 8,
+                                                      ),
                                                   child: Row(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       PersonAvatar(
-                                                        name: '${(r['author'] as Map?)?['name'] ?? 'Member'}',
-                                                        url: (r['author'] as Map?)?['avatarUrl'] as String?,
+                                                        name:
+                                                            '${(r['author'] as Map?)?['name'] ?? 'Member'}',
+                                                        url:
+                                                            (r['author']
+                                                                    as Map?)?['avatarUrl']
+                                                                as String?,
                                                         radius: 12,
                                                       ),
                                                       const SizedBox(width: 8),
                                                       Expanded(
                                                         child: Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
                                                           children: [
                                                             Text(
                                                               '${(r['author'] as Map?)?['name'] ?? 'Member'}',
                                                               style: const TextStyle(
-                                                                fontWeight: FontWeight.w700,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
                                                                 fontSize: 12.5,
                                                               ),
                                                             ),
                                                             Text(
                                                               '${r['body'] ?? ''}',
-                                                              style: const TextStyle(fontSize: 13),
+                                                              style:
+                                                                  const TextStyle(
+                                                                    fontSize:
+                                                                        13,
+                                                                  ),
                                                             ),
-                                                            if (r['canDelete'] == true)
+                                                            if (r['canDelete'] ==
+                                                                true)
                                                               Padding(
-                                                                padding: const EdgeInsets.only(top: 2),
+                                                                padding:
+                                                                    const EdgeInsets.only(
+                                                                      top: 2,
+                                                                    ),
                                                                 child: InkWell(
                                                                   onTap: () => _delete(
                                                                     '${r['id']}',
-                                                                    parentId: '${c['id']}',
+                                                                    parentId:
+                                                                        '${c['id']}',
                                                                   ),
                                                                   child: Text(
                                                                     'Delete',
                                                                     style: TextStyle(
-                                                                      fontSize: 11.5,
-                                                                      fontWeight: FontWeight.w600,
-                                                                      color: AppTheme.errorRed,
+                                                                      fontSize:
+                                                                          11.5,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w600,
+                                                                      color: AppTheme
+                                                                          .errorRed,
                                                                     ),
                                                                   ),
                                                                 ),
@@ -1254,21 +1347,31 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                                                     ],
                                                   ),
                                                 ),
-                                              if (_replyCursors['${c['id']}'] != null)
+                                              if (_replyCursors['${c['id']}'] !=
+                                                  null)
                                                 Align(
-                                                  alignment: Alignment.centerLeft,
+                                                  alignment:
+                                                      Alignment.centerLeft,
                                                   child: TextButton(
-                                                    onPressed: _loadingReplies.contains('${c['id']}')
+                                                    onPressed:
+                                                        _loadingReplies
+                                                            .contains(
+                                                              '${c['id']}',
+                                                            )
                                                         ? null
                                                         : () => _toggleReplies(
                                                             '${c['id']}',
                                                             append: true,
                                                           ),
                                                     child: Text(
-                                                      _loadingReplies.contains('${c['id']}')
+                                                      _loadingReplies.contains(
+                                                            '${c['id']}',
+                                                          )
                                                           ? 'Loading…'
                                                           : 'Load more replies',
-                                                      style: const TextStyle(fontSize: 12),
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -1287,13 +1390,19 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               if (_replyToName != null)
                 Container(
                   color: AppTheme.inputFill,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           'Replying to $_replyToName',
-                          style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.slateMuted,
+                          ),
                         ),
                       ),
                       InkWell(
@@ -1390,7 +1499,11 @@ class _ReportPostDialogState extends State<_ReportPostDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _sending = false);
-        showSnack(context, errorText(e, 'Could not submit report.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not submit report.'),
+          error: true,
+        );
       }
     }
   }
@@ -1488,7 +1601,11 @@ class _ComposerSheetState extends State<_ComposerSheet> {
       }
     } catch (e) {
       if (mounted) {
-        showSnack(context, errorText(e, 'Could not upload photo.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not upload photo.'),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1510,7 +1627,11 @@ class _ComposerSheetState extends State<_ComposerSheet> {
     final body = _body.text.trim();
     final videoUrl = _video.text.trim();
     if (body.isEmpty && _uploaded.isEmpty && videoUrl.isEmpty) {
-      showSnack(context, 'Write something or add a photo or video link.', error: true);
+      showSnack(
+        context,
+        'Write something or add a photo or video link.',
+        error: true,
+      );
       return;
     }
     setState(() => _busy = true);
@@ -1524,7 +1645,11 @@ class _ComposerSheetState extends State<_ComposerSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        showSnack(context, errorText(e, 'Could not publish post.'), error: true);
+        showSnack(
+          context,
+          errorText(e, 'Could not publish post.'),
+          error: true,
+        );
       }
     }
   }

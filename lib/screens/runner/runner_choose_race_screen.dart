@@ -240,10 +240,11 @@ class _RunnerChooseRaceScreenState extends State<RunnerChooseRaceScreen> {
               ? 'Choose your race'
               : 'Register for another race',
           style: TextStyle(
+            fontFamily: AppTheme.displayFamily,
             fontSize: 28,
             height: 1.15,
-            letterSpacing: -0.8,
-            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            fontWeight: FontWeight.w400,
             color: AppTheme.obsidianHeadings,
           ),
         ),

@@ -12,6 +12,8 @@ import '../../widgets/home_sections.dart';
 import '../../widgets/notifications_bell_button.dart';
 import '../../widgets/ui.dart';
 import '../auth/role_chooser_screen.dart';
+import '../feed/feed_screen.dart';
+import '../runner/runner_connect_screen.dart';
 import '../tourism/tourism_marketplace_screen.dart';
 
 class RacesScreen extends StatefulWidget {
@@ -120,9 +122,11 @@ class _RacesScreenState extends State<RacesScreen> {
       appBar: AppBar(
         titleSpacing: 20,
         title: Image.asset(
-          'assets/images/mainLogo.png',
-          height: 34,
+          'assets/images/rajgir_new_logo.png',
+          height: 36,
           cacheWidth: 180,
+          fit: BoxFit.contain,
+          alignment: Alignment.centerLeft,
           errorBuilder: (_, __, ___) => Icon(
             Icons.directions_run_rounded,
             color: AppTheme.crimsonPrimary,
@@ -161,6 +165,31 @@ class _RacesScreenState extends State<RacesScreen> {
                       ),
                       onRace: _handleCategoryAction,
                       quickLinks: [
+                        if (_currentUser != null)
+                          (
+                            Icons.newspaper_outlined,
+                            'Feed',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const FeedScreen(),
+                              ),
+                            ),
+                          ),
+                        if (_currentUser?.role == ApiRole.RUNNER)
+                          (
+                            Icons.people_outline_rounded,
+                            'Connect',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RunnerConnectScreen(),
+                              ),
+                            ),
+                          ),
+                        (
+                          Icons.fitness_center_outlined,
+                          'Training',
+                          () => widget.onSelectTab?.call(1),
+                        ),
                         (
                           Icons.emoji_events_outlined,
                           'Results',
@@ -168,17 +197,12 @@ class _RacesScreenState extends State<RacesScreen> {
                         ),
                         (
                           Icons.photo_library_outlined,
-                          'Photos & press',
+                          'Media',
                           () => widget.onSelectTab?.call(5),
                         ),
                         (
-                          Icons.fitness_center_outlined,
-                          'Training',
-                          () => widget.onSelectTab?.call(1),
-                        ),
-                        (
                           Icons.hotel_outlined,
-                          'Stays & tours',
+                          'Stays',
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const TourismMarketplaceScreen(),

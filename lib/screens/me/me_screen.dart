@@ -12,13 +12,16 @@ import '../auth/role_chooser_screen.dart';
 import '../auth/signup_screen.dart';
 import '../chat/person_avatar.dart';
 import '../feed/feed_screen.dart';
+import '../group_partner/business_profile_screen.dart';
 import '../home/how_it_works_screen.dart';
 import '../influencer/influencer_dashboard_screen.dart';
+import '../influencer/influencer_referrals_payouts_screen.dart';
 import '../media/media_screen.dart';
 import '../profile/notifications_screen.dart';
 import '../profile/profile_hub_screen.dart';
 import '../results/results_screen.dart';
 import '../runner/runner_choose_race_screen.dart';
+import '../runner/runner_connect_screen.dart';
 import '../runner/runner_module_launcher.dart';
 import '../support/support_tickets_screen.dart';
 import '../tourism/tourism_marketplace_screen.dart';
@@ -114,6 +117,7 @@ class _MeScreenState extends State<MeScreen> {
                   NavRow(
                     icon: Icons.newspaper_outlined,
                     color: AppTheme.crimsonPrimary,
+                    assetPath: 'assets/images/icon_3d_feed.jpg',
                     title: 'Feed',
                     subtitle: 'All posts and saved updates',
                     onTap: () => _push(const FeedScreen()),
@@ -121,6 +125,7 @@ class _MeScreenState extends State<MeScreen> {
                 NavRow(
                   icon: Icons.emoji_events_outlined,
                   color: AppTheme.stupaGold,
+                  assetPath: 'assets/images/icon_3d_results.jpg',
                   title: 'Results & leaderboard',
                   subtitle: 'Search finishers, splits and rankings',
                   onTap: () => _push(const ResultsScreen()),
@@ -128,12 +133,14 @@ class _MeScreenState extends State<MeScreen> {
                 NavRow(
                   icon: Icons.photo_library_outlined,
                   color: const Color(0xFF7C3AED),
+                  assetPath: 'assets/images/icon_3d_media.jpg',
                   title: 'Photos, videos & press',
                   onTap: () => _push(const MediaScreen()),
                 ),
                 NavRow(
                   icon: Icons.hotel_outlined,
                   color: const Color(0xFF0F766E),
+                  assetPath: 'assets/images/icon_3d_stays.jpg',
                   title: 'Stays & tourism',
                   subtitle: 'Hotels, tours and transfers in Rajgir',
                   onTap: () => _push(const TourismMarketplaceScreen()),
@@ -163,9 +170,27 @@ class _MeScreenState extends State<MeScreen> {
                   NavRow(
                     icon: Icons.manage_accounts_outlined,
                     color: const Color(0xFF1D4ED8),
-                    title: 'Profile & security',
-                    subtitle: 'Photo, password and account',
-                    onTap: () => _push(const ProfileHubScreen()),
+                    title: switch (user.role) {
+                      ApiRole.TEAM_CAPTAIN => 'Club profile',
+                      ApiRole.CORPORATE_MANAGER => 'Company profile',
+                      ApiRole.SCHOOL_COORDINATOR => 'School profile',
+                      ApiRole.SPONSOR => 'Brand profile',
+                      ApiRole.VENDOR => 'Business profile',
+                      ApiRole.TOURISM_PARTNER => 'Partner profile',
+                      _ => 'Profile & security',
+                    },
+                    subtitle: switch (user.role) {
+                      ApiRole.VENDOR =>
+                        'Business name, FSSAI, power, photo and password',
+                      ApiRole.TOURISM_PARTNER =>
+                        'Verification, map pin, amenities, photo and password',
+                      _ => 'Photo, password and account',
+                    },
+                    onTap: () => _push(
+                      BusinessProfileScreen.supports(user.role)
+                          ? BusinessProfileScreen(role: user.role!)
+                          : const ProfileHubScreen(),
+                    ),
                   ),
                   NavRow(
                     icon: Icons.support_agent_rounded,
@@ -299,10 +324,11 @@ class _MeScreenState extends State<MeScreen> {
           const Text(
             'Run through history',
             style: TextStyle(
+              fontFamily: AppTheme.displayFamily,
               fontSize: 22,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: Colors.white,
-              letterSpacing: -0.5,
+              letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: 6),
@@ -393,8 +419,19 @@ class _MeScreenState extends State<MeScreen> {
   );
 
   List<Widget> _roleSection(ApiRole role) {
-    ShortcutTile t(IconData i, String l, Color c, VoidCallback f) =>
-        ShortcutTile(icon: i, label: l, color: c, onTap: f);
+    ShortcutTile t(
+      IconData i,
+      String l,
+      Color c,
+      VoidCallback f, {
+      String? asset,
+    }) => ShortcutTile(
+      icon: i,
+      label: l,
+      color: c,
+      onTap: f,
+      assetPath: asset,
+    );
     final red = AppTheme.crimsonPrimary, gold = AppTheme.stupaGold;
     const blue = Color(0xFF1D4ED8),
         green = Color(0xFF15803D),
@@ -412,6 +449,7 @@ class _MeScreenState extends State<MeScreen> {
           'Results & splits',
           gold,
           () => _push(const RunnerModuleLauncher(module: RunnerModule.splits)),
+          asset: 'assets/images/icon_3d_results.jpg',
         ),
         t(
           Icons.flag_outlined,
@@ -420,11 +458,19 @@ class _MeScreenState extends State<MeScreen> {
           () => _push(const RunnerChooseRaceScreen()),
         ),
         t(
+          Icons.people_outline_rounded,
+          'Connect',
+          violet,
+          () => _push(const RunnerConnectScreen()),
+          asset: 'assets/images/icon_3d_connect.jpg',
+        ),
+        t(
           Icons.directions_run_rounded,
           'Training plan',
           green,
           () =>
               _push(const RunnerModuleLauncher(module: RunnerModule.training)),
+          asset: 'assets/images/icon_3d_training.jpg',
         ),
         t(
           Icons.medical_information_outlined,
@@ -531,6 +577,18 @@ class _MeScreenState extends State<MeScreen> {
           'Brand kit',
           violet,
           () => _push(const InfluencerDashboardScreen(initialTab: 3)),
+        ),
+        t(
+          Icons.link_rounded,
+          'Referrals',
+          blue,
+          () => _push(const InfluencerReferralsPayoutsScreen(initialTab: 0)),
+        ),
+        t(
+          Icons.account_balance_wallet_outlined,
+          'Payouts',
+          green,
+          () => _push(const InfluencerReferralsPayoutsScreen(initialTab: 1)),
         ),
       ],
       _ => [

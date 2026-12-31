@@ -1825,8 +1825,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                       Text(
                         '10329',
                         style: TextStyle(
+                          fontFamily: AppTheme.displayFamily,
                           fontSize: 44,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w400,
                           height: 1,
                           color: AppTheme.obsidianHeadings,
                         ),
@@ -1838,8 +1839,9 @@ class _RunnerRegistrationWizardState extends State<RunnerRegistrationWizard> {
                           child: Text(
                             name,
                             style: TextStyle(
+                              fontFamily: AppTheme.displayFamily,
                               fontSize: 26,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w400,
                               color: color,
                             ),
                           ),

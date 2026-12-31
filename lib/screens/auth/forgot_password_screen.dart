@@ -86,8 +86,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     Text(
                       'Check Your Inbox',
                       style: TextStyle(
+                        fontFamily: AppTheme.displayFamily,
                         fontSize: 22,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w400,
                         color: AppTheme.obsidianHeadings,
                       ),
                     ),
@@ -117,8 +118,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       Text(
                         'Forgot Your Password?',
                         style: TextStyle(
+                          fontFamily: AppTheme.displayFamily,
                           fontSize: 22,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w400,
                           color: AppTheme.obsidianHeadings,
                         ),
                       ),

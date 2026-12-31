@@ -4,6 +4,7 @@ import '../../config/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/errors/api_exception.dart';
 import '../../models/runner_model.dart';
+import '../../widgets/ui.dart';
 import 'digital_bib_screen.dart';
 import 'runner_choose_race_screen.dart';
 import 'runner_invoice_screen.dart';
@@ -119,73 +120,74 @@ class _RunnerModuleLauncherState extends State<RunnerModuleLauncher> {
     return Scaffold(
       backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(title: Text(_title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: _raceNotChosen
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.flag_outlined,
-                      size: 46,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Choose your race first',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Pick a race category to unlock your bib pass, splits, training plan, and invoice.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.slateMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => const RunnerChooseRaceScreen(),
+      body: !_raceNotChosen && _error == null
+          ? const SkeletonList(count: 3, height: 110)
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _raceNotChosen
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.flag_outlined,
+                            size: 46,
+                            color: AppTheme.crimsonPrimary,
                           ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.crimsonPrimary,
-                        foregroundColor: Colors.white,
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Choose your race first',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Pick a race category to unlock your bib pass, splits, training plan, and invoice.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.slateMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const RunnerChooseRaceScreen(),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.crimsonPrimary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Choose a Race'),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 42,
+                            color: AppTheme.crimsonPrimary,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 14),
+                          OutlinedButton(
+                            onPressed: _launch,
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
-                      child: const Text('Choose a Race'),
-                    ),
-                  ],
-                )
-              : _error != null
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 42,
-                      color: AppTheme.crimsonPrimary,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 14),
-                    OutlinedButton(
-                      onPressed: _launch,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                )
-              : CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-        ),
-      ),
+              ),
+            ),
     );
   }
 }

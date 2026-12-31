@@ -205,8 +205,9 @@ class _SignupScreenState extends State<SignupScreen> {
                   Text(
                     'Account created',
                     style: TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 24,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w400,
                       color: AppTheme.obsidianHeadings,
                     ),
                   ),
@@ -371,8 +372,9 @@ class _SignupScreenState extends State<SignupScreen> {
                               const Text(
                                 'Create Account',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFamily,
                                   fontSize: 26,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w400,
                                   color: Colors.white,
                                   height: 1.1,
                                 ),

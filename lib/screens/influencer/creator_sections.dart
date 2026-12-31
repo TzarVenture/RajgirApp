@@ -151,10 +151,11 @@ class _CreatorDeliverablesState extends State<CreatorDeliverables> {
                       ? 'Your campaign posts'
                       : '$sent of ${_deliverables.length} post links sent',
                   style: const TextStyle(
+                    fontFamily: AppTheme.displayFamily,
                     fontSize: 24,
                     height: 1.15,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.8,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: -0.2,
                     color: Colors.white,
                   ),
                 ),

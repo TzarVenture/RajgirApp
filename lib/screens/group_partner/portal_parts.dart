@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/utils/tourism.dart' show Json;
+import '../../widgets/motion.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 
@@ -218,17 +219,16 @@ class CountGrid extends StatelessWidget {
         children: [
           Text(c.label, style: text.labelMedium),
           const SizedBox(height: 6),
-          Text(
-            c.value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.3,
-              color: AppTheme.obsidianHeadings,
+          // Whole numbers count up; anything else (amounts, words) shows as is.
+          if (int.tryParse(c.value) case final n?)
+            CountUp(n, style: AppTheme.display(24, height: 1.1))
+          else
+            Text(
+              c.value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.display(22, height: 1.15),
             ),
-          ),
           const SizedBox(height: 2),
           Text(c.hint, style: text.bodySmall),
         ],

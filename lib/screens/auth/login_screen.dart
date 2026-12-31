@@ -238,8 +238,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               const Text(
                                 'Welcome Back',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFamily,
                                   fontSize: 26,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w400,
                                   color: Colors.white,
                                   height: 1.1,
                                 ),

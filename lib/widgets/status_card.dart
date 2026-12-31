@@ -36,6 +36,7 @@ class StatusCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.rLg),
+        boxShadow: backgroundColor == null ? AppTheme.softShadow : null,
       ),
       child: Material(
         color: backgroundColor ?? AppTheme.surfaceElevated,

@@ -244,8 +244,9 @@ class _SponsorDealSectionState extends State<SponsorDealSection> {
                 Text(
                   _inr(p['amountInr']),
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFamily,
                     fontSize: 22,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w400,
                     color: AppTheme.obsidianHeadings,
                   ),
                 ),
@@ -425,8 +426,9 @@ class _SponsorDealSectionState extends State<SponsorDealSection> {
             Text(
               _inr(t['amountInr']),
               style: TextStyle(
+                fontFamily: AppTheme.displayFamily,
                 fontSize: 22,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: AppTheme.obsidianHeadings,
               ),
             ),

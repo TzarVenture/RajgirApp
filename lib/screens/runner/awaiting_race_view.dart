@@ -81,8 +81,9 @@ class AwaitingRaceView extends StatelessWidget {
         Text(
           'Welcome, ${(d?.firstName ?? '').isEmpty ? 'runner' : d!.firstName}',
           style: TextStyle(
+            fontFamily: AppTheme.displayFamily,
             fontSize: 22,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
             color: AppTheme.obsidianHeadings,
           ),
         ),

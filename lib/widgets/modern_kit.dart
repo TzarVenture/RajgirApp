@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
+import 'motion.dart';
 
 /// Modern building blocks used by the redesigned screens: large titles, grouped
 /// settings-style lists, tinted icon tiles, stat pills and hero cards.
@@ -27,30 +28,25 @@ class LargeTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (subtitle != null)
-                Text(
-                  subtitle!.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: AppTheme.crimsonPrimary,
+          child: Reveal(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (subtitle != null) ...[
+                  Text(
+                    subtitle!.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.6,
+                      color: AppTheme.stupaGoldDark,
+                    ),
                   ),
-                ),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 30,
-                  height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.9,
-                  color: AppTheme.obsidianHeadings,
-                ),
-              ),
-            ],
+                  const SizedBox(height: 4),
+                ],
+                Text(title, style: AppTheme.display(32)),
+              ],
+            ),
           ),
         ),
         ...actions,
@@ -70,9 +66,9 @@ class GroupLabel extends StatelessWidget {
     child: Text(
       text.toUpperCase(),
       style: TextStyle(
-        fontSize: 11.5,
+        fontSize: 11,
         fontWeight: FontWeight.w600,
-        letterSpacing: 1.1,
+        letterSpacing: 1.5,
         color: AppTheme.slateMuted,
       ),
     ),
@@ -105,36 +101,161 @@ class GroupCard extends StatelessWidget {
       }
       items.add(children[i]);
     }
-    return Container(
-      margin: margin,
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(AppTheme.rLg),
-        border: Border.all(color: AppTheme.borderLight),
+    return Reveal(
+      child: Container(
+        margin: margin,
+        decoration: AppTheme.cardDecoration,
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: items),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: items),
     );
   }
 }
 
-/// Coloured rounded-square icon.
+/// Glossy 3D rounded-square icon badge, or a 3D raster asset when [assetPath] is given.
+/// Used across every portal, role shortcut grid, and navigation row.
 class IconTile extends StatelessWidget {
   final IconData icon;
   final Color color;
   final double size;
-  const IconTile(this.icon, {super.key, required this.color, this.size = 36});
+  final String? assetPath;
+  const IconTile(
+    this.icon, {
+    super.key,
+    required this.color,
+    this.size = 36,
+    this.assetPath,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: AppTheme.isDark ? 0.2 : 0.12),
-      borderRadius: BorderRadius.circular(size * 0.32),
-    ),
-    child: Icon(icon, size: size * 0.55, color: color),
-  );
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.3);
+    if (assetPath != null) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(
+            color: AppTheme.isDark
+                ? Colors.white.withValues(alpha: 0.16)
+                : AppTheme.borderLight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.all(size * 0.05),
+          child: Image.asset(
+            assetPath!,
+            fit: BoxFit.contain,
+            cacheWidth: 180,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => _glossy3d(radius),
+          ),
+        ),
+      );
+    }
+    return _glossy3d(radius);
+  }
+
+  Widget _glossy3d(BorderRadius radius) {
+    final top = Color.lerp(color, Colors.white, 0.28)!;
+    final mid = color;
+    final bottom = Color.lerp(color, Colors.black, 0.22)!;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [top, mid, bottom],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.32),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: AppTheme.isDark ? 0.32 : 0.34),
+            blurRadius: size * 0.24,
+            offset: Offset(0, size * 0.1),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Soft top specular sheen for soft-gloss 3D clay depth.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: size * 0.5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.3),
+                    Colors.white.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Subtle recessed bottom rim for tactile thickness.
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: size * 0.18,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.18),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Icon(
+            icon,
+            size: size * 0.54,
+            color: Colors.white,
+            shadows: [
+              Shadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                offset: const Offset(0, 1.5),
+                blurRadius: 3,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A tappable row: tinted icon, title, optional subtitle / trailing badge, chevron.
@@ -146,6 +267,7 @@ class NavRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool destructive;
+  final String? assetPath;
   const NavRow({
     super.key,
     required this.icon,
@@ -155,6 +277,7 @@ class NavRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.destructive = false,
+    this.assetPath,
   });
 
   @override
@@ -171,7 +294,7 @@ class NavRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
         child: Row(
           children: [
-            IconTile(icon, color: c),
+            IconTile(icon, color: c, assetPath: assetPath),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -226,16 +349,28 @@ class ShortcutTile extends StatelessWidget {
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final String? assetPath;
   const ShortcutTile({
     super.key,
     required this.icon,
     required this.label,
     required this.color,
     required this.onTap,
+    this.assetPath,
   });
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => PressScale(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.rLg),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: _tile(),
+    ),
+  );
+
+  Widget _tile() => Material(
     color: AppTheme.surfaceElevated,
     borderRadius: BorderRadius.circular(AppTheme.rLg),
     child: InkWell(
@@ -254,7 +389,7 @@ class ShortcutTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconTile(icon, color: color, size: 40),
+            IconTile(icon, color: color, size: 42, assetPath: assetPath),
             const SizedBox(height: 8),
             Text(
               label,
@@ -366,28 +501,59 @@ class HeroCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      gradient: gradient,
-      borderRadius: BorderRadius.circular(AppTheme.rXl - 4),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFFE31B23)
-              .withValues(alpha: AppTheme.isDark ? 0.18 : 0.22),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppTheme.rXl - 4);
+    final card = Container(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: radius,
+        border: Border.all(
+          color: AppTheme.goldHairline.withValues(alpha: 0.35),
         ),
-      ],
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.rXl - 4),
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6B0A0E)
+                .withValues(alpha: AppTheme.isDark ? 0.25 : 0.22),
+            blurRadius: 32,
+            offset: const Offset(0, 14),
+          ),
+        ],
       ),
-    ),
-  );
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            // A soft light falling from the top-right corner gives the surface depth.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.9, -1.1),
+                      radius: 1.1,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: onTap,
+                child: Padding(padding: padding, child: child),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Reveal(child: onTap == null ? card : PressScale(child: card));
+  }
 }
 
 /// Short heading at the top of a tab: title + one-line helper.
@@ -397,33 +563,26 @@ class TabIntro extends StatelessWidget {
   const TabIntro(this.title, {super.key, this.subtitle});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 22,
-            height: 1.2,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
-            color: AppTheme.obsidianHeadings,
-          ),
-        ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            subtitle!,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.4,
-              color: AppTheme.slateMuted,
+  Widget build(BuildContext context) => Reveal(
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppTheme.display(25, height: 1.18)),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                color: AppTheme.slateMuted,
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

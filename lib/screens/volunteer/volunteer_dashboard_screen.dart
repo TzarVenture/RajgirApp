@@ -580,10 +580,11 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 26,
                       height: 1.15,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.6,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
                       color: Colors.white,
                     ),
                   ),
@@ -2401,8 +2402,9 @@ class _VolunteerDashboardScreenState extends State<VolunteerDashboardScreen>
           Text(
             value,
             style: TextStyle(
+              fontFamily: AppTheme.displayFamily,
               fontSize: 22,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: color,
             ),
           ),

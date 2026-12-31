@@ -34,7 +34,14 @@ class MainShellScreen extends StatefulWidget {
   State<MainShellScreen> createState() => _MainShellScreenState();
 }
 
-class _MainShellScreenState extends State<MainShellScreen> {
+class _MainShellScreenState extends State<MainShellScreen>
+    with SingleTickerProviderStateMixin {
+  /// Soft cross-fade when switching tabs (the pages themselves stay alive in the IndexedStack).
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: 1,
+  );
   ApiUser? _user;
   ShellTab _tab = ShellTab.home;
   bool _redirectingToLogin = false;
@@ -89,6 +96,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   void dispose() {
     AuthProvider().removeListener(_onAuthChanged);
+    _tabFade.dispose();
     super.dispose();
   }
 
@@ -124,6 +132,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     if (tab == _tab) return;
     if (haptic) HapticFeedback.selectionClick();
     setState(() => _tab = tab);
+    if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      _tabFade.forward(from: 0);
+    }
     UnreadCounts().refresh();
   }
 
@@ -237,21 +248,36 @@ class _MainShellScreenState extends State<MainShellScreen> {
         if (!didPop) _go(ShellTab.home);
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: index,
-          children: [
-            for (final t in tabs)
-              _opened.contains(t)
-                  ? KeyedSubtree(
-                      key: ValueKey('${t.name}-${_role?.name}'),
-                      child: _page(t),
-                    )
-                  : const SizedBox.shrink(),
-          ],
+        body: FadeTransition(
+          opacity: CurvedAnimation(
+            parent: _tabFade,
+            curve: Curves.easeOutCubic,
+          ).drive(Tween(begin: 0.35, end: 1)),
+          child: IndexedStack(
+            index: index,
+            children: [
+              for (final t in tabs)
+                _opened.contains(t)
+                    ? KeyedSubtree(
+                        key: ValueKey('${t.name}-${_role?.name}'),
+                        child: _page(t),
+                      )
+                    : const SizedBox.shrink(),
+            ],
+          ),
         ),
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: AppTheme.borderLight)),
+            boxShadow: AppTheme.isDark
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x0D15120F),
+                      blurRadius: 20,
+                      offset: Offset(0, -4),
+                    ),
+                  ],
           ),
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.1,

@@ -257,9 +257,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> {
             )
           : null,
       body: _loading
-          ? Center(
-              child: CircularProgressIndicator(color: AppTheme.crimsonPrimary),
-            )
+          ? const SkeletonList(count: 6, height: 74)
           : !_signedIn
           ? _buildSignInPrompt()
           : _error != null

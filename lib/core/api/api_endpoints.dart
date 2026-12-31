@@ -210,4 +210,36 @@ class ApiEndpoints {
       'feed/$postId/comments/$commentId/replies';
   static String feedCommentById(String commentId) => 'feed/comments/$commentId';
   static String feedReport(String id) => 'feed/$id/report';
+
+  // Runner Connections (RUNNER only)
+  static const String connectionsSummary = 'connections/summary';
+  static const String connectionsSearch = 'connections/search';
+  static const String connectionsSuggestions = 'connections/suggestions';
+  static const String connectionsList = 'connections/connections';
+  static const String connectionsRequests = 'connections/requests';
+  static const String connectionsSent = 'connections/sent';
+  static const String connectionsBlocked = 'connections/blocked';
+  static String connectionsRequestUser(String userId) =>
+      'connections/requests/$userId';
+  static String connectionsUser(String userId) => 'connections/$userId';
+  static String connectionsBlockUser(String userId) =>
+      'connections/$userId/block';
+
+  // 24-hour Statuses (RUNNER only)
+  static const String statuses = 'statuses';
+  static String statusById(String id) => 'statuses/$id';
+  static String statusView(String id) => 'statuses/$id/view';
+  static String statusViewers(String id) => 'statuses/$id/viewers';
+  static String statusReport(String id) => 'statuses/$id/report';
+
+  // Influencer Referrals & Payouts (INFLUENCER only)
+  static const String influencerResubmit = 'influencers/me/resubmit';
+  static const String influencerReferrals = 'influencers/me/referrals';
+  static const String influencerReferralRequest =
+      'influencers/me/referral-request';
+  static const String influencerReferralLinks = 'influencers/me/referral-links';
+  static String influencerReferralLinkById(String id) =>
+      'influencers/me/referral-links/$id';
+  static const String influencerPayoutDetails = 'influencers/me/payout-details';
+  static const String influencerPayments = 'influencers/me/payments';
 }

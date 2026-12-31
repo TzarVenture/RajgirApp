@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_theme.dart';
 import '../../widgets/modern_kit.dart';
@@ -12,6 +13,7 @@ import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/vendor_compliance_card.dart';
 import 'portal_parts.dart';
+import 'vendor_products_section.dart' show vendorProductKinds;
 
 /// The vendor's portal: what to do next, the stall (buy or view), payments and food safety.
 class VendorPortalSection extends StatefulWidget {
@@ -46,7 +48,17 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
 
   /// GET partners/vendor/products: the list must be approved before a stall can be paid for.
   Json? _products;
-  bool get _canPay => _products == null || _products!['canPay'] == true;
+  bool _productsFailed = false;
+  bool get _canPay => !_productsFailed && _products?['canPay'] == true;
+  Json get _vendorMeta =>
+      (_data['vendor'] as Map?)?.cast<String, dynamic>() ?? const {};
+  bool get _usesInterests => _vendorMeta['maxStallLimit'] != null;
+  int get _usedSlots => (_vendorMeta['usedSlots'] as num?)?.toInt() ?? 0;
+  int get _maxSlots => (_vendorMeta['maxStallLimit'] as num?)?.toInt() ?? 2;
+  List<Json> get _catalogProducts {
+    final fromProducts = rowsOf(_products?['products']);
+    return fromProducts.isNotEmpty ? fromProducts : rowsOf(_data['products']);
+  }
   bool get _needsPower => _p['electricPowerRequired'] == true;
   bool _loading = true;
   bool _paying = false;
@@ -91,14 +103,18 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
         _api.getVendorOrders(),
       ]);
       Json? products;
+      var productsFailed = false;
       try {
         products = await _api.getVendorProducts();
-      } catch (_) {}
+      } catch (_) {
+        productsFailed = true;
+      }
       if (!mounted) return;
       setState(() {
         _data = r[0] as Json;
         _orders = r[1] as List<Json>;
         _products = products;
+        _productsFailed = productsFailed;
         _error = null;
       });
     } catch (e) {
@@ -240,7 +256,8 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
   List<Widget> _overview() {
     final stall = _stall;
     final verified = _p['complianceVerifiedAt'] != null;
-    final hasDoc = _p['hasFssaiDocument'] == true;
+    final hasDoc =
+        _p['hasFssaiDocument'] == true || _p['fssaiDocUploadedAt'] != null;
     final paid = _orders.where((o) => o['status'] == 'PAID');
     final refunds = _orders.where((o) => o['status'] == 'REFUND_DUE').length;
     final booked = stall != null || _status == 'stall_allocated';
@@ -281,6 +298,28 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
             done: !_food || verified,
             action: _food && !verified ? 'Open food safety' : null,
             onTap: () => widget.onOpen('compliance'),
+          ),
+          (
+            title: 'Product list approved',
+            detail: switch ('${_products?['status'] ?? 'DRAFT'}') {
+              'APPROVED' => 'Your product list has been approved.',
+              'SUBMITTED' => 'The expo team is reviewing your products.',
+              'CHANGES_REQUESTED' =>
+                'Organisers asked for changes to your products.',
+              'REJECTED' => 'Your product list was not approved.',
+              _ => 'Add what you will sell and submit it for review.',
+            },
+            done: _productsFailed
+                ? null
+                : ('${_products?['status'] ?? ''}' == 'APPROVED'
+                      ? true
+                      : ('${_products?['status'] ?? ''}' == 'SUBMITTED'
+                            ? null
+                            : false)),
+            action: '${_products?['status'] ?? ''}' == 'APPROVED'
+                ? 'View products'
+                : 'Open products',
+            onTap: () => widget.onOpen('products'),
           ),
           (
             title: 'Stall booked',
@@ -416,9 +455,335 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
 
   // ------------------------------------------------------------------ stall
 
+  Future<void> _openMapUrl(String raw) async {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null || !uri.hasScheme) {
+      if (mounted) showSnack(context, 'Map link is not valid.', error: true);
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        showSnack(context, 'Could not open Google Maps.', error: true);
+      }
+    }
+  }
+
+  Future<void> _expressInterest(Json stall) async {
+    final products = _catalogProducts;
+    if (products.isEmpty) {
+      showSnack(
+        context,
+        'Add at least one product under Products first, then express interest.',
+        error: true,
+      );
+      widget.onOpen('products');
+      return;
+    }
+    final picked = <String>{for (final p in products) '${p['id']}'};
+    final noteCtrl = TextEditingController();
+    String? sheetError;
+    bool submitting = false;
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'I\'m interested · Stall ${stall['stallNumber'] ?? ''}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Select the products you plan to sell at this stall.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                for (final p in products)
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: picked.contains('${p['id']}'),
+                    title: Text('${p['name'] ?? ''}'),
+                    subtitle: Text(
+                      [
+                        vendorProductKinds['${p['kind'] ?? ''}'] ??
+                            '${p['kind'] ?? ''}',
+                        if ('${p['status'] ?? ''}'.isNotEmpty)
+                          '${p['status']}'.replaceAll('_', ' '),
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                    ),
+                    onChanged: submitting
+                        ? null
+                        : (v) => setSheet(() {
+                            final id = '${p['id']}';
+                            if (v == true) {
+                              picked.add(id);
+                            } else {
+                              picked.remove(id);
+                            }
+                          }),
+                  ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  maxLength: 400,
+                  decoration: const InputDecoration(
+                    labelText: 'Note for organisers (optional)',
+                  ),
+                ),
+                if (sheetError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    sheetError!,
+                    style: TextStyle(color: AppTheme.errorRed, fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: picked.isEmpty || submitting
+                      ? null
+                      : () async {
+                          setSheet(() {
+                            submitting = true;
+                            sheetError = null;
+                          });
+                          final nav = Navigator.of(ctx);
+                          try {
+                            await _api.expressVendorStallInterest(
+                              '${stall['id']}',
+                              productIds: picked.toList(),
+                              note: noteCtrl.text.trim(),
+                            );
+                            if (nav.mounted) nav.pop(true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setSheet(() {
+                                submitting = false;
+                                sheetError = errorText(
+                                  e,
+                                  'Could not submit interest.',
+                                );
+                              });
+                            }
+                          }
+                        },
+                  child: Text(submitting ? 'Submitting...' : 'Submit interest'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    noteCtrl.dispose();
+    if (sent == true && mounted) {
+      showSnack(
+        context,
+        'Interest sent for Stall ${stall['stallNumber'] ?? ''}.',
+      );
+      await _load();
+      widget.onChanged();
+    }
+  }
+
+  Future<void> _requestExtraStalls() async {
+    final limitCtrl = TextEditingController(text: '${_maxSlots + 1}');
+    final reasonCtrl = TextEditingController();
+    String? sheetError;
+    bool sending = false;
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Request extra stall slots',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Currently allowed up to $_maxSlots stalls. Explain why you need additional space.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: limitCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Requested total stall limit',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason for extra stalls *',
+                  ),
+                ),
+                if (sheetError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    sheetError!,
+                    style: TextStyle(color: AppTheme.errorRed, fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          final reqLimit = int.tryParse(limitCtrl.text.trim());
+                          final reason = reasonCtrl.text.trim();
+                          if (reqLimit == null || reqLimit <= _maxSlots) {
+                            setSheet(
+                              () => sheetError =
+                                  'Enter a number greater than $_maxSlots.',
+                            );
+                            return;
+                          }
+                          if (reason.isEmpty) {
+                            setSheet(
+                              () => sheetError =
+                                  'Please explain why you need extra stalls.',
+                            );
+                            return;
+                          }
+                          setSheet(() {
+                            sending = true;
+                            sheetError = null;
+                          });
+                          final nav = Navigator.of(ctx);
+                          try {
+                            await _api.createVendorStallAppeal(
+                              requestedLimit: reqLimit,
+                              reason: reason,
+                            );
+                            if (nav.mounted) nav.pop(true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setSheet(() {
+                                sending = false;
+                                sheetError = errorText(
+                                  e,
+                                  'Could not submit appeal.',
+                                );
+                              });
+                            }
+                          }
+                        },
+                  child: Text(sending ? 'Sending...' : 'Submit request'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    limitCtrl.dispose();
+    reasonCtrl.dispose();
+    if (sent == true && mounted) {
+      showSnack(context, 'Extra stall request sent to the expo team.');
+      await _load();
+      widget.onChanged();
+    }
+  }
+
+  Future<void> _withdrawInterest(String interestId, String stallNumber) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Withdraw interest?',
+      message:
+          'Your request for Stall $stallNumber will be withdrawn and your slot freed.',
+      confirm: 'Withdraw',
+    );
+    if (!ok || !mounted) return;
+    final done = await runWithSnack(
+      context,
+      () => _api.withdrawVendorInterest(interestId),
+      success: 'Interest withdrawn.',
+    );
+    if (done && mounted) {
+      await _load();
+      widget.onChanged();
+    }
+  }
+
+  Future<void> _cancelStall(String stallId, String stallNumber) async {
+    final reason = await askText(
+      context,
+      title: 'Cancel Stall $stallNumber?',
+      message: 'Cancelling a booked stall has NO REFUND. Your stall slot will be freed immediately.',
+      label: 'Reason (optional)',
+      submit: 'Cancel stall',
+      min: 0,
+      max: 300,
+    );
+    if (reason == null || !mounted) return;
+    final done = await runWithSnack(
+      context,
+      () => _api.cancelVendorStall(stallId, reason: reason),
+      success: 'Stall cancelled (no refund).',
+    );
+    if (done && mounted) {
+      await _load();
+      widget.onChanged();
+    }
+  }
+
+  (String, Color)? _interestBadge(Json? interest, bool ownedByMe) {
+    if (ownedByMe) return ('Booked', AppTheme.successGreen);
+    final st = '${interest?['status'] ?? ''}';
+    return switch (st) {
+      'CANCELLED' => ('Cancelled (no refund)', AppTheme.errorRed),
+      'PENDING' => ('In review', AppTheme.warningOrange),
+      'APPROVED' => ('Approved — pay now', AppTheme.successGreen),
+      'CONFIRMED' => ('Booked', AppTheme.successGreen),
+      'REJECTED' => ('Rejected', AppTheme.errorRed),
+      'WITHDRAWN' => ('Withdrawn', AppTheme.slateMuted),
+      'SOLD_TO_OTHER' => ('Sold to another vendor', AppTheme.slateMuted),
+      'EXPIRED' => ('Expired', AppTheme.slateMuted),
+      _ => null,
+    };
+  }
+
   List<Widget> _stallView() {
     final stall = _stall;
-    if (stall != null || _status == 'stall_allocated') {
+    if (!_usesInterests && (stall != null || _status == 'stall_allocated')) {
       return [
         if (_result != null) _result!,
         if (stall == null)
@@ -484,8 +849,15 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
     }
     final all = rowsOf(_data['availableStalls'])
       ..sort((a, b) => _rank(a).compareTo(_rank(b)));
+    final mineCount = all
+        .where((s) => s['myInterest'] != null || s['ownedByMe'] == true)
+        .length;
+    final effectiveFilter = _usesInterests && _filter == 'eligible'
+        ? 'all'
+        : _filter;
     final shown = all.where(
-      (s) => switch (_filter) {
+      (s) => switch (effectiveFilter) {
+        'mine' => s['myInterest'] != null || s['ownedByMe'] == true,
         'eligible' => s['eligible'] != false,
         'size' => s['eligible'] != false && s['matchesRequestedSize'] == true,
         _ => true,
@@ -493,7 +865,78 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
     );
     return [
       if (_result != null) _result!,
-      if (!_canPay)
+      if (_usesInterests)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: StatusCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RichText(
+                  text: TextSpan(
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    children: [
+                      const TextSpan(
+                        text: 'Stall slots used: ',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(
+                        text: '$_usedSlots of $_maxSlots',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      TextSpan(
+                        text: '  (active interests + confirmed stalls)',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_usedSlots >= _maxSlots) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _requestExtraStalls,
+                      icon: const Icon(Icons.add_business_outlined, size: 17),
+                      label: const Text('Request extra stalls'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      if (_usesInterests && (stall != null || _status == 'stall_allocated'))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FactsCard(
+            title: 'Move-in and expo days',
+            subtitle:
+                'Provisional until the organisers publish the exhibitor handbook.',
+            rows: [
+              ('Move-in slot', _moveIn(stall)),
+              ('Expo venue', expoVenue),
+              ('Expo day 1', expoDays[0]),
+              ('Expo day 2', expoDays[1]),
+              (
+                'Power required',
+                _p['electricPowerRequired'] == true ? 'Yes, 220V supply' : 'No',
+              ),
+            ],
+            actionLabel: 'Update power needs',
+            onAction: widget.onEdit,
+          ),
+        ),
+      if (_productsFailed)
+        NoticeCard(
+          tone: NoticeTone.warning,
+          title: 'Could not verify product approval',
+          message:
+              'Reload to check your product review status before booking a stall.',
+          actionLabel: 'Try again',
+          onAction: _load,
+        ),
+      if (!_usesInterests && !_canPay)
         NoticeCard(
           title: 'Get your product list approved first',
           message:
@@ -522,18 +965,31 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
       else ...[
         Wrap(
           spacing: 8,
-          children: [
-            for (final f in {
-              'eligible': 'Open to my category',
-              'size': 'My category and size',
-              'all': 'All released (${all.length})',
-            }.entries)
-              ChoiceChip(
-                label: Text(f.value),
-                selected: _filter == f.key,
-                onSelected: (_) => setState(() => _filter = f.key),
-              ),
-          ],
+          children: _usesInterests
+              ? [
+                  ChoiceChip(
+                    label: Text('All (${all.length})'),
+                    selected: effectiveFilter == 'all',
+                    onSelected: (_) => setState(() => _filter = 'all'),
+                  ),
+                  ChoiceChip(
+                    label: Text('My interests & stalls ($mineCount)'),
+                    selected: effectiveFilter == 'mine',
+                    onSelected: (_) => setState(() => _filter = 'mine'),
+                  ),
+                ]
+              : [
+                  for (final f in {
+                    'eligible': 'Open to my category',
+                    'size': 'My category and size',
+                    'all': 'All released (${all.length})',
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(f.value),
+                      selected: _filter == f.key,
+                      onSelected: (_) => setState(() => _filter = f.key),
+                    ),
+                ],
         ),
         const SizedBox(height: 12),
         if (shown.isEmpty)
@@ -555,12 +1011,24 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
   Widget _stallCard(Json s) {
     final text = Theme.of(context).textTheme;
     final eligible = s['eligible'] != false;
+    final ownedByMe = s['ownedByMe'] == true;
+    final interest = (s['myInterest'] as Map?)?.cast<String, dynamic>();
+    final interestStatus = '${interest?['status'] ?? ''}';
+    final badge = _interestBadge(interest, ownedByMe);
     final reserved = '${s['allowedCategory'] ?? ''}';
+    final mapUrl =
+        '${s['mapUrl'] ?? s['mapsUrl'] ?? s['googleMapsUrl'] ?? s['locationUrl'] ?? ''}';
+    final total =
+        (s['total'] as num?) ??
+        (((s['fee'] as num?) ?? 0) +
+            (_needsPower ? ((s['powerFee'] as num?) ?? 0) : 0));
+    final gst = (s['gstAmount'] as num?)?.round();
     final facts = [
       s['expoZone'],
       s['stallSize'],
       if ('${s['moveInSlot'] ?? ''}'.isNotEmpty) 'Move in ${s['moveInSlot']}',
     ].where((f) => f != null && '$f'.isNotEmpty);
+    final powerFee = (s['powerFee'] as num?);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: StatusCard(
@@ -571,32 +1039,37 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    'Stall ${s['stallNumber'] ?? ''}',
-                    style: text.titleMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Stall ${s['stallNumber'] ?? ''}',
+                        style: text.titleMedium,
+                      ),
+                      if (badge != null) ...[
+                        const SizedBox(height: 5),
+                        StatusPill(badge.$1, color: badge.$2),
+                      ],
+                    ],
                   ),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    Text(formatInr(total), style: text.titleMedium),
                     Text(
-                      formatInr(
-                        ((s['fee'] as num?) ?? 0) +
-                            (_needsPower ? ((s['powerFee'] as num?) ?? 0) : 0),
-                      ),
-                      style: text.titleMedium,
-                    ),
-                    Text(
-                      _needsPower && s['powerFee'] != null
-                          ? 'incl. power & GST'
-                          : 'incl. GST',
+                      gst != null
+                          ? 'Includes ${formatInr(gst)} GST'
+                          : (_needsPower && powerFee != null
+                                ? 'incl. power & GST'
+                                : 'incl. GST'),
                       style: text.bodySmall,
                     ),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(facts.join(' · '), style: text.bodySmall),
             const SizedBox(height: 8),
             Text(
@@ -607,23 +1080,116 @@ class _VendorPortalSectionState extends State<VendorPortalSection> {
             if ('${s['notes'] ?? ''}'.isNotEmpty) Text('${s['notes']}'),
             if (s['matchesRequestedSize'] == true)
               const Text('This is the size you asked for.'),
-            if (_needsPower && s['powerFee'] == null)
+            if (_needsPower && powerFee == null)
               Text(
                 'No power point at this stall. Pick one with power, or untick "Electricity needed" on your profile.',
                 style: TextStyle(color: AppTheme.warningOrange),
               )
-            else if (s['powerFee'] != null)
+            else if (powerFee != null)
               Text(
-                'Power point available (+${formatInr(s['powerFee'] as num)})',
+                powerFee == 0
+                    ? 'Power point included'
+                    : 'Power point available (+${formatInr(powerFee)})',
               ),
-            if (eligible) ...[
+            if (mapUrl.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => _openMapUrl(mapUrl),
+                  icon: const Icon(Icons.location_on_outlined, size: 16),
+                  label: const Text('Open in Google Maps'),
+                ),
+              ),
+            ],
+            if (_usesInterests && interestStatus.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Request status: ${interestStatus.replaceAll('_', ' ').toLowerCase()}',
+                style: text.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+            if ('${interest?['adminNote'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Organiser note: ${interest!['adminNote']}',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
+              ),
+            ],
+            if (ownedByMe) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.errorRed,
+                  side: BorderSide(color: AppTheme.errorRed),
+                ),
+                onPressed: _paying
+                    ? null
+                    : () =>
+                          _cancelStall('${s['id']}', '${s['stallNumber'] ?? ''}'),
+                icon: const Icon(Icons.cancel_outlined, size: 18),
+                label: const Text('Cancel stall (no refund)'),
+              ),
+            ] else if (_usesInterests && interestStatus == 'PENDING') ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _paying
+                    ? null
+                    : () => _withdrawInterest(
+                        '${interest!['id']}',
+                        '${s['stallNumber'] ?? ''}',
+                      ),
+                child: const Text('Withdraw interest'),
+              ),
+            ] else if (_usesInterests && interestStatus == 'APPROVED') ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed:
+                          _needsFssai ||
+                              _paying ||
+                              (_needsPower && powerFee == null)
+                          ? null
+                          : () => _buy(s),
+                      child: const Text('Pay and book'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _paying
+                        ? null
+                        : () => _withdrawInterest(
+                            '${interest!['id']}',
+                            '${s['stallNumber'] ?? ''}',
+                          ),
+                    child: const Text('Withdraw'),
+                  ),
+                ],
+              ),
+            ] else if (_usesInterests && eligible) ...[
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _usedSlots >= _maxSlots
+                    ? null
+                    : () => _expressInterest(s),
+                icon: const Icon(Icons.front_hand_outlined, size: 18),
+                label: const Text("I'm interested"),
+              ),
+            ] else if (eligible) ...[
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed:
                     _needsFssai ||
                         _paying ||
                         !_canPay ||
-                        (_needsPower && s['powerFee'] == null)
+                        (_needsPower && powerFee == null)
                     ? null
                     : () => _buy(s),
                 child: Text(

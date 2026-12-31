@@ -1,8 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../config/app_theme.dart';
 import '../../core/utils/bib_pdf_generator.dart';
@@ -11,6 +8,7 @@ import '../../models/runner_hub_helpers.dart';
 import '../../models/runner_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/status_card.dart';
+import '../../widgets/wallet_pass.dart';
 import 'runner_payment_screen.dart';
 
 class DigitalBibScreen extends StatefulWidget {
@@ -21,38 +19,11 @@ class DigitalBibScreen extends StatefulWidget {
   State<DigitalBibScreen> createState() => _DigitalBibScreenState();
 }
 
-class _DigitalBibScreenState extends State<DigitalBibScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _flipCtrl;
-  bool _showBack = false;
+class _DigitalBibScreenState extends State<DigitalBibScreen> {
   bool _isExportingPdf = false;
 
   RunnerRegistration get reg => widget.registration;
   late final RunnerCategoryOps ops = RunnerCategoryOps.fromRegistration(reg);
-
-  @override
-  void initState() {
-    super.initState();
-    _flipCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 550),
-    );
-  }
-
-  @override
-  void dispose() {
-    _flipCtrl.dispose();
-    super.dispose();
-  }
-
-  void _toggleFlip() {
-    setState(() => _showBack = !_showBack);
-    if (_showBack) {
-      _flipCtrl.forward();
-    } else {
-      _flipCtrl.reverse();
-    }
-  }
 
   Future<void> _downloadPdf() async {
     if (_isExportingPdf) return;
@@ -83,8 +54,6 @@ class _DigitalBibScreenState extends State<DigitalBibScreen>
         reg.paymentStatus == 'CONFIRMED' &&
         reg.qrCodeToken != null &&
         reg.qrCodeToken!.isNotEmpty;
-    final qrPayload =
-        'RAJGIR-MARATHON:${reg.registrationNumber}:${reg.qrCodeToken ?? ''}';
     final hasHoodie = reg.selectedAddons.any((a) => a.id == 'hoodie');
     final kitCollected =
         reg.kitCollectedAt != null && reg.kitCollectedAt!.isNotEmpty;
@@ -184,120 +153,31 @@ class _DigitalBibScreenState extends State<DigitalBibScreen>
               const SizedBox(height: 16),
             ],
 
-            // Section 1: Digital Interactive BIB Pass
-            StatusCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Your digital bib',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.obsidianHeadings,
-                        ),
+            // Section 1: wallet-style race pass
+            WalletPass(registration: reg),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                'Tilt the card with your finger',
+                style: TextStyle(fontSize: 12, color: AppTheme.slateMuted),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _isExportingPdf ? null : _downloadPdf,
+              icon: _isExportingPdf
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
-                      _pill(
-                        '${reg.distance} ${reg.raceTitle}',
-                        AppTheme.crimsonSoft,
-                        AppTheme.crimsonPrimary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap the card to flip it and show the QR code at the expo.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.slateMuted,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 3D Flip Card
-                  GestureDetector(
-                    onTap: _toggleFlip,
-                    child: AnimatedBuilder(
-                      animation: _flipCtrl,
-                      builder: (context, _) {
-                        final angle = _flipCtrl.value * math.pi;
-                        final isShowingFront = angle <= math.pi / 2;
-                        return Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0012)
-                            ..rotateY(angle),
-                          child: isShowingFront
-                              ? _buildBibFront()
-                              : Transform(
-                                  alignment: Alignment.center,
-                                  transform: Matrix4.rotationY(math.pi),
-                                  child: _buildBibBack(isPaid, qrPayload),
-                                ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _toggleFlip,
-                          icon: const Icon(
-                            Icons.flip_camera_android_rounded,
-                            size: 18,
-                          ),
-                          label: Text(
-                            _showBack ? 'Show front' : 'Show back (QR)',
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.obsidianHeadings,
-                            side: BorderSide(color: AppTheme.borderLight),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isExportingPdf ? null : _downloadPdf,
-                          icon: _isExportingPdf
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.download_rounded, size: 18),
-                          label: Text(
-                            _isExportingPdf ? 'Generating...' : 'Download PDF',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.crimsonPrimary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    )
+                  : const Icon(Icons.download_rounded, size: 18),
+              label: Text(_isExportingPdf ? 'Generating...' : 'Download PDF'),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
               ),
             ),
             const SizedBox(height: 16),
@@ -479,315 +359,6 @@ class _DigitalBibScreenState extends State<DigitalBibScreen>
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildBibFront() {
-    final bibLabel = (reg.bibNumber != null && reg.bibNumber!.isNotEmpty)
-        ? reg.bibNumber!
-        : 'TBA';
-
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 225),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: ops.bibColor,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    RunnerEventInfo.eventName.toUpperCase(),
-                    style: TextStyle(
-                      color: ops.bibInk,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  reg.distance,
-                  style: TextStyle(
-                    color: ops.bibInk,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
-            child: Column(
-              children: [
-                Text(
-                  bibLabel,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 48,
-                    fontWeight: FontWeight.w600,
-                    height: 1.0,
-                    letterSpacing: -0.5,
-                    color: AppTheme.obsidianHeadings,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  reg.bibName.toUpperCase(),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: AppTheme.charcoalBody,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppTheme.borderLight)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    reg.raceTitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.slateMuted,
-                    ),
-                  ),
-                ),
-                Text(
-                  ops.formattedStartTime,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(height: 6, width: double.infinity, color: ops.bibColor),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBibBack(bool isPaid, String qrPayload) {
-    final hasNotes =
-        reg.medicalNotes != null && reg.medicalNotes!.trim().isNotEmpty;
-
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 225),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: AppTheme.inkSurface,
-            child: const Text(
-              'EXPO PASS AND EMERGENCY INFO',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (isPaid)
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppTheme.borderLight),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: QrImageView(
-                      data: qrPayload,
-                      version: QrVersions.auto,
-                      size: 104,
-                      backgroundColor: Colors.white,
-                    ),
-                  )
-                else
-                  Container(
-                    width: 104,
-                    height: 104,
-                    decoration: BoxDecoration(
-                      color: AppTheme.warmHeritage,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.stupaGoldBorder),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          color: AppTheme.stupaGoldDark,
-                          size: 28,
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'QR LOCKED',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.stupaGoldDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Runner',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      Text(
-                        reg.fullName,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.obsidianHeadings,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Blood group',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      Text(
-                        reg.bloodGroup,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.crimsonPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Emergency contact',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                      Text(
-                        '${reg.emergencyName} (${reg.emergencyRelation})',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.obsidianHeadings,
-                        ),
-                      ),
-                      Text(
-                        '+91 ${reg.emergencyPhone}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: 'monospace',
-                          color: AppTheme.charcoalBody,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppTheme.borderLight)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  reg.registrationNumber,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.slateMuted,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasNotes) ...[
-                      Icon(
-                        Icons.favorite_border_rounded,
-                        size: 13,
-                        color: AppTheme.crimsonPrimary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Medical note on file',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.crimsonPrimary,
-                        ),
-                      ),
-                    ] else
-                      Text(
-                        'Scan at the bib desk',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.slateMuted,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

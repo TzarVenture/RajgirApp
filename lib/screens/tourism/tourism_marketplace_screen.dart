@@ -351,7 +351,7 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
       onRefresh: _loadPackages,
       children: [
         Container(
-          height: 150,
+          constraints: const BoxConstraints(minHeight: 150),
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(18),
           alignment: Alignment.bottomLeft,
@@ -374,9 +374,10 @@ class _TourismMarketplaceScreenState extends State<TourismMarketplaceScreen>
               const Text(
                 'Stay in Rajgir',
                 style: TextStyle(
+                  fontFamily: AppTheme.displayFamily,
                   fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.5,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: -0.2,
                   color: Colors.white,
                 ),
               ),

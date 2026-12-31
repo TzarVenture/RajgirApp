@@ -1788,6 +1788,73 @@ class ApiClient {
   Future<void> sendVendorMessage(String body) async =>
       post('partners/vendor/messages', body: {'body': body});
 
+  // ── Vendor Stall Interests & Cancellations (origin/main PR #31) ──────────
+  Future<Map<String, dynamic>> getVendorInterests() async =>
+      _map(await get('partners/vendor/interests'));
+
+  Future<Map<String, dynamic>> expressVendorStallInterest(
+    String stallId, {
+    required List<String> productIds,
+    String? note,
+  }) async => _map(
+    await post(
+      'partners/vendor/stalls/$stallId/interest',
+      body: {
+        'productIds': productIds,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> withdrawVendorInterest(String interestId) async =>
+      _map(
+        await post('partners/vendor/interests/$interestId/withdraw', body: {}),
+      );
+
+  Future<Map<String, dynamic>> cancelVendorStall(
+    String stallId, {
+    String? reason,
+  }) async => _map(
+    await post(
+      'partners/vendor/stalls/$stallId/cancel',
+      body: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> createVendorStallAppeal({
+    required int requestedLimit,
+    required String reason,
+  }) async => _map(
+    await post(
+      'partners/vendor/appeals',
+      body: {'requestedLimit': requestedLimit, 'reason': reason.trim()},
+    ),
+  );
+
+  /// Sponsor deal checklist (GET /partners/sponsor/deal/checklist).
+  Future<Map<String, dynamic>> getSponsorChecklist() async =>
+      _map(await get('partners/sponsor/deal/checklist'));
+
+  /// Sponsor payments ledger (GET /partners/sponsor/payments).
+  Future<List<Map<String, dynamic>>> getSponsorPayments() async {
+    final data = await get('partners/sponsor/payments');
+    if (data is List) {
+      return data.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    }
+    final items =
+        (data as Map?)?['payments'] as List? ??
+        (data)?['items'] as List? ??
+        const [];
+    return items.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  /// Self-update volunteer profile details (PATCH /volunteers/me).
+  Future<Map<String, dynamic>> updateVolunteerMe(
+    Map<String, dynamic> body,
+  ) async => _map(await patch('volunteers/me', body: body));
+
   Future<Map<String, dynamic>> createVendorStallOrder(String stallId) async {
     final data = await post(
       ApiEndpoints.paymentsVendorStallOrder,
@@ -2263,4 +2330,191 @@ class ApiClient {
       },
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Runner Connections (RUNNER only)
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getConnectionsSummary() async =>
+      _map(await get(ApiEndpoints.connectionsSummary));
+
+  Future<Map<String, dynamic>> searchRunners(String q) async =>
+      _map(await get(ApiEndpoints.connectionsSearch, query: {'q': q.trim()}));
+
+  Future<Map<String, dynamic>> getConnectionSuggestions() async =>
+      _map(await get(ApiEndpoints.connectionsSuggestions));
+
+  Future<Map<String, dynamic>> getConnectionsList(
+    String kind, {
+    String? cursor,
+  }) async => _map(
+    await get(
+      switch (kind) {
+        'requests' => ApiEndpoints.connectionsRequests,
+        'sent' => ApiEndpoints.connectionsSent,
+        _ => ApiEndpoints.connectionsList,
+      },
+      query: {if (cursor != null && cursor.isNotEmpty) 'cursor': cursor},
+    ),
+  );
+
+  Future<Map<String, dynamic>> getBlockedRunners() async =>
+      _map(await get(ApiEndpoints.connectionsBlocked));
+
+  Future<Map<String, dynamic>> sendConnectionRequest(String userId) async =>
+      _map(await put(ApiEndpoints.connectionsUser(userId)));
+
+  Future<Map<String, dynamic>> acceptConnectionRequest(String userId) async =>
+      _map(await put(ApiEndpoints.connectionsRequestUser(userId)));
+
+  Future<Map<String, dynamic>> declineConnectionRequest(String userId) async =>
+      _map(await delete(ApiEndpoints.connectionsRequestUser(userId)));
+
+  Future<Map<String, dynamic>> disconnectRunner(String userId) async =>
+      _map(await delete(ApiEndpoints.connectionsUser(userId)));
+
+  Future<Map<String, dynamic>> blockRunner(String userId) async =>
+      _map(await put(ApiEndpoints.connectionsBlockUser(userId)));
+
+  Future<Map<String, dynamic>> unblockRunner(String userId) async =>
+      _map(await delete(ApiEndpoints.connectionsBlockUser(userId)));
+
+  // ---------------------------------------------------------------------------
+  // 24-hour Statuses (RUNNER only)
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getStatuses() async =>
+      _map(await get(ApiEndpoints.statuses));
+
+  Future<Map<String, dynamic>> createTextStatus({
+    required String body,
+    String background = 'red',
+  }) async => _map(
+    await post(
+      ApiEndpoints.statuses,
+      body: {'body': body.trim(), 'background': background},
+    ),
+  );
+
+  Future<Map<String, dynamic>> createMediaStatus({
+    required List<int> bytes,
+    required String filename,
+    String? body,
+    String background = 'ink',
+  }) => uploadFile(
+    ApiEndpoints.statuses,
+    bytes,
+    filename,
+    fields: {
+      if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
+      'background': background,
+    },
+  );
+
+  Future<Map<String, dynamic>> updateStatus(
+    String id, {
+    required String body,
+    String? background,
+  }) async => _map(
+    await patch(
+      ApiEndpoints.statusById(id),
+      body: {
+        'body': body.trim(),
+        if (background != null) 'background': background,
+      },
+    ),
+  );
+
+  Future<void> deleteStatus(String id) async =>
+      delete(ApiEndpoints.statusById(id));
+
+  Future<void> markStatusSeen(String id) async =>
+      put(ApiEndpoints.statusView(id));
+
+  Future<Map<String, dynamic>> getStatusViewers(String id) async =>
+      _map(await get(ApiEndpoints.statusViewers(id)));
+
+  Future<void> reportStatus(
+    String id, {
+    required String reason,
+    String? details,
+  }) async {
+    await post(
+      ApiEndpoints.statusReport(id),
+      body: {
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty)
+          'details': details.trim(),
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Influencer Referrals & Payouts (INFLUENCER only)
+  // ---------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> resubmitInfluencerApplication() async =>
+      _map(await post(ApiEndpoints.influencerResubmit));
+
+  Future<Map<String, dynamic>> getInfluencerReferrals() async =>
+      _map(await get(ApiEndpoints.influencerReferrals));
+
+  Future<Map<String, dynamic>> requestInfluencerReferrals({
+    String? note,
+  }) async => _map(
+    await post(
+      ApiEndpoints.influencerReferralRequest,
+      body: {
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> createInfluencerReferralLink({
+    required String label,
+    String? code,
+    String? destination,
+  }) async => _map(
+    await post(
+      ApiEndpoints.influencerReferralLinks,
+      body: {
+        'label': label.trim(),
+        if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
+        if (destination != null && destination.trim().isNotEmpty)
+          'destination': destination.trim(),
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> updateInfluencerReferralLink(
+    String id, {
+    String? label,
+    String? destination,
+    bool? isActive,
+  }) async => _map(
+    await patch(
+      ApiEndpoints.influencerReferralLinkById(id),
+      body: {
+        if (label != null) 'label': label.trim(),
+        if (destination != null) 'destination': destination.trim(),
+        if (isActive != null) 'isActive': isActive,
+      },
+    ),
+  );
+
+  Future<void> deleteInfluencerReferralLink(String id) async =>
+      delete(ApiEndpoints.influencerReferralLinkById(id));
+
+  Future<Map<String, dynamic>> getInfluencerPayoutDetails() async =>
+      _map(await get(ApiEndpoints.influencerPayoutDetails));
+
+  Future<Map<String, dynamic>> saveInfluencerPayoutDetails(
+    Map<String, dynamic> body,
+  ) async => _map(await put(ApiEndpoints.influencerPayoutDetails, body: body));
+
+  Future<void> deleteInfluencerPayoutDetails() async =>
+      delete(ApiEndpoints.influencerPayoutDetails);
+
+  Future<Map<String, dynamic>> getInfluencerPayments() async =>
+      _map(await get(ApiEndpoints.influencerPayments));
 }

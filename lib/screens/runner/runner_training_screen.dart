@@ -69,10 +69,11 @@ class RunnerTrainingScreen extends StatelessWidget {
                       ? 'Starts soon'
                       : 'Week ${plan.currentWeek}',
                   style: const TextStyle(
+                    fontFamily: AppTheme.displayFamily,
                     fontSize: 34,
                     height: 1.1,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -1,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: -0.2,
                     color: Colors.white,
                   ),
                 ),

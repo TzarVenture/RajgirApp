@@ -60,8 +60,9 @@ class _CertificateView extends StatelessWidget {
                   data.recipient,
                   textAlign: TextAlign.center,
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFamily,
                     fontSize: 22,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w400,
                     color: AppTheme.crimsonPrimary,
                   ),
                 ),

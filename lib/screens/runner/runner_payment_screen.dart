@@ -382,9 +382,10 @@ class _RunnerPaymentScreenState extends State<RunnerPaymentScreen> {
                             child: Text(
                               '₹${reg.netAmount}',
                               style: const TextStyle(
+                                fontFamily: AppTheme.displayFamily,
                                 color: Colors.white,
                                 fontSize: 30,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),

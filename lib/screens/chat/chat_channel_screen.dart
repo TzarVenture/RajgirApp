@@ -639,15 +639,10 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
       itemCount: _messages.length + (_loadingOlder ? 1 : 0),
       itemBuilder: (_, i) {
         if (i == _messages.length) {
-          return const Padding(
-            padding: EdgeInsets.all(12),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+          return const SkeletonList(
+            count: 1,
+            height: 58,
+            padding: EdgeInsets.symmetric(vertical: 8),
           );
         }
         final at = _messages.length - 1 - i;

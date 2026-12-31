@@ -8,19 +8,26 @@ import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/chat/person_avatar.dart';
+import '../screens/communities/communities_screen.dart';
 import '../screens/feed/feed_screen.dart';
+import '../screens/group_partner/business_profile_screen.dart';
 import '../screens/group_partner/group_partner_dashboard_screen.dart';
+import '../screens/group_partner/portal_parts.dart' show rowsOf;
 import '../screens/influencer/influencer_dashboard_screen.dart';
+import '../screens/influencer/influencer_referrals_payouts_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/profile/notifications_screen.dart';
 import '../screens/profile/profile_hub_screen.dart';
+import '../screens/runner/race_day_check_in_screen.dart';
 import '../screens/runner/runner_choose_race_screen.dart';
+import '../screens/runner/runner_connect_screen.dart';
 import '../screens/runner/runner_module_launcher.dart';
 import '../screens/support/support_tickets_screen.dart';
 import '../screens/tourism/tourism_marketplace_screen.dart';
 import '../screens/volunteer/volunteer_attendance_screen.dart';
 import '../screens/volunteer/volunteer_dashboard_screen.dart';
 import '../screens/volunteer/volunteer_desk_screen.dart';
+import 'modern_kit.dart';
 
 /// Top-right button that opens the enclosing [Scaffold]'s `endDrawer`.
 class RoleDrawerButton extends StatelessWidget {
@@ -158,6 +165,12 @@ class RoleEndDrawer extends StatelessWidget {
               onTap: () => _push(context, const RunnerChooseRaceScreen()),
             ),
             _DrawerEntry(
+              key: 'connect',
+              icon: Icons.people_outline_rounded,
+              label: 'Connect & status',
+              onTap: () => _push(context, const RunnerConnectScreen()),
+            ),
+            _DrawerEntry(
               key: 'bib',
               icon: Icons.qr_code_2_rounded,
               label: 'Bib pass',
@@ -203,22 +216,30 @@ class RoleEndDrawer extends StatelessWidget {
               ),
             ),
             _DrawerEntry(
+              key: 'check_in',
+              icon: Icons.how_to_reg_outlined,
+              label: 'Race-day check-in',
+              onTap: () => _push(context, const RaceDayCheckInScreen()),
+            ),
+            _DrawerEntry(
+              key: 'communities',
+              icon: Icons.forum_outlined,
+              label: 'Communities',
+              onTap: () => _push(context, const CommunitiesScreen()),
+            ),
+            _DrawerEntry(
               key: 'bookings',
               icon: Icons.event_available_outlined,
               label: 'My bookings',
-              onTap: () => _push(
-                context,
-                const TourismMarketplaceScreen(initialTab: 1),
-              ),
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
             _DrawerEntry(
               key: 'payments',
               icon: Icons.credit_card_outlined,
               label: 'Booking payments',
-              onTap: () => _push(
-                context,
-                const TourismMarketplaceScreen(initialTab: 1),
-              ),
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
           ],
         );
@@ -304,19 +325,15 @@ class RoleEndDrawer extends StatelessWidget {
               key: 'bookings',
               icon: Icons.event_available_outlined,
               label: 'My bookings',
-              onTap: () => _push(
-                context,
-                const TourismMarketplaceScreen(initialTab: 1),
-              ),
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
             _DrawerEntry(
               key: 'payments',
               icon: Icons.credit_card_outlined,
               label: 'Booking payments',
-              onTap: () => _push(
-                context,
-                const TourismMarketplaceScreen(initialTab: 1),
-              ),
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
           ],
         );
@@ -371,6 +388,38 @@ class RoleEndDrawer extends StatelessWidget {
               label: 'PR & Media desk',
               onTap: () => _push(context, const InfluencerPrDeskScreen()),
             ),
+            _DrawerEntry(
+              key: 'referrals',
+              icon: Icons.link_rounded,
+              label: 'Referral links',
+              onTap: () => _push(
+                context,
+                const InfluencerReferralsPayoutsScreen(initialTab: 0),
+              ),
+            ),
+            _DrawerEntry(
+              key: 'payouts',
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Payouts',
+              onTap: () => _push(
+                context,
+                const InfluencerReferralsPayoutsScreen(initialTab: 1),
+              ),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
           ],
         );
 
@@ -397,6 +446,26 @@ class RoleEndDrawer extends StatelessWidget {
                 'roster',
                 const GroupPartnerDashboardScreen(initialSection: 'roster'),
               ),
+            ),
+            _DrawerEntry(
+              key: 'communities',
+              icon: Icons.forum_outlined,
+              label: 'Communities',
+              onTap: () => _push(context, const CommunitiesScreen()),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
           ],
         );
@@ -435,6 +504,26 @@ class RoleEndDrawer extends StatelessWidget {
                 const GroupPartnerDashboardScreen(initialSection: 'billing'),
               ),
             ),
+            _DrawerEntry(
+              key: 'communities',
+              icon: Icons.forum_outlined,
+              label: 'Communities',
+              onTap: () => _push(context, const CommunitiesScreen()),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
           ],
         );
 
@@ -471,6 +560,26 @@ class RoleEndDrawer extends StatelessWidget {
                 'compliance',
                 const GroupPartnerDashboardScreen(initialSection: 'compliance'),
               ),
+            ),
+            _DrawerEntry(
+              key: 'communities',
+              icon: Icons.forum_outlined,
+              label: 'Communities',
+              onTap: () => _push(context, const CommunitiesScreen()),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
           ],
         );
@@ -520,6 +629,20 @@ class RoleEndDrawer extends StatelessWidget {
                   initialSection: 'deliverables',
                 ),
               ),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
             ),
           ],
         );
@@ -578,6 +701,37 @@ class RoleEndDrawer extends StatelessWidget {
                 const GroupPartnerDashboardScreen(initialSection: 'compliance'),
               ),
             ),
+            _DrawerEntry(
+              key: 'messages',
+              icon: Icons.chat_bubble_outline_rounded,
+              label: 'Expo desk',
+              onTap: () => _push(
+                context,
+                VolunteerDeskScreen(
+                  title: 'Expo desk',
+                  mineRole: 'VENDOR',
+                  emptyMessage:
+                      'Write to the expo desk about your products, stall, payment or move-in.',
+                  load: () async =>
+                      rowsOf((await ApiClient().getVendorMessages())['messages']),
+                  send: ApiClient().sendVendorMessage,
+                ),
+              ),
+            ),
+            _DrawerEntry(
+              key: 'bookings',
+              icon: Icons.event_available_outlined,
+              label: 'My bookings',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
+            _DrawerEntry(
+              key: 'booking_payments',
+              icon: Icons.receipt_long_outlined,
+              label: 'Booking payments',
+              onTap: () =>
+                  _push(context, const TourismMarketplaceScreen(initialTab: 1)),
+            ),
           ],
         );
 
@@ -613,6 +767,16 @@ class RoleEndDrawer extends StatelessWidget {
                 context,
                 'bookings',
                 const GroupPartnerDashboardScreen(initialSection: 'bookings'),
+              ),
+            ),
+            _DrawerEntry(
+              key: 'payments',
+              icon: Icons.credit_card_outlined,
+              label: 'Payments',
+              onTap: () => _switchOrPush(
+                context,
+                'payments',
+                const GroupPartnerDashboardScreen(initialSection: 'payments'),
               ),
             ),
             _DrawerEntry(
@@ -793,6 +957,30 @@ class RoleEndDrawer extends StatelessWidget {
                       onTap: () => _push(context, const NotificationsScreen()),
                     ),
                   ),
+                  if (effectiveRole == ApiRole.TOURISM_PARTNER) ...[
+                    _tile(
+                      _DrawerEntry(
+                        key: 'my_bookings',
+                        icon: Icons.event_available_outlined,
+                        label: 'My bookings',
+                        onTap: () => _push(
+                          context,
+                          const TourismMarketplaceScreen(initialTab: 1),
+                        ),
+                      ),
+                    ),
+                    _tile(
+                      _DrawerEntry(
+                        key: 'my_booking_payments',
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Booking payments',
+                        onTap: () => _push(
+                          context,
+                          const TourismMarketplaceScreen(initialTab: 1),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (effectiveRole == ApiRole.VOLUNTEER)
                     _tile(
                       _DrawerEntry(
@@ -812,15 +1000,37 @@ class RoleEndDrawer extends StatelessWidget {
                     _DrawerEntry(
                       key: 'profile',
                       icon: Icons.person_outline_rounded,
-                      label: 'Profile and account',
-                      onTap: () => _push(context, const ProfileHubScreen()),
+                      label: switch (effectiveRole) {
+                        ApiRole.TEAM_CAPTAIN => 'Club profile',
+                        ApiRole.CORPORATE_MANAGER => 'Company profile',
+                        ApiRole.SCHOOL_COORDINATOR => 'School profile',
+                        ApiRole.SPONSOR => 'Brand profile',
+                        ApiRole.VENDOR => 'Business profile',
+                        ApiRole.TOURISM_PARTNER => 'Partner profile',
+                        _ => 'Profile and account',
+                      },
+                      onTap: () => _push(
+                        context,
+                        BusinessProfileScreen.supports(effectiveRole)
+                            ? BusinessProfileScreen(role: effectiveRole!)
+                            : const ProfileHubScreen(),
+                      ),
                     ),
                   ),
                   _tile(
                     _DrawerEntry(
                       key: 'support',
                       icon: Icons.help_outline_rounded,
-                      label: 'Support',
+                      label: switch (effectiveRole) {
+                        ApiRole.INFLUENCER => 'PR and media desk',
+                        ApiRole.TEAM_CAPTAIN => 'Organizer desk',
+                        ApiRole.CORPORATE_MANAGER => 'Corporate desk',
+                        ApiRole.SCHOOL_COORDINATOR => 'School desk',
+                        ApiRole.SPONSOR => 'Sponsorship desk',
+                        ApiRole.VENDOR => 'Expo support',
+                        ApiRole.TOURISM_PARTNER => 'Hospitality desk',
+                        _ => 'Support',
+                      },
                       onTap: () => _push(
                         context,
                         SupportTicketsScreen(userRole: effectiveRole),
@@ -858,7 +1068,11 @@ class RoleEndDrawer extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    icon: const IconTile(
+                      Icons.logout_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 24,
+                    ),
                     label: const Text('Sign out'),
                   ),
                 ),
@@ -910,10 +1124,11 @@ class RoleEndDrawer extends StatelessWidget {
                 : null,
             child: Row(
               children: [
-                Icon(
+                IconTile(
                   item.icon,
-                  size: 19,
-                  color: active ? Colors.white : _muted,
+                  color: _drawerColor(item.key, active),
+                  assetPath: _drawerAsset(item.key),
+                  size: 28,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -953,5 +1168,51 @@ class RoleEndDrawer extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String? _drawerAsset(String key) {
+    final k = key.toLowerCase();
+    if (k.contains('feed')) return 'assets/images/icon_3d_feed.jpg';
+    if (k.contains('connect')) return 'assets/images/icon_3d_connect.jpg';
+    if (k.contains('training')) return 'assets/images/icon_3d_training.jpg';
+    if (k.contains('result') || k.contains('split')) {
+      return 'assets/images/icon_3d_results.jpg';
+    }
+    if (k.contains('media') || k.contains('photo')) {
+      return 'assets/images/icon_3d_media.jpg';
+    }
+    if (k.contains('video')) return 'assets/images/icon_3d_videos.jpg';
+    if (k.contains('stay') || k.contains('booking') || k.contains('tourism')) {
+      return 'assets/images/icon_3d_stays.jpg';
+    }
+    return null;
+  }
+
+  static Color _drawerColor(String key, bool active) {
+    if (active) return AppTheme.crimsonPrimary;
+    final k = key.toLowerCase();
+    if (k.contains('notif')) return const Color(0xFFDC2626);
+    if (k.contains('support') || k.contains('desk') || k.contains('help')) {
+      return const Color(0xFF15803D);
+    }
+    if (k.contains('profile') || k.contains('account') || k.contains('sec')) {
+      return const Color(0xFF1D4ED8);
+    }
+    if (k.contains('message') || k.contains('chat') || k.contains('comm')) {
+      return const Color(0xFF2563EB);
+    }
+    if (k.contains('pay') || k.contains('invoice') || k.contains('payout')) {
+      return const Color(0xFFD99B16);
+    }
+    if (k.contains('badge') || k.contains('bib') || k.contains('pass')) {
+      return const Color(0xFF7C3AED);
+    }
+    if (k.contains('check') || k.contains('attend') || k.contains('shift')) {
+      return const Color(0xFF0F766E);
+    }
+    if (k.contains('home') || k.contains('overview')) {
+      return const Color(0xFFDC2626);
+    }
+    return const Color(0xFF475569);
   }
 }

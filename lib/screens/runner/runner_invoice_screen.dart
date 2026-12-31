@@ -55,10 +55,11 @@ class RunnerInvoiceScreen extends StatelessWidget {
                   Text(
                     '₹${registration.netAmount}',
                     style: const TextStyle(
+                      fontFamily: AppTheme.displayFamily,
                       fontSize: 38,
                       height: 1.05,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -1,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
                       color: Colors.white,
                     ),
                   ),

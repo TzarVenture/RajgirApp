@@ -772,8 +772,9 @@ class _TrainingScreenState extends State<TrainingScreen>
                     ? (paceMinPerKm > 0 ? '$paceText /km' : '--:-- /km')
                     : (finishMin > 0 ? _formatDurationMin(finishMin) : '--:--'),
                 style: const TextStyle(
+                  fontFamily: AppTheme.displayFamily,
                   fontSize: 38,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                   color: Colors.white,
                 ),
               ),

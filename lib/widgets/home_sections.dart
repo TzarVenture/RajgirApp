@@ -53,7 +53,7 @@ class HomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(20),
     child: Stack(
       children: [
         Positioned.fill(
@@ -65,65 +65,162 @@ class HomeHero extends StatelessWidget {
             errorBuilder: (_, _, _) => ColoredBox(color: AppTheme.darkPanel),
           ),
         ),
-        // Keeps white text readable over any part of the photo.
-        const Positioned.fill(child: ColoredBox(color: Color(0xA6101014))),
+        // Gradient scrim for crisp readability across sky, runners, and countdown.
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x990F172A),
+                  Color(0x880F172A),
+                  Color(0xD90F172A),
+                ],
+              ),
+            ),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (greeting != null)
-                Text(
-                  greeting!,
-                  style: const TextStyle(fontSize: 14, color: Colors.white),
-                ),
-              const SizedBox(height: 48),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (greeting != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        greeting!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.crimsonPrimary.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          RaceEvent.dateLine,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 26),
               const Text(
                 'Where every step tells a story.',
                 style: TextStyle(
-                  fontSize: 30,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.6,
+                  fontFamily: AppTheme.displayFamily,
+                  fontSize: 28,
+                  height: 1.15,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: -0.2,
                   color: Colors.white,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Run through the heritage, hills and history of Rajgir, Bihar.',
                 style: TextStyle(
-                  fontSize: 15,
-                  height: 1.5,
-                  color: Colors.white,
+                  fontSize: 14,
+                  height: 1.45,
+                  color: Colors.white.withValues(alpha: 0.88),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                RaceEvent.dateLine,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              const SizedBox(height: 18),
+              Row(
                 children: [
-                  ElevatedButton(onPressed: onAction, child: Text(actionLabel)),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.transparent,
-                      side: const BorderSide(color: Colors.white70),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: onAction,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            actionLabel,
+                            maxLines: 1,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
                     ),
-                    onPressed: onExplore,
-                    child: const Text('Explore Rajgir'),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.45),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: onExplore,
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Explore Rajgir',
+                            maxLines: 1,
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
               RaceCountdown(startUtc: RaceEvent.startUtc(races)),
             ],
           ),
@@ -179,28 +276,43 @@ class _RaceCountdownState extends State<RaceCountdown> {
       child: Row(
         children: [
           for (final p in parts) ...[
-            if (p != parts.first) const SizedBox(width: 12),
+            if (p != parts.first) const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${p.$1}'.padLeft(2, '0'),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()],
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.34),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${p.$1}'.padLeft(2, '0'),
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    p.$2,
-                    style: const TextStyle(fontSize: 12, color: Colors.white),
-                  ),
-                ],
+                    const SizedBox(height: 1),
+                    Text(
+                      p.$2.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -627,6 +739,15 @@ class HomeContent extends StatelessWidget {
     this.quickLinks = const [],
   });
 
+  static const _quickAssets = {
+    'Feed': 'assets/images/icon_3d_feed.jpg',
+    'Connect': 'assets/images/icon_3d_connect.jpg',
+    'Training': 'assets/images/icon_3d_training.jpg',
+    'Results': 'assets/images/icon_3d_results.jpg',
+    'Media': 'assets/images/icon_3d_media.jpg',
+    'Stays': 'assets/images/icon_3d_stays.jpg',
+  };
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
@@ -639,22 +760,101 @@ class HomeContent extends StatelessWidget {
         races: races,
       ),
       if (quickLinks.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 44,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: quickLinks.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final (icon, label, onTap) = quickLinks[i];
-              return ActionChip(
-                avatar: Icon(icon, size: 18, color: AppTheme.crimsonPrimary),
-                label: Text(label),
-                onPressed: onTap,
-              );
-            },
-          ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (_, box) {
+            final cols = box.maxWidth >= 520 ? 4 : 3;
+            final gap = 10.0;
+            final tileW = (box.maxWidth - (gap * (cols - 1))) / cols;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final (icon, label, onTap) in quickLinks)
+                  SizedBox(
+                    width: tileW,
+                    child: Material(
+                      color: AppTheme.surfaceElevated,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onTap,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderLight),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.03),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppTheme.isDark
+                                        ? Colors.white.withValues(alpha: 0.12)
+                                        : AppTheme.borderLight.withValues(
+                                            alpha: 0.7,
+                                          ),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: _quickAssets[label] != null
+                                    ? Padding(
+                                        padding: const EdgeInsets.all(2),
+                                        child: Image.asset(
+                                          _quickAssets[label]!,
+                                          fit: BoxFit.contain,
+                                          cacheWidth: 180,
+                                          excludeFromSemantics: true,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            icon,
+                                            size: 24,
+                                            color: AppTheme.crimsonPrimary,
+                                          ),
+                                        ),
+                                      )
+                                    : Icon(
+                                        icon,
+                                        size: 24,
+                                        color: AppTheme.crimsonPrimary,
+                                      ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.obsidianHeadings,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
       const SizedBox(height: 32),
