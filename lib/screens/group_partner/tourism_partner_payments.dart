@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -11,7 +11,6 @@ import '../../core/utils/tourism.dart';
 import '../../widgets/modern_kit.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
-import 'portal_parts.dart';
 
 /// Payment ledger & revenue tab for `TOURISM_PARTNER`, matching the website's
 /// `/dashboard/tourism/payments` (`PartnerPayments.tsx`).
@@ -274,26 +273,54 @@ class _TourismPartnerPaymentsViewState
           style: TextStyle(fontSize: 13, color: AppTheme.slateMuted),
         ),
         const SizedBox(height: 14),
-        CountGrid([
-          (
-            label: 'Collected',
-            value: formatInr(collected),
-            hint: '${count(_PayFilter.paid)} paid',
-            onTap: () => setState(() => _filter = _PayFilter.paid),
-          ),
-          (
-            label: 'Pending',
-            value: formatInr(pendingTotal),
-            hint: '${count(_PayFilter.pending)} awaiting',
-            onTap: () => setState(() => _filter = _PayFilter.pending),
-          ),
-          (
-            label: 'Refund due',
-            value: formatInr(refundDueTotal),
-            hint: '${count(_PayFilter.refundDue)} open',
-            onTap: () => setState(() => _filter = _PayFilter.refundDue),
-          ),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: _kpiTile(
+                label: 'Collected',
+                value: formatInr(collected),
+                hint: '${count(_PayFilter.paid)} paid',
+                selected: _filter == _PayFilter.paid,
+                accent: AppTheme.successGreen,
+                onTap: () => setState(
+                  () => _filter = _filter == _PayFilter.paid
+                      ? _PayFilter.all
+                      : _PayFilter.paid,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _kpiTile(
+                label: 'Pending',
+                value: formatInr(pendingTotal),
+                hint: '${count(_PayFilter.pending)} awaiting',
+                selected: _filter == _PayFilter.pending,
+                accent: AppTheme.warningOrange,
+                onTap: () => setState(
+                  () => _filter = _filter == _PayFilter.pending
+                      ? _PayFilter.all
+                      : _PayFilter.pending,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _kpiTile(
+                label: 'Refund due',
+                value: formatInr(refundDueTotal),
+                hint: '${count(_PayFilter.refundDue)} open',
+                selected: _filter == _PayFilter.refundDue,
+                accent: AppTheme.errorRed,
+                onTap: () => setState(
+                  () => _filter = _filter == _PayFilter.refundDue
+                      ? _PayFilter.all
+                      : _PayFilter.refundDue,
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         StatusCard(
           child: Column(
@@ -307,7 +334,14 @@ class _TourismPartnerPaymentsViewState
                     ChoiceChip(
                       label: Text(label),
                       selected: _filter == key,
+                      showCheckmark: false,
                       selectedColor: AppTheme.obsidianHeadings,
+                      side: BorderSide(
+                        color: _filter == key
+                            ? AppTheme.obsidianHeadings
+                            : AppTheme.borderLight,
+                        width: 1,
+                      ),
                       labelStyle: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -392,6 +426,7 @@ class _TourismPartnerPaymentsViewState
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: StatusCard(
+        onTap: () => _showPaymentDetail(b),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -529,7 +564,206 @@ class _TourismPartnerPaymentsViewState
                   Text('Cancelled $cancelledAt', style: text.bodySmall),
               ],
             ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'Tap for receipt details ›',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.crimsonPrimary,
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _kpiTile({
+    required String label,
+    required String value,
+    required String hint,
+    required bool selected,
+    required Color accent,
+    required VoidCallback onTap,
+  }) => StatusCard(
+    onTap: onTap,
+    padding: const EdgeInsets.all(12),
+    border: Border.all(
+      color: selected ? accent : AppTheme.borderLight,
+      width: 1.2,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? accent : AppTheme.slateMuted,
+          ),
+        ),
+        const SizedBox(height: 5),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: AppTheme.display(20, height: 1.1)),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          hint,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: AppTheme.slateMuted),
+        ),
+      ],
+    ),
+  );
+
+  void _showPaymentDetail(Json b) {
+    final st = _stateOf(b);
+    final badge = _badgeOf(st);
+    final pay = _paymentOf(b);
+    final amount = _amountOf(b);
+    final units = (b['units'] as num?)?.toInt() ?? 1;
+    final unitPrice = (b['unitPriceInr'] as num?) ?? 0;
+    final discountPct = (b['discountPct'] as num?) ?? 0;
+    final payId = '${pay?['paymentId'] ?? ''}'.trim();
+    final receipt = '${pay?['receipt'] ?? ''}'.trim();
+    final method = '${pay?['method'] ?? ''}'.trim();
+    final refundRef = '${pay?['refundReference'] ?? ''}'.trim();
+    final guestEmail = '${b['guestEmail'] ?? ''}'.trim();
+    final guestPhone = '${b['guestPhone'] ?? ''}'.trim();
+    final dates = _formatDates(b);
+    final paidAt = _formatInstant(pay?['paidAt'] ?? b['paidAt']);
+    final createdAt = _formatInstant(b['createdAt']);
+    final refundedAt = _formatInstant(pay?['refundedAt']);
+    final cancelledAt = _formatInstant(b['cancelledAt']);
+    final payBy = _formatInstant(b['payBy']);
+
+    Widget row(String k, String v, {bool mono = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 116,
+            child: Text(
+              k,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.slateMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              v,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontFamily: mono ? 'monospace' : null,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.obsidianHeadings,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Payment receipt',
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  StatusPill(badge.$1, color: badge.$2),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                formatInr(amount),
+                style: AppTheme.display(30, height: 1.1),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${b['packageTitle'] ?? 'Package'} · ${_kindLabel(b['kind'])}',
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              if (dates.isNotEmpty)
+                Text(dates, style: Theme.of(ctx).textTheme.bodySmall),
+              const Divider(height: 24),
+              row('Booking ref', '${b['reference'] ?? '—'}', mono: true),
+              row('Guest', '${b['guestName'] ?? '—'}'),
+              if (guestEmail.isNotEmpty) row('Email', guestEmail),
+              if (guestPhone.isNotEmpty) row('Phone', guestPhone),
+              row(
+                'Breakdown',
+                '$units × ${formatInr(unitPrice)}${discountPct > 0 ? ' · $discountPct% off' : ''}',
+              ),
+              if (payId.isNotEmpty) row('Payment ID', payId, mono: true),
+              if (receipt.isNotEmpty) row('Receipt', receipt, mono: true),
+              if (method.isNotEmpty) row('Method', method.toUpperCase()),
+              if (refundRef.isNotEmpty)
+                row('Refund ref', refundRef, mono: true),
+              if (paidAt.isNotEmpty) row('Paid at', paidAt),
+              if (createdAt.isNotEmpty) row('Created at', createdAt),
+              if (st == _PayFilter.pending && payBy.isNotEmpty)
+                row('Due by', payBy),
+              if (refundedAt.isNotEmpty) row('Refunded at', refundedAt),
+              if (cancelledAt.isNotEmpty) row('Cancelled at', cancelledAt),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (payId.isNotEmpty) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: payId));
+                          Navigator.pop(ctx);
+                          showSnack(context, 'Payment ID copied.');
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 17),
+                        label: const Text('Copy ID'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Close'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../../core/utils/tourism.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/ui.dart';
+import '../group_partner/tourism_partner_section.dart' show AmenityPicker;
 import 'tourism_package_screen.dart';
 import 'trip_voucher_screen.dart';
 import 'visitor_guide.dart';
@@ -836,18 +837,10 @@ class _FilterFormState extends State<_FilterForm> {
       ),
       const SizedBox(height: 16),
       Text('Facilities', style: Theme.of(context).textTheme.titleMedium),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final a in tourismAmenities.entries)
-            FilterChip(
-              label: Text(a.value),
-              selected: _amenities.contains(a.key),
-              onSelected: (on) => setState(
-                () => on ? _amenities.add(a.key) : _amenities.remove(a.key),
-              ),
-            ),
-        ],
+      const SizedBox(height: 6),
+      AmenityPicker(
+        selected: _amenities,
+        onChanged: () => setState(() {}),
       ),
       const SizedBox(height: 16),
       ElevatedButton(

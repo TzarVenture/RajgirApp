@@ -96,14 +96,25 @@ class _TourismPackageScreenState extends State<TourismPackageScreen> {
     final lat = partner['latitude'], lng = partner['longitude'];
     final soldOut = !_loading && (freeStartDays(_pkg)?.isEmpty ?? false);
     final nights = (_pkg['durationNights'] as num?)?.toInt() ?? 0;
+    final rawDesc = '${_pkg['description'] ?? _pkg['summary'] ?? ''}'
+        .trim()
+        .replaceFirst(RegExp(r'^[•\-\s]+(?=\n|\r|$)'), '')
+        .trim();
 
     return Scaffold(
-      backgroundColor: AppTheme.surfaceElevated,
+      backgroundColor: AppTheme.baseCanvas,
       appBar: AppBar(title: Text(tourismKinds[_pkg['kind']] ?? 'Details')),
-      bottomNavigationBar: DecoratedBox(
+      bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppTheme.surfaceElevated,
           border: Border(top: BorderSide(color: AppTheme.borderLight)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
         ),
         child: SafeArea(
           top: false,
@@ -113,11 +124,23 @@ class _TourismPackageScreenState extends State<TourismPackageScreen> {
               children: [
                 Expanded(child: PriceText(package: _pkg)),
                 const SizedBox(width: 12),
-                ElevatedButton(
-                  onPressed: _loading || _error != null || soldOut
-                      ? null
-                      : _book,
-                  child: Text(soldOut ? 'Fully booked' : 'Book'),
+                SizedBox(
+                  height: 46,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _loading || _error != null || soldOut
+                        ? null
+                        : _book,
+                    child: Text(
+                      soldOut ? 'Fully booked' : 'Book',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -125,125 +148,336 @@ class _TourismPackageScreenState extends State<TourismPackageScreen> {
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          if (image.isNotEmpty) TourismPhoto(url: image),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (image.isNotEmpty)
+            Stack(
               children: [
-                Text('${_pkg['title'] ?? ''}', style: text.headlineSmall),
-                const SizedBox(height: 8),
-                PartnerLine(partner: partner),
-                if (partner.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      partner['verified'] == true
-                          ? 'Verified business'
-                          : 'Approved partner',
-                      rating.isEmpty ? 'No reviews yet' : 'Rated $rating',
-                    ].join(' · '),
-                    style: text.bodySmall,
-                  ),
-                ],
-                if (partner['id'] != null)
-                  TextButton(
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => _openPartner(partner),
-                    child: Text(
-                      'See all rooms and offers from ${partner['businessName'] ?? 'this partner'}',
+                SizedBox(
+                  height: 230,
+                  width: double.infinity,
+                  child: TourismPhoto(url: image),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.52),
+                        ],
+                      ),
                     ),
                   ),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 12,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _heroPill(tourismKinds[_pkg['kind']] ?? 'Offer'),
+                      if (discount > 0)
+                        _heroPill(
+                          '$discount% off for runners',
+                          bg: AppTheme.successGreen,
+                        ),
+                      if (rating.isNotEmpty)
+                        _heroPill(
+                          '★ $rating',
+                          bg: Colors.black.withValues(alpha: 0.6),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header card
+                StatusCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_pkg['title'] ?? ''}',
+                        style: text.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      PartnerLine(partner: partner),
+                      if (partner.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _tagPill(
+                              partner['verified'] == true
+                                  ? 'Verified business'
+                                  : 'Approved partner',
+                              partner['verified'] == true
+                                  ? AppTheme.successGreen
+                                  : const Color(0xFF1D4ED8),
+                              icon: partner['verified'] == true
+                                  ? Icons.verified_rounded
+                                  : Icons.check_circle_outline_rounded,
+                            ),
+                            _tagPill(
+                              rating.isEmpty ? 'No reviews yet' : rating,
+                              AppTheme.stupaGoldDark,
+                              icon: Icons.star_rounded,
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (partner['id'] != null) ...[
+                        const Divider(height: 20),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _openPartner(partner),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'See all rooms and offers from ${partner['businessName'] ?? 'this partner'}',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.crimsonPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppTheme.crimsonPrimary,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
                 if (soldOut) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'There are no free dates left for this offer. Check the other stays.',
-                    style: TextStyle(color: AppTheme.warningOrange),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warningOrange.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppTheme.warningOrange.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fully booked',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.warningOrange,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'There are no free dates left for this offer. Check the other stays.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 if (discount > 0) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    widget.runnerDiscount
-                        ? 'Your $discount% runner discount is applied when you book.'
-                        : '$discount% off for runners with a paid registration.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.successGreen,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
                     ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Text(
-                  '${_pkg['description'] ?? _pkg['summary'] ?? ''}',
-                  style: text.bodyMedium,
-                ),
-                if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
-                if (_error != null)
-                  ErrorState(message: _error!, onRetry: _load),
-                if (includes.isNotEmpty) ...[
-                  _heading('What is included'),
-                  for (final item in includes)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Icon(
-                              Icons.check_rounded,
-                              size: 18,
+                    decoration: BoxDecoration(
+                      color: AppTheme.successGreen.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppTheme.successGreen.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.local_offer_outlined,
+                          size: 18,
+                          color: AppTheme.successGreen,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            widget.runnerDiscount
+                                ? 'Your $discount% runner discount is applied when you book.'
+                                : '$discount% off for runners with a paid registration.',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.successGreen,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('$item')),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  ),
+                ],
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  ErrorState(message: _error!, onRetry: _load),
+                ],
+                if (rawDesc.isNotEmpty) ...[
+                  _heading('About this stay'),
+                  StatusCard(
+                    child: Text(
+                      rawDesc,
+                      style: text.bodyMedium?.copyWith(height: 1.5),
+                    ),
+                  ),
+                ],
+                if (includes.isNotEmpty) ...[
+                  _heading('What is included'),
+                  StatusCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < includes.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: i == includes.length - 1 ? 0 : 10,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.successGreen.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    size: 14,
+                                    color: AppTheme.successGreen,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${includes[i]}',
+                                    style: text.bodyMedium?.copyWith(
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
                 if (amenities.isNotEmpty) ...[
                   _heading('Facilities'),
-                  Text(
-                    amenities
-                        .map((a) => tourismAmenities[a] ?? '$a')
-                        .join(', '),
+                  StatusCard(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final a in amenities)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.baseCanvas,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppTheme.borderLight),
+                            ),
+                            child: Text(
+                              tourismAmenities[a] ?? '$a',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.obsidianHeadings,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
-                if (_pkg['availableFrom'] != null) ...[
+                if (_pkg['availableFrom'] != null ||
+                    '${_pkg['cancellationPolicy'] ?? ''}'.isNotEmpty ||
+                    (lat is num && lng is num) ||
+                    _pkg['startLine'] != null) ...[
                   _heading('Good to know'),
-                  Text(
-                    'Available ${formatDay(_pkg['availableFrom'])} to ${formatDay(_pkg['availableTo'])}.',
+                  StatusCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_pkg['availableFrom'] != null)
+                          _infoRow(
+                            Icons.calendar_today_outlined,
+                            'Availability',
+                            '${formatDay(_pkg['availableFrom'])} to ${formatDay(_pkg['availableTo'])}${_pkg['kind'] == 'PACKAGE' && nights > 0 ? ' · Lasts $nights night${nights == 1 ? '' : 's'}' : ''}',
+                          ),
+                        if (_pkg['kind'] == 'STAY' && _pkg['maxNights'] != null)
+                          _infoRow(
+                            Icons.bed_outlined,
+                            'Stay rules',
+                            'Up to ${_pkg['maxGuestsPerUnit']} guests a room · ${_pkg['minNights']} to ${_pkg['maxNights']} nights',
+                          ),
+                        if ('${_pkg['cancellationPolicy'] ?? ''}'.isNotEmpty)
+                          _infoRow(
+                            Icons.policy_outlined,
+                            'Cancellation policy',
+                            '${_pkg['cancellationPolicy']}',
+                          ),
+                        if (lat is num && lng is num)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              alignment: Alignment.centerLeft,
+                            ),
+                            onPressed: () => openMap(lat, lng),
+                            icon: const Icon(Icons.place_outlined, size: 18),
+                            label: const Text('Open property in Google Maps'),
+                          ),
+                        StartLineLink(startLine: _pkg['startLine']),
+                      ],
+                    ),
                   ),
                 ],
-                if (_pkg['kind'] == 'PACKAGE' && nights > 0)
-                  Text('Lasts $nights night${nights == 1 ? '' : 's'}.'),
-                if (_pkg['kind'] == 'STAY' && _pkg['maxNights'] != null)
-                  Text(
-                    'Up to ${_pkg['maxGuestsPerUnit']} guests a room. Stays of ${_pkg['minNights']} to ${_pkg['maxNights']} nights.',
-                  ),
-                if ('${_pkg['cancellationPolicy'] ?? ''}'.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text('Cancellation: ${_pkg['cancellationPolicy']}'),
-                ],
-                if (lat is num && lng is num)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => openMap(lat, lng),
-                    icon: const Icon(Icons.place_outlined, size: 18),
-                    label: const Text('Open in maps'),
-                  ),
-                StartLineLink(startLine: _pkg['startLine']),
                 if (reviews.isNotEmpty) ...[
-                  _heading('Reviews'),
+                  _heading('Reviews (${reviews.length})'),
                   for (final r in reviews) ReviewTile(review: r),
                 ],
               ],
@@ -254,9 +488,90 @@ class _TourismPackageScreenState extends State<TourismPackageScreen> {
     );
   }
 
+  Widget _heroPill(String label, {Color? bg}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: bg ?? AppTheme.crimsonPrimary,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
+    ),
+  );
+
+  Widget _tagPill(String label, Color color, {IconData? icon}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _infoRow(IconData icon, String title, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppTheme.crimsonPrimary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.slateMuted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: AppTheme.obsidianHeadings,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _heading(String t) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 8),
-    child: Text(t, style: Theme.of(context).textTheme.titleMedium),
+    padding: const EdgeInsets.only(top: 18, bottom: 8),
+    child: Text(
+      t,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w800,
+      ),
+    ),
   );
 }
 
@@ -505,35 +820,83 @@ class ReviewTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
     final reply = '${review['partnerReply'] ?? ''}';
+    final author = '${review['authorName'] ?? 'Guest'}'.trim();
+    final initial = author.isNotEmpty ? author[0].toUpperCase() : '?';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              StarRow(rating: (review['rating'] as num?)?.round() ?? 0),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${review['authorName'] ?? 'Guest'} · ${formatDay(review['createdAt'])}',
-                  style: small,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: StatusCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: AppTheme.crimsonSoft,
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.crimsonPrimary,
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        author,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          StarRow(
+                            rating: (review['rating'] as num?)?.round() ?? 0,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              formatDay(review['createdAt']),
+                              style: small,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if ('${review['comment'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                '${review['comment']}',
+                style: const TextStyle(fontSize: 14.5, height: 1.4),
               ),
             ],
-          ),
-          if ('${review['comment'] ?? ''}'.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text('${review['comment']}'),
+            if (reply.isNotEmpty &&
+                (review['replies'] as List? ?? const []).isEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.baseCanvas,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('Reply from the partner: $reply', style: small),
+              ),
+            ],
+            ReviewReplies(review: review),
+            if (action != null) action!,
           ],
-          if (reply.isNotEmpty &&
-              (review['replies'] as List? ?? const []).isEmpty) ...[
-            const SizedBox(height: 4),
-            Text('Reply from the partner: $reply', style: small),
-          ],
-          ReviewReplies(review: review),
-          if (action != null) action!,
-        ],
+        ),
       ),
     );
   }

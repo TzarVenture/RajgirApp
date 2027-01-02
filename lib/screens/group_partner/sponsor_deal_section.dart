@@ -355,31 +355,43 @@ class _SponsorDealSectionState extends State<SponsorDealSection> {
             const SizedBox(height: 8),
             TextField(
               controller: _msg,
-              minLines: 1,
-              maxLines: 4,
+              minLines: 2,
+              maxLines: 5,
               maxLength: 2000,
               decoration: const InputDecoration(
-                hintText: 'Write to the partnerships desk',
+                hintText: 'Message the organisers...',
                 counterText: '',
               ),
             ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () {
-                        final t = _msg.text.trim();
-                        if (t.isEmpty) return;
-                        _do(() async {
-                          await _api.sendSponsorMessage(t);
-                          _msg.clear();
-                        }, 'Message sent.');
-                      },
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: const Text('Send'),
-              ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    'The organisers are notified. Messages cannot be edited after sending.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: AppTheme.slateMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          final t = _msg.text.trim();
+                          if (t.isEmpty) return;
+                          _do(() async {
+                            await _api.sendSponsorMessage(t);
+                            _msg.clear();
+                          }, 'Message sent.');
+                        },
+                  icon: const Icon(Icons.send_rounded, size: 17),
+                  label: const Text('Send'),
+                ),
+              ],
             ),
           ],
         ),

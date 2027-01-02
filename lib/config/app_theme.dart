@@ -425,12 +425,12 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: p.surfaceElevated,
         selectedColor: p.crimsonSoft,
-        side: BorderSide(color: p.borderLight),
+        showCheckmark: false,
+        side: BorderSide(color: p.borderLight, width: 1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
         labelStyle: _t(13, FontWeight.w600, p.charcoalBody),
         secondaryLabelStyle: _t(13, FontWeight.w600, p.crimsonPrimary),
-        checkmarkColor: p.crimsonPrimary,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surfaceElevated,

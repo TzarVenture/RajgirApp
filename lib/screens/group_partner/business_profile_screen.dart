@@ -583,9 +583,19 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text('Amenities', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 6),
+        const SizedBox(height: 14),
+        Text(
+          'Property amenities',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Guests filter on these. Room-specific facilities can also be set on each package.',
+          style: TextStyle(fontSize: 12.5, color: AppTheme.slateMuted),
+        ),
+        const SizedBox(height: 8),
         AmenityPicker(
           selected: _amenities,
           onChanged: () => setState(() {}),
@@ -603,7 +613,9 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           child: FilledButton.icon(
             onPressed: _tourismBusy ? null : _saveTourismLocation,
             icon: const Icon(Icons.save_outlined, size: 18),
-            label: Text(_tourismBusy ? 'Saving...' : 'Save location'),
+            label: Text(
+              _tourismBusy ? 'Saving...' : 'Save location and amenities',
+            ),
           ),
         ),
       ],
